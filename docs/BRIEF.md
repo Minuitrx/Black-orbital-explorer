@@ -132,9 +132,10 @@ Autres règles : droits utilisateur par défaut, confirmation avant toute suppre
 
 - [x] Structure, CI, `CLAUDE.md`
 - [x] `Launcher.Core` avec ses tests (PR 1, 61 tests, verts sous Linux et Windows)
-- [ ] `Launcher.App` : fenêtre, raccourci global, première image noire, mesures. La CI publie l'exécutable Native AOT en artefact
-- [ ] Portage du shader GLSL du prototype en HLSL, branché sur `LauncherSession`
-- [ ] `Launcher.Windows` : applis du menu Démarrer, scénarios, presse-papiers, veille en jeu
+- [x] `Launcher.App` : fenêtre, raccourci global, première image noire, mesures. La CI publie l'exécutable Native AOT en artefact
+- [x] Portage du shader GLSL du prototype en HLSL, branché sur `LauncherSession`
+- [x] Veille en jeu, avancée dans `Launcher.App` : aucun exécutable ne doit exister sans elle
+- [ ] `Launcher.Windows` : applis du menu Démarrer, scénarios, presse-papiers, icône près de l'horloge
 - [ ] Mesures finales sur la tour, README avec captures, première version
 
 `LauncherSession` porte déjà l'état de la scène (fermé, orbite, horizon). L'interface le lit et dessine, elle ne redéfinit pas ces règles.
