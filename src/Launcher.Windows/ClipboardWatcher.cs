@@ -33,7 +33,8 @@ public sealed unsafe class ClipboardWatcher(nint window)
     }
 
     /// <summary>Lit le texte copié. Retourne null s'il n'y a pas de texte, ou si l'appli source demande de l'oublier.</summary>
-    public string? Read()
+    /// <param name="longest">Au-delà, le texte est ignoré sans être copié en mémoire.</param>
+    public string? Read(int longest = int.MaxValue)
     {
         if (!PInvoke.IsClipboardFormatAvailable(UnicodeText)) return null;
         if (!Open()) return null;
@@ -49,7 +50,8 @@ public sealed unsafe class ClipboardWatcher(nint window)
             {
                 var text = new ReadOnlySpan<char>(data, (int)Math.Min(int.MaxValue, PInvoke.GlobalSize(handle) / sizeof(char)));
                 var end = text.IndexOf('\0');
-                return (end < 0 ? text : text[..end]).ToString();
+                if (end >= 0) text = text[..end];
+                return text.Length > longest ? null : text.ToString();
             }
             finally
             {
