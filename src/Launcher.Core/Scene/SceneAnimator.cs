@@ -1,0 +1,223 @@
+namespace BlackOrbital.Core;
+
+/// <summary>
+/// Fait vivre la scène : orbite, plongée, horizon. Il lit <see cref="LauncherSession"/> et calcule où dessiner, sans rien dessiner.
+/// Portage direct de la logique du prototype.
+/// </summary>
+public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
+{
+    public const int MaxPlanets = 7;
+    public const int CoreIndex = 7;
+    public const float FieldOfView = 1.9f;
+
+    private const double TimeConstantMs = 150;
+    private const double TextFadeMs = 200;
+    private const double StillGap = 0.0015;
+    private const double SelectedSize = 0.9;
+
+    /// <summary>Position de la caméra, puis ses axes avant et haut.</summary>
+    public static readonly (double X, double Y, double Z) Eye = (0, 2.1, 8.5), Forward, Up;
+
+    static SceneAnimator()
+    {
+        var length = Math.Sqrt(2.2 * 2.2 + 8.5 * 8.5);
+        Forward = (0, -2.2 / length, -8.5 / length);
+        Up = (0, 8.5 / length, -2.2 / length);
+    }
+
+    private readonly LauncherCommand[] _planets = session.Commands.Take(MaxPlanets).ToArray();
+    private readonly PlanetState[] _states = new PlanetState[MaxPlanets];
+    private readonly double[] _rows = new double[SceneLayout.MaxRows];
+    private readonly List<SceneBody> _bodies = new(MaxPlanets + 1);
+    private readonly double[] _accent = new double[3];
+    private double _rotation = -1.4, _light, _dive, _focusX = double.NaN, _orbitText = 1, _horizonText;
+    private double _gap;
+
+    private struct PlanetState
+    {
+        public double Size, Dim, Hot, Slot;
+    }
+
+    public IReadOnlyList<LauncherCommand> Planets => _planets;
+
+    /// <summary>Astres triés du plus lointain au plus proche, dans l'ordre attendu par le shader.</summary>
+    public IReadOnlyList<SceneBody> Bodies => _bodies;
+
+    /// <summary>0 : orbite. 1 : horizon. Entre les deux : plongée.</summary>
+    public float Dive => (float)_dive;
+    public float Light => (float)_light;
+    public float Rotation => (float)_rotation;
+    public float FocusX => (float)_focusX;
+    public float OrbitTextOpacity => (float)_orbitText;
+    public float HorizonTextOpacity => (float)_horizonText;
+    public Rgb Accent => new((float)_accent[0], (float)_accent[1], (float)_accent[2]);
+    public (float X, float Y) Center { get; private set; }
+    public float Scale { get; private set; }
+
+    /// <summary>De 0 (ligne normale) à 1 (ligne choisie).</summary>
+    public float RowHeat(int row) => (float)_rows[row];
+
+    /// <summary>Repart d'une scène noire, planètes déjà en place. À appeler à chaque ouverture.</summary>
+    public void Restart()
+    {
+        _light = _dive = _horizonText = 0;
+        _orbitText = 1;
+        _focusX = double.NaN;
+        Array.Clear(_rows);
+        var selected = SelectedIndex();
+        _rotation = -selected * Math.Tau / Math.Max(1, _planets.Length) - 1.4;
+        SetAccent(selected);
+        for (var i = 0; i < _planets.Length; i++)
+        {
+            var on = i == selected;
+            _states[i] = new() { Size = on ? SelectedSize : OrbitSize(i), Dim = 1, Hot = on ? 1 : 0, Slot = SlotOf(i, selected) };
+        }
+    }
+
+    /// <summary>Avance la scène. Retourne faux quand plus rien ne bouge : il ne faut alors plus rien dessiner.</summary>
+    /// <param name="width">Largeur en pixels logiques.</param>
+    /// <param name="height">Hauteur en pixels logiques.</param>
+    /// <param name="elapsedMs">Temps depuis l'image précédente.</param>
+    /// <param name="reducedMotion">Vrai si Windows demande de couper les animations : tout arrive tout de suite.</param>
+    public bool Advance(float width, float height, double elapsedMs, bool reducedMotion)
+    {
+        _bodies.Clear();
+        if (width <= 0 || height <= 0) return false;
+        elapsedMs = Math.Clamp(elapsedMs, 0, 50);
+        var f = reducedMotion ? 1 : 1 - Math.Exp(-elapsedMs / TimeConstantMs);
+        var fade = reducedMotion ? 1 : elapsedMs / TextFadeMs;
+        _gap = 0;
+
+        double w = width, h = height;
+        var horizon = session.Mode == SceneMode.Horizon;
+        var selected = SelectedIndex();
+        var count = Math.Max(1, _planets.Length);
+
+        var turn = Wrap(-selected * Math.Tau / count - _rotation);
+        _rotation += turn * f;
+        _gap = Math.Max(_gap, Math.Abs(turn) * (1 - f));
+        Ease(ref _dive, horizon ? 1 : 0, f);
+        Ease(ref _light, 1, f);
+        Ramp(ref _orbitText, horizon ? 0 : 1, fade);
+        Ramp(ref _horizonText, horizon ? 1 : 0, fade);
+
+        var target = AccentOf(selected);
+        Ease(ref _accent[0], target.R, f);
+        Ease(ref _accent[1], target.G, f);
+        Ease(ref _accent[2], target.B, f);
+
+        if (double.IsNaN(_focusX)) _focusX = w / 2;
+        var length = session.Query.Length;
+        Ease(ref _focusX, w / 2 + Math.Min(length * Math.Min(13, w * .02), w * .3), f, 60);
+
+        var activeRow = SelectedRow();
+        for (var i = 0; i < _rows.Length; i++) Ease(ref _rows[i], i == activeRow ? 1 : 0, f);
+
+        Place(w, h, selected, f);
+        return _gap > StillGap;
+    }
+
+    private void Place(double w, double h, int selected, double f)
+    {
+        var m = _dive;
+        double horizonY = SceneLayout.HorizonY((float)h), bigRadius = Math.Max(w * 1.05, 560);
+        var scale = Math.Min(w * .56, h * .54);
+        double centerX = w / 2, centerY = h * (w < 600 ? .43 : .385);
+        Center = ((float)centerX, (float)centerY);
+        Scale = (float)scale;
+        var moon = Math.Max(9, Math.Min(w * .013, 16));
+
+        for (var i = 0; i < _planets.Length; i++)
+        {
+            var on = i == selected;
+            ref var state = ref _states[i];
+            Ease(ref state.Size, on ? SelectedSize : OrbitSize(i), f);
+            Ease(ref state.Dim, IsListed(i) ? 1 : .18, f);
+            Ease(ref state.Hot, on ? 1 : 0, f);
+            Ease(ref state.Slot, SlotOf(i, selected), f);
+
+            var angle = i * Math.Tau / _planets.Length + _rotation;
+            var orbit = Project(3 * Math.Sin(angle), 0, 3 * Math.Cos(angle), state.Size, scale, centerX, centerY);
+            var slotX = state.Slot * w;
+            var moonY = horizonY + bigRadius - Math.Sqrt(Math.Max(0, bigRadius * bigRadius - slotX * slotX)) - moon * .45;
+            var landedRadius = moon * Math.Pow(bigRadius / moon, state.Hot);
+            var landedX = Mix(centerX + slotX, centerX, state.Hot);
+            var landedTop = Mix(moonY - moon, horizonY, state.Hot);
+
+            var radius = Math.Exp(Mix(Math.Log(orbit.Radius), Math.Log(landedRadius), m));
+            var top = Mix(orbit.Y - orbit.Radius, landedTop, m);
+            var glow = Math.Clamp((radius / orbit.Radius - 1.4) / 2.6, 0, 1) * m * state.Hot;
+            var order = m < .25 ? -orbit.Depth : on ? 99 : -state.Hot;
+            _bodies.Add(new(i, (float)Mix(orbit.X, landedX, m), (float)(top + radius), (float)radius, (float)(orbit.Depth - state.Size),
+                (float)state.Hot, (float)state.Dim, (float)glow, Rgb.Parse(_planets[i].Color), Rgb.Parse(_planets[i].Glow),
+                Math.Cos(angle) > 0, order));
+        }
+
+        var core = Project(0, 0, 0, .78, scale, centerX, centerY);
+        _bodies.Add(new(CoreIndex, (float)core.X, (float)core.Y, (float)(core.Radius * (1 - m)), (float)core.Depth, 0, -1, 0,
+            default, default, false, m < .25 ? -core.Depth : -98));
+        _bodies.Sort(static (a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Index.CompareTo(b.Index));
+    }
+
+    private static (double X, double Y, double Radius, double Depth) Project(
+        double x, double y, double z, double size, double scale, double centerX, double centerY)
+    {
+        double dy = y - Eye.Y, dz = z - Eye.Z, depth = dy * Forward.Y + dz * Forward.Z;
+        var zoom = scale * FieldOfView / depth;
+        return (centerX + zoom * x, centerY - zoom * (dy * Up.Y + dz * Up.Z), zoom * size, depth);
+    }
+
+    private int SelectedIndex()
+    {
+        for (var i = 0; i < _planets.Length; i++) if (_planets[i] == session.Selected) return i;
+        return 0;
+    }
+
+    private int SelectedRow()
+    {
+        for (var i = 0; i < session.Results.Count; i++) if (session.Results[i].Command == session.Selected) return i;
+        return -1;
+    }
+
+    private bool IsListed(int planet)
+    {
+        if (session.Results.Count == 0) return true;
+        foreach (var result in session.Results) if (result.Command == _planets[planet]) return true;
+        return false;
+    }
+
+    private double OrbitSize(int planet) => usage.PlanetSize(_planets[planet].Id);
+
+    private double SlotOf(int planet, int selected)
+    {
+        var count = _planets.Length;
+        var around = (planet - selected + count) % count;
+        var side = around <= count / 2.0 ? around : around - count;
+        return Math.Sign(side) * (.13 + .108 * Math.Abs(side));
+    }
+
+    private Rgb AccentOf(int planet) => _planets.Length == 0 ? new(1, 1, 1) : Rgb.Parse(_planets[planet].Color);
+
+    private void SetAccent(int planet)
+    {
+        var color = AccentOf(planet);
+        (_accent[0], _accent[1], _accent[2]) = (color.R, color.G, color.B);
+    }
+
+    private void Ease(ref double value, double goal, double f, double unit = 1)
+    {
+        value += (goal - value) * f;
+        _gap = Math.Max(_gap, Math.Abs(goal - value) / unit);
+    }
+
+    private void Ramp(ref double value, double goal, double step)
+    {
+        value = goal > value ? Math.Min(goal, value + step) : Math.Max(goal, value - step);
+        _gap = Math.Max(_gap, Math.Abs(goal - value));
+    }
+
+    private static double Mix(double a, double b, double t) => a + (b - a) * t;
+
+    /// <summary>Ramène un angle entre -π et π, pour tourner par le chemin le plus court.</summary>
+    private static double Wrap(double angle) => ((angle + Math.PI) % Math.Tau + Math.Tau) % Math.Tau - Math.PI;
+}

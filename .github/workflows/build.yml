@@ -17,4 +17,38 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - run: dotnet test BlackOrbital.slnx -c Release
+      - run: dotnet test tests/Launcher.Core.Tests -c Release
+
+  application:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Compiler l'exécutable Native AOT
+        run: dotnet publish src/Launcher.App -c Release -o publication
+      - name: Contrôle automatique en rendu logiciel
+        shell: pwsh
+        run: |
+          $p = Start-Process publication/BlackOrbital.exe -ArgumentList '--controle', 'controle', '--logiciel' -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host 'Délai dépassé' }
+          if (Test-Path controle/rapport.txt) { Get-Content controle/rapport.txt -Encoding utf8 }
+          exit $p.ExitCode
+      - name: Test de bout en bout, raccourci et veille en jeu
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: tests/bout-en-bout.ps1 -Executable publication/BlackOrbital.exe -Sortie controle
+      - name: Publier l'exécutable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlackOrbital
+          path: publication/BlackOrbital.exe
+          if-no-files-found: error
+      - name: Publier les captures et le rapport
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: controle
+          path: controle

@@ -1,0 +1,528 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using BlackOrbital.Core;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.HiDpi;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
+using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.WindowsAndMessaging;
+
+namespace BlackOrbital.App;
+
+/// <summary>
+/// Fenêtre du lanceur : raccourci global, saisie, boucle d'affichage et veille en jeu.
+/// Fermée, elle attend un message de Windows : ni minuterie, ni image, ni ressource graphique.
+/// </summary>
+internal sealed unsafe class LauncherWindow : IDisposable
+{
+    public const string ClassName = "BlackOrbitalExplorer";
+    public const uint QuitMessage = PInvoke.WM_APP + 1;
+    private const int HotkeyId = 1;
+    private const double FirstFrameMs = 16;
+
+    private static LauncherWindow? s_current;
+
+    private readonly LauncherSettings _settings;
+    private readonly bool _software;
+    private readonly LauncherSession _session;
+    private readonly SceneAnimator _scene;
+    private readonly QueryEditor _editor = new();
+    private readonly GameWatcher _games;
+    private readonly TextPainter _text = new();
+    private readonly float[] _constants = new float[SceneConstants.FloatCount];
+    private readonly uint _shellMessage;
+    private readonly HWND _window;
+
+    private Renderer? _renderer;
+    private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
+    private int _pixelWidth, _pixelHeight;
+    private float _scale = 1, _mouseX = -1, _mouseY = -1;
+    private long _lastFrame, _motionStart, _lastFailure;
+    private int _motionFrames;
+    private double _slowestRate = double.PositiveInfinity;
+    private string _openMeasures = "", _measures = "";
+
+    public LauncherWindow(LauncherSettings settings, bool software)
+    {
+        (_settings, _software) = (settings, software);
+        var usage = new UsageTracker(TimeProvider.System);
+        _session = new(new SearchEngine(BuiltInCommands.All, usage), usage);
+        _scene = new(_session, usage);
+        _games = new(new GameGuard(settings.Games));
+        s_current = this;
+
+        var instance = PInvoke.GetModuleHandle(default(PCWSTR));
+        fixed (char* name = ClassName, title = AppInfo.Name)
+        {
+            var windowClass = new WNDCLASSEXW
+            {
+                cbSize = (uint)sizeof(WNDCLASSEXW),
+                lpfnWndProc = &WindowProcedure,
+                hInstance = instance,
+                lpszClassName = name
+            };
+            if (PInvoke.RegisterClassEx(&windowClass) == 0) throw new InvalidOperationException("Classe de fenêtre refusée par Windows.");
+
+            // Jamais « toujours au premier plan » : le lanceur ne doit pas pouvoir couvrir un jeu.
+            _window = PInvoke.CreateWindowEx(WINDOW_EX_STYLE.WS_EX_NOREDIRECTIONBITMAP | WINDOW_EX_STYLE.WS_EX_TOOLWINDOW, name, title,
+                WINDOW_STYLE.WS_POPUP, 0, 0, 0, 0, default, default, instance, null);
+        }
+        if (_window.IsNull) throw new InvalidOperationException("Création de la fenêtre refusée par Windows.");
+
+        // Windows prévient quand une fenêtre s'ouvre, se ferme ou passe devant. Ce n'est pas un hook : rien n'est injecté ni lu au clavier.
+        _shellMessage = PInvoke.RegisterWindowMessage("SHELLHOOK");
+        if (!PInvoke.RegisterShellHookWindow(_window))
+            throw new InvalidOperationException("Windows refuse de signaler les fenêtres : la veille en jeu serait impossible.");
+    }
+
+    public LauncherSession Session => _session;
+    public SceneAnimator Scene => _scene;
+    public bool IsOpen => _renderer is not null;
+    public bool IsMoving => _moving;
+    public bool IsAsleep => _asleep;
+    public int FramesDrawn { get; private set; }
+    public double LastOpenMs { get; private set; }
+    public uint LeakedReferences { get; private set; }
+    public string Adapter { get; private set; } = "";
+
+    /// <summary>Contrôle automatique : taille imposée, indépendante de l'écran.</summary>
+    public (int Width, int Height)? ForcedSize { get; set; }
+
+    public (int Width, int Height) PixelSize => (_pixelWidth, _pixelHeight);
+
+    /// <summary>Prend le raccourci, sauf si un jeu tourne déjà. Retourne faux si une autre application l'utilise.</summary>
+    public bool Start()
+    {
+        CheckGames();
+        return _asleep || _hotkeyActive;
+    }
+
+    /// <summary>Traite les messages et dessine tant que la scène bouge. Rend la main quand l'application doit s'arrêter.</summary>
+    public void Run()
+    {
+        while (Pump())
+        {
+            if (_moving) WaitAndDraw();
+            else PInvoke.WaitMessage();
+        }
+    }
+
+    /// <summary>Contrôle automatique : fait vivre la fenêtre pendant un temps donné, ou jusqu'à une condition.</summary>
+    public void RunFor(double milliseconds, Func<bool>? until = null)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (Pump())
+        {
+            var left = milliseconds - Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if (left <= 0 || until?.Invoke() == true) return;
+            if (_moving) WaitAndDraw();
+            else PInvoke.MsgWaitForMultipleObjectsEx(0, null, (uint)Math.Ceiling(left), QUEUE_STATUS_FLAGS.QS_ALLINPUT,
+                MSG_WAIT_FOR_MULTIPLE_OBJECTS_EX_FLAGS.MWMO_INPUTAVAILABLE);
+        }
+    }
+
+    /// <summary>Contrôle automatique : redessine l'image en cours, sans faire avancer la scène, et la copie au format BGRA.</summary>
+    public void CaptureNow(byte[] pixels)
+    {
+        var moving = _moving;
+        DrawFrame(0, pixels);
+        _moving = moving;
+    }
+
+    public void Open()
+    {
+        if (IsOpen) return;
+        var start = Stopwatch.GetTimestamp();
+        CheckGames();
+        if (_asleep) return;
+        if (ForcedSize is null && PInvoke.SHQueryUserNotificationState(out var state).Succeeded
+            && state == QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN)
+        {
+            AppFiles.Log("Ouverture refusée : une application Direct3D occupe tout l'écran.");
+            return;
+        }
+
+        try
+        {
+            var area = PlaceWindow();
+            _reducedMotion = !AnimationsEnabled();
+            _session.Show();
+            _editor.Clear();
+            _scene.Restart();
+            _renderer = new(_window, _pixelWidth, _pixelHeight, _scale, _software);
+            Adapter = _renderer.Adapter;
+            var created = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+
+            StartMotion();
+            DrawFrame(FirstFrameMs);
+            PInvoke.SetWindowPos(_window, default, area.X, area.Y, area.Width, area.Height, SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW);
+            PInvoke.SetForegroundWindow(_window);
+            LastOpenMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            _measures = _openMeasures = $"Ouverture {LastOpenMs:0.0} ms, dont {created:0.0} ms de création · {_pixelWidth} x {_pixelHeight} · {Adapter}";
+            _slowestRate = double.PositiveInfinity;
+            AppFiles.Log(_openMeasures);
+        }
+        catch (Exception e)
+        {
+            AppFiles.Log($"Ouverture impossible : {e}");
+            Close();
+        }
+    }
+
+    /// <summary>Ferme la scène tout de suite et libère toute la partie graphique.</summary>
+    public void Close()
+    {
+        _moving = false;
+        _session.Hide();
+        _editor.Clear();
+        if (_renderer is not { } renderer) return;
+        _renderer = null;
+        _mouseX = _mouseY = -1;
+        PInvoke.ShowWindow(_window, SHOW_WINDOW_CMD.SW_HIDE);
+        _text.Trim();
+        renderer.Dispose();
+        LeakedReferences = renderer.LeakedReferences;
+        GC.Collect();
+        var fluidity = double.IsFinite(_slowestRate) ? $"animation la plus lente {_slowestRate:0} images/s · " : "";
+        AppFiles.Log($"Fermeture · {fluidity}mémoire privée {ProcessMeter.PrivateMegabytes():0.0} Mo · références graphiques restantes {LeakedReferences}");
+    }
+
+    /// <summary>Remplace la saisie, comme si elle venait du clavier.</summary>
+    public void Type(string text)
+    {
+        _editor.Clear();
+        foreach (var c in text) _editor.Append(c);
+        QueryChanged();
+    }
+
+    public void PressEscape()
+    {
+        _session.Escape();
+        _editor.Clear();
+        if (_session.Mode == SceneMode.Hidden) Close();
+        else StartMotion();
+    }
+
+    public void Dispose()
+    {
+        Close();
+        ReleaseHotkey();
+        PInvoke.DeregisterShellHookWindow(_window);
+        PInvoke.DestroyWindow(_window);
+        _text.Dispose();
+        s_current = null;
+    }
+
+    private static bool Pump()
+    {
+        MSG message;
+        while (PInvoke.PeekMessage(&message, default, 0, 0, PEEK_MESSAGE_REMOVE_TYPE.PM_REMOVE))
+        {
+            if (message.message == PInvoke.WM_QUIT) return false;
+            PInvoke.TranslateMessage(&message);
+            PInvoke.DispatchMessage(&message);
+        }
+        return true;
+    }
+
+    private void WaitAndDraw()
+    {
+        if (_renderer is not { } renderer) return;
+        var ready = renderer.FrameReady;
+        // Le délai évite de rester bloqué si l'écran est éteint.
+        var result = PInvoke.MsgWaitForMultipleObjectsEx(1, &ready, 100, QUEUE_STATUS_FLAGS.QS_ALLINPUT,
+            MSG_WAIT_FOR_MULTIPLE_OBJECTS_EX_FLAGS.MWMO_INPUTAVAILABLE);
+        if ((uint)result == 1) return; // un message attend : il passe d'abord
+
+        try
+        {
+            DrawFrame(Stopwatch.GetElapsedTime(_lastFrame).TotalMilliseconds);
+        }
+        catch (Exception e)
+        {
+            RecoverGraphics(e);
+        }
+    }
+
+    private void DrawFrame(double elapsedMs, byte[]? capture = null)
+    {
+        if (_renderer is not { } renderer) return;
+        _lastFrame = Stopwatch.GetTimestamp();
+        float width = _pixelWidth / _scale, height = _pixelHeight / _scale;
+        _moving = _scene.Advance(width, height, elapsedMs, _reducedMotion);
+        SceneConstants.Write(_constants, _scene, _pixelWidth, _pixelHeight, _scale);
+
+        renderer.Begin(_constants);
+        _text.Attach(renderer.Drawing, renderer.Brush);
+        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : null);
+        renderer.End(capture);
+        FramesDrawn++;
+        _motionFrames++;
+
+        if (_moving || _motionFrames < 10) return;
+        var rate = _motionFrames / Stopwatch.GetElapsedTime(_motionStart).TotalSeconds;
+        _slowestRate = Math.Min(_slowestRate, rate);
+        _measures = $"{_openMeasures} · dernière animation {rate:0} images/s";
+    }
+
+    /// <summary>Relance l'affichage. La scène s'arrêtera d'elle-même une fois stable.</summary>
+    private void StartMotion()
+    {
+        if (_moving || !IsOpen) return;
+        _moving = true;
+        _motionFrames = 0;
+        _motionStart = _lastFrame = Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>La carte graphique peut disparaître, par exemple pendant une mise à jour du pilote. Une seule reprise, puis on ferme.</summary>
+    private void RecoverGraphics(Exception cause)
+    {
+        AppFiles.Log($"Affichage interrompu : {cause}");
+        var tooSoon = _lastFailure != 0 && Stopwatch.GetElapsedTime(_lastFailure).TotalSeconds < 5;
+        _lastFailure = Stopwatch.GetTimestamp();
+        _text.Trim();
+        _renderer?.Dispose();
+        if (tooSoon)
+        {
+            Close();
+            return;
+        }
+        try
+        {
+            _renderer = new(_window, _pixelWidth, _pixelHeight, _scale, _software);
+            _moving = false;
+            StartMotion();
+        }
+        catch (Exception e)
+        {
+            AppFiles.Log($"Reprise impossible : {e}");
+            Close();
+        }
+    }
+
+    /// <summary>Endort le lanceur si un jeu tourne : scène fermée et raccourci rendu. Le réveille quand le jeu est fini.</summary>
+    private void CheckGames()
+    {
+        var running = _games.IsGameRunning();
+        if (running)
+        {
+            if (!_asleep) AppFiles.Log("Jeu détecté : veille, raccourci rendu à Windows.");
+            _asleep = true;
+            Close();
+            ReleaseHotkey();
+            return;
+        }
+        if (_asleep) AppFiles.Log("Plus de jeu : réveil.");
+        _asleep = false;
+        if (!_hotkeyActive)
+            _hotkeyActive = PInvoke.RegisterHotKey(_window, HotkeyId, (HOT_KEY_MODIFIERS)_settings.Hotkey.Modifiers | HOT_KEY_MODIFIERS.MOD_NOREPEAT,
+                _settings.Hotkey.Key);
+    }
+
+    private void ReleaseHotkey()
+    {
+        if (_hotkeyActive) PInvoke.UnregisterHotKey(_window, HotkeyId);
+        _hotkeyActive = false;
+    }
+
+    private RectI PlaceWindow()
+    {
+        var monitor = PInvoke.MonitorFromWindow(PInvoke.GetForegroundWindow(), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY);
+        MONITORINFO info = default;
+        info.cbSize = (uint)sizeof(MONITORINFO);
+        if (!PInvoke.GetMonitorInfo(monitor, &info)) throw new InvalidOperationException("Écran introuvable.");
+        var bounds = info.rcMonitor;
+        uint dpiX = 96, dpiY = 96;
+        if (ForcedSize is null) PInvoke.GetDpiForMonitor(monitor, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, &dpiX, &dpiY).ThrowOnFailure();
+        (_pixelWidth, _pixelHeight) = ForcedSize ?? (bounds.right - bounds.left, bounds.bottom - bounds.top);
+        _scale = dpiX / 96f;
+        return new(bounds.left, bounds.top, _pixelWidth, _pixelHeight);
+    }
+
+    private readonly record struct RectI(int X, int Y, int Width, int Height);
+
+    private static bool AnimationsEnabled()
+    {
+        BOOL enabled = true;
+        PInvoke.SystemParametersInfo(SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETCLIENTAREAANIMATION, 0, &enabled, default);
+        return enabled;
+    }
+
+    private void QueryChanged()
+    {
+        _session.Type(_editor.Text);
+        StartMotion();
+    }
+
+    private void Launch()
+    {
+        // Le lancement réel arrive avec Launcher.Windows. Pour l'instant, la scène se ferme seulement.
+        if (_session.Launch() is not null) Close();
+    }
+
+    private void Explore()
+    {
+        if (_session.Query.Trim().Length == 0) _session.Enter();
+        StartMotion();
+    }
+
+    private void Click(SceneHit hit)
+    {
+        switch (hit.Kind)
+        {
+            case HitKind.Launch:
+                Launch();
+                return;
+            case HitKind.Explore:
+                Explore();
+                return;
+            case HitKind.Back:
+                PressEscape();
+                return;
+            case HitKind.Row:
+                var row = _session.Results[hit.Index].Command;
+                if (row == _session.Selected) Launch();
+                else _session.Select(row);
+                break;
+            case HitKind.Planet:
+                var planet = _scene.Planets[hit.Index];
+                var horizon = _session.Mode == SceneMode.Horizon;
+                var again = planet == _session.Selected;
+                _editor.Clear();
+                _session.Type("");
+                _session.Select(planet);
+                if (horizon || again) _session.Enter();
+                break;
+            default:
+                return;
+        }
+        StartMotion();
+    }
+
+    private void KeyDown(VIRTUAL_KEY key)
+    {
+        var typing = _session.Query.Length > 0;
+        switch (key)
+        {
+            case VIRTUAL_KEY.VK_ESCAPE:
+                PressEscape();
+                break;
+            case VIRTUAL_KEY.VK_RETURN:
+                Launch();
+                break;
+            case VIRTUAL_KEY.VK_TAB:
+                Explore();
+                break;
+            case VIRTUAL_KEY.VK_DOWN:
+            case VIRTUAL_KEY.VK_RIGHT when !typing:
+                _session.Move(1);
+                StartMotion();
+                break;
+            case VIRTUAL_KEY.VK_UP:
+            case VIRTUAL_KEY.VK_LEFT when !typing:
+                _session.Move(-1);
+                StartMotion();
+                break;
+            case VIRTUAL_KEY.VK_F3:
+                _showMeasures = !_showMeasures;
+                StartMotion();
+                break;
+        }
+    }
+
+    private void Character(char c)
+    {
+        const char backspace = '\b', controlBackspace = '\x7F';
+        var changed = c switch
+        {
+            backspace => _editor.Backspace(),
+            controlBackspace => _editor.DeleteWord(),
+            _ => _editor.Append(c)
+        };
+        if (changed) QueryChanged();
+    }
+
+    private void ShellEvent(uint code, nint window)
+    {
+        // Les autres signaux, comme un titre qui change, n'annoncent jamais un jeu.
+        var created = code == PInvoke.HSHELL_WINDOWCREATED;
+        var activated = code == PInvoke.HSHELL_WINDOWACTIVATED;
+        var destroyed = code == PInvoke.HSHELL_WINDOWDESTROYED;
+        if (window == (nint)_window.Value) return;
+        if (created || activated || destroyed && (_asleep || !_hotkeyActive)) CheckGames();
+    }
+
+    private SceneHit HitUnderMouse() =>
+        SceneLayout.HitTest(_mouseX, _mouseY, _pixelWidth / _scale, _pixelHeight / _scale, _session, _scene);
+
+    /// <summary>Traite un message. Retourne faux s'il faut laisser Windows faire.</summary>
+    private bool Handle(uint message, nuint wParam, nint lParam)
+    {
+        if (message == _shellMessage)
+        {
+            ShellEvent((uint)wParam & 0x7FFF, lParam);
+            return true;
+        }
+        switch (message)
+        {
+            case PInvoke.WM_HOTKEY:
+                if (IsOpen) Close();
+                else Open();
+                return true;
+            case QuitMessage:
+                PInvoke.PostQuitMessage(0);
+                return true;
+            case PInvoke.WM_CLOSE: // Alt + F4 ferme la scène, pas le lanceur
+                Close();
+                return true;
+            case PInvoke.WM_ACTIVATE when (wParam & 0xFFFF) == 0:
+            case PInvoke.WM_DISPLAYCHANGE:
+                Close();
+                return false;
+            case PInvoke.WM_DPICHANGED: // taille et échelle sont déjà choisies à l'ouverture
+                return true;
+            case PInvoke.WM_SYSCHAR:
+            case PInvoke.WM_SYSCOMMAND when (wParam & 0xFFF0) == PInvoke.SC_KEYMENU:
+                // Relâcher Alt après Alt + Espace ouvrirait un menu invisible qui avalerait la première lettre tapée.
+                return true;
+        }
+        if (!IsOpen) return false;
+        switch (message)
+        {
+            case PInvoke.WM_KEYDOWN:
+                KeyDown((VIRTUAL_KEY)wParam);
+                return true;
+            case PInvoke.WM_CHAR:
+                Character((char)wParam);
+                return true;
+            case PInvoke.WM_MOUSEMOVE:
+            case PInvoke.WM_LBUTTONDOWN:
+                _mouseX = (short)(lParam & 0xFFFF) / _scale;
+                _mouseY = (short)(lParam >> 16 & 0xFFFF) / _scale;
+                PInvoke.SetCursor(PInvoke.LoadCursor(default, HitUnderMouse().Kind == HitKind.None ? PInvoke.IDC_ARROW : PInvoke.IDC_HAND));
+                if (message == PInvoke.WM_LBUTTONDOWN) Click(HitUnderMouse());
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static LRESULT WindowProcedure(HWND window, uint message, WPARAM wParam, LPARAM lParam)
+    {
+        try
+        {
+            if (s_current is { } current && current._window == window && current.Handle(message, wParam.Value, lParam.Value)) return default;
+        }
+        catch (Exception e)
+        {
+            // Une exception ne doit pas traverser Windows : elle tuerait le lanceur sans explication.
+            AppFiles.Log($"Erreur : {e}");
+            s_current?.Close();
+        }
+        return PInvoke.DefWindowProc(window, message, wParam, lParam);
+    }
+}

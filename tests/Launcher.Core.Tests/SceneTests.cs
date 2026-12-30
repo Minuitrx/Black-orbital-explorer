@@ -1,0 +1,242 @@
+using System.Text.RegularExpressions;
+using BlackOrbital.Core;
+
+namespace BlackOrbital.Tests;
+
+public class SceneTests
+{
+    private const float Width = 1280, Height = 800;
+    private readonly LauncherSession _session;
+    private readonly SceneAnimator _scene;
+
+    public SceneTests()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        _session = new(new SearchEngine(BuiltInCommands.All, usage), usage);
+        _scene = new(_session, usage);
+        _session.Show();
+        _scene.Restart();
+    }
+
+    private int Settle(double frameMs = 1000.0 / 480)
+    {
+        for (var i = 1; i < 5000; i++) if (!_scene.Advance(Width, Height, frameMs, false)) return i;
+        throw new InvalidOperationException("La scène ne s'arrête jamais.");
+    }
+
+    private SceneBody Planet(string key) => _scene.Bodies.Single(b => b.Index < SceneAnimator.MaxPlanets && _scene.Planets[b.Index].Key == key);
+
+    [Fact]
+    public void S_arrete_puis_reste_immobile()
+    {
+        Settle();
+        for (var i = 0; i < 100; i++) Assert.False(_scene.Advance(Width, Height, 2, false));
+    }
+
+    [Fact]
+    public void S_arrete_en_moins_de_deux_secondes_a_480_images()
+    {
+        Settle();
+        _session.Type("focus");
+        Assert.InRange(Settle(), 10, 960);
+    }
+
+    [Fact]
+    public void La_plongee_transforme_la_planete_choisie_en_horizon()
+    {
+        Settle();
+        var orbit = Planet("dev");
+        _session.Type("dev");
+        Settle();
+        var horizon = Planet("dev");
+        Assert.InRange(_scene.Dive, .99f, 1f);
+        Assert.InRange(horizon.Radius, Width, Width * 1.06f);
+        Assert.InRange(horizon.Y - horizon.Radius, SceneLayout.HorizonY(Height) - 3, SceneLayout.HorizonY(Height) + 3);
+        Assert.Equal(orbit.Color, horizon.Color);
+        Assert.Equal(1, horizon.Glow, 0.01);
+        Assert.All(_scene.Bodies.Where(b => b.Index != horizon.Index), b => Assert.True(b.Radius < 20));
+    }
+
+    [Fact]
+    public void La_plongee_est_continue()
+    {
+        _session.Move(2);
+        Settle();
+        Assert.Equal("dev", _session.Selected!.Key);
+        _session.Type("dev");
+        var before = Planet("dev").Radius;
+        for (var moving = true; moving;)
+        {
+            moving = _scene.Advance(Width, Height, 1000.0 / 480, false);
+            var radius = Planet("dev").Radius;
+            Assert.InRange(radius / before, 1, 1.1);
+            before = radius;
+        }
+    }
+
+    [Fact]
+    public void Sans_animation_tout_arrive_en_une_image()
+    {
+        _session.Type("dev");
+        Assert.False(_scene.Advance(Width, Height, 16, true));
+        Assert.Equal(1, _scene.Dive);
+        Assert.Equal(1, _scene.HorizonTextOpacity);
+    }
+
+    [Fact]
+    public void Le_shader_recoit_toujours_des_nombres_valides()
+    {
+        var data = new float[SceneConstants.FloatCount];
+        foreach (var (w, h) in new[] { (1280f, 800f), (2560f, 1440f), (3440f, 1440f), (800f, 600f), (500f, 900f) })
+        {
+            foreach (var query in new[] { "", "dev", "zzzz", "45*2", new string('m', 128), "" })
+            {
+                _session.Type(query);
+                for (var i = 0; i < 60; i++)
+                {
+                    _scene.Advance(w, h, 16, false);
+                    SceneConstants.Write(data, _scene, w, h, 1);
+                    Assert.All(data, v => Assert.True(float.IsFinite(v)));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void La_souris_trouve_les_planetes_et_les_boutons()
+    {
+        Settle();
+        var val = Planet("val");
+        Assert.Equal(new SceneHit(HitKind.Planet, val.Index), Hit(val.X, val.Y));
+        var explore = SceneLayout.Explore(Width, Height);
+        Assert.Equal(HitKind.Explore, Hit(explore.X + 5, explore.Y + 5).Kind);
+
+        _session.Type("mode");
+        Settle();
+        var second = SceneLayout.Row(Width, Height, _scene, 1);
+        Assert.Equal(new SceneHit(HitKind.Row, 1), Hit(second.X + 5, second.Y + 5));
+        Assert.Equal(HitKind.None, Hit(explore.X + 5, explore.Y - 60).Kind);
+
+        _session.Hide();
+        Assert.Equal(HitKind.None, Hit(second.X + 5, second.Y + 5).Kind);
+    }
+
+    private SceneHit Hit(float x, float y) => SceneLayout.HitTest(x, y, Width, Height, _session, _scene);
+}
+
+public class QueryEditorTests
+{
+    private static QueryEditor Typed(string text)
+    {
+        var editor = new QueryEditor();
+        foreach (var c in text) editor.Append(c);
+        return editor;
+    }
+
+    [Fact]
+    public void Recolle_un_emoji_et_l_efface_en_une_fois()
+    {
+        var editor = Typed("a🚀");
+        Assert.Equal("a🚀", editor.Text);
+        editor.Backspace();
+        Assert.Equal("a", editor.Text);
+    }
+
+    [Fact]
+    public void Ignore_les_moities_seules_et_les_touches_de_controle() => Assert.Equal("ab", Typed("a\uDE80\t\r\u001b\uD83Db").Text);
+
+    [Theory]
+    [InlineData("mode dev", "mode ")]
+    [InlineData("mode dev ", "mode ")]
+    [InlineData("dev", "")]
+    public void Efface_un_mot(string text, string expected)
+    {
+        var editor = Typed(text);
+        editor.DeleteWord();
+        Assert.Equal(expected, editor.Text);
+    }
+
+    [Fact]
+    public void La_longueur_est_limitee() => Assert.Equal(128, Typed(new string('a', 500)).Text.Length);
+
+    [Fact]
+    public void Effacer_un_champ_vide_ne_change_rien() => Assert.False(new QueryEditor().Backspace());
+}
+
+public class SettingsTests
+{
+    [Theory]
+    [InlineData("Alt+Espace", 1u, 0x20u)]
+    [InlineData("ctrl + alt + space", 3u, 0x20u)]
+    [InlineData("Ctrl+Maj+K", 6u, 0x4Bu)]
+    [InlineData("Alt+F2", 1u, 0x71u)]
+    public void Lit_un_raccourci(string text, uint modifiers, uint key)
+    {
+        Assert.True(Hotkey.TryParse(text, out var hotkey));
+        Assert.Equal((modifiers, key), (hotkey.Modifiers, hotkey.Key));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Espace")]
+    [InlineData("Maj+K")]
+    [InlineData("Alt+")]
+    [InlineData("Alt+A+B")]
+    [InlineData("Alt+F12")]
+    [InlineData("Alt+é")]
+    public void Refuse_un_raccourci_invalide(string text) => Assert.False(Hotkey.TryParse(text, out _));
+
+    [Fact]
+    public void Le_fichier_cree_au_premier_lancement_est_valide()
+    {
+        var settings = LauncherSettings.Parse(LauncherSettings.DefaultJson);
+        Assert.Null(settings.Warning);
+        Assert.Equal(Hotkey.Default, settings.Hotkey);
+        Assert.Equal(GameGuard.Defaults, settings.Games);
+    }
+
+    [Fact]
+    public void Valorant_ne_peut_pas_etre_retire_de_la_liste()
+    {
+        var games = LauncherSettings.Parse("""{"jeux":["cs2", null, " "]}""").Games;
+        Assert.Contains("VALORANT", games);
+        Assert.Contains("VALORANT-Win64-Shipping", games);
+        Assert.Contains("cs2", games);
+        Assert.Equal(3, games.Count);
+    }
+
+    [Theory]
+    [InlineData("{ cassé")]
+    [InlineData("""{"raccourci":"Bidule"}""")]
+    [InlineData("""{"raccourci":5}""")]
+    public void Un_reglage_abime_garde_le_raccourci_d_origine(string json)
+    {
+        var settings = LauncherSettings.Parse(json);
+        Assert.Equal(Hotkey.Default, settings.Hotkey);
+        Assert.NotNull(settings.Warning);
+    }
+}
+
+/// <summary>Garde-fou : la CI refuse tout appel Windows interdit par les règles Vanguard du brief.</summary>
+public partial class VanguardTests
+{
+    [GeneratedRegex(@"SetWindowsHook|SetWinEventHook|SendInput|keybd_event|mouse_event|SendKeys|ReadProcessMemory|WriteProcessMemory|VirtualAllocEx|CreateRemoteThread|OpenProcess|NtOpenProcess|AttachThreadInput|RegisterRawInputDevices|GetAsyncKeyState|WS_EX_TOPMOST|HWND_TOPMOST|GetProcessesByName|Process\.GetProcess")]
+    private static partial Regex Forbidden();
+
+    [Fact]
+    public void Le_code_n_utilise_aucun_appel_interdit()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "BlackOrbital.slnx"))) root = root.Parent;
+        Assert.NotNull(root);
+
+        var separator = Path.DirectorySeparatorChar;
+        var files = new[] { "*.cs", "NativeMethods.txt" }
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(root.FullName, "src"), p, SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{separator}obj{separator}") && !f.Contains($"{separator}bin{separator}"))
+            .ToList();
+        Assert.Contains(files, f => f.EndsWith("NativeMethods.txt"));
+        Assert.Contains(files, f => f.EndsWith("LauncherWindow.cs"));
+        Assert.All(files, f => Assert.False(Forbidden().IsMatch(File.ReadAllText(f)), $"Appel interdit dans {f} : {Forbidden().Match(File.ReadAllText(f))}"));
+    }
+}

@@ -1,0 +1,56 @@
+using System.Globalization;
+
+namespace BlackOrbital.Core;
+
+/// <summary>Champ de recherche : on écrit et on efface à la fin du texte. Recolle les emojis que Windows envoie en deux moitiés.</summary>
+public sealed class QueryEditor(int maxLength = 128)
+{
+    private char _pendingHalf;
+
+    public string Text { get; private set; } = "";
+
+    /// <summary>Ajoute un caractère reçu de Windows. Retourne vrai si le texte a changé.</summary>
+    public bool Append(char c)
+    {
+        if (char.IsHighSurrogate(c))
+        {
+            _pendingHalf = c;
+            return false;
+        }
+        var half = _pendingHalf;
+        _pendingHalf = '\0';
+        if (char.IsLowSurrogate(c)) return half != '\0' && Add(string.Concat(new ReadOnlySpan<char>(in half), new ReadOnlySpan<char>(in c)));
+        return !char.IsControl(c) && Add(c.ToString());
+    }
+
+    public bool Backspace()
+    {
+        _pendingHalf = '\0';
+        if (Text.Length == 0) return false;
+        var starts = StringInfo.ParseCombiningCharacters(Text);
+        Text = Text[..starts[^1]];
+        return true;
+    }
+
+    /// <summary>Efface le dernier mot, comme Ctrl + Retour arrière.</summary>
+    public bool DeleteWord()
+    {
+        _pendingHalf = '\0';
+        if (Text.Length == 0) return false;
+        Text = Text[..(Text.TrimEnd().LastIndexOf(' ') + 1)];
+        return true;
+    }
+
+    public void Clear()
+    {
+        _pendingHalf = '\0';
+        Text = "";
+    }
+
+    private bool Add(string text)
+    {
+        if (Text.Length + text.Length > maxLength) return false;
+        Text += text;
+        return true;
+    }
+}

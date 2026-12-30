@@ -1,0 +1,161 @@
+using System.Text;
+using BlackOrbital.Core;
+
+namespace BlackOrbital.App;
+
+/// <summary>
+/// Contrôle automatique : ouvre la vraie fenêtre, parcourt orbite, plongée et horizon, vérifie les règles du projet et écrit un rapport.
+/// Lancé par la CI en rendu logiciel, et utilisable sur la tour pour de vraies mesures.
+/// </summary>
+internal sealed class SelfCheck(string folder, bool software)
+{
+    private const int Openings = 8;
+    private const double SettleTimeoutMs = 20_000, IdleMs = 2_000;
+    private readonly StringBuilder _report = new();
+    private bool _failed;
+
+    /// <summary>Retourne 0 si tout est conforme.</summary>
+    public int Run()
+    {
+        Directory.CreateDirectory(folder);
+        try
+        {
+            Scenario();
+        }
+        catch (Exception e)
+        {
+            Check(false, $"Le contrôle s'est arrêté : {e}");
+        }
+        _report.AppendLine(_failed ? "RÉSULTAT : ÉCHEC" : "RÉSULTAT : CONFORME");
+        File.WriteAllText(Path.Combine(folder, "rapport.txt"), _report.ToString(), Encoding.UTF8);
+        return _failed ? 1 : 0;
+    }
+
+    private void Scenario()
+    {
+        using var window = new LauncherWindow(LauncherSettings.Parse(null), software);
+        if (software) window.ForcedSize = (1280, 800);
+        Note($"Mémoire privée avant la première ouverture : {ProcessMeter.PrivateMegabytes():0.0} Mo");
+        if (!window.Start()) Note("Raccourci déjà pris sur cette machine : le contrôle continue sans lui.");
+        if (window.IsAsleep)
+        {
+            Check(false, "Un jeu tourne : contrôle annulé, rien n'a été affiché.");
+            return;
+        }
+
+        window.Open();
+        Check(window.IsOpen, "La scène s'ouvre");
+        if (!window.IsOpen) return;
+        Note($"Carte graphique : {window.Adapter}, {window.PixelSize.Width} x {window.PixelSize.Height}");
+        Settle(window, "orbite");
+        CheckBlack(Capture(window, "1-orbite"), window, "orbite", bottomToo: true);
+        CheckIdle(window, "orbite, scène ouverte");
+
+        window.Type("dev");
+        window.RunFor(SettleTimeoutMs, () => window.Scene.Dive > .35f);
+        Capture(window, "2-plongee");
+        Check(window.Scene.Dive is > .3f and < .95f, $"La plongée est continue (capturée à {window.Scene.Dive * 100:0} %)");
+        Settle(window, "horizon");
+        Check(window.Session.Mode == SceneMode.Horizon, "Taper une lettre mène à l'horizon");
+        CheckBlack(Capture(window, "3-horizon"), window, "horizon", bottomToo: false);
+        CheckIdle(window, "horizon, scène ouverte");
+
+        window.Type("mode");
+        Settle(window, "liste");
+        Capture(window, "4-liste");
+        window.Type("45*1,2");
+        Settle(window, "calcul");
+        Capture(window, "5-calcul");
+
+        window.PressEscape();
+        Check(window.IsOpen && window.Session.Mode == SceneMode.Orbit, "Échap revient en orbite");
+        Settle(window, "retour en orbite");
+        window.PressEscape();
+        CheckClosed(window, "Échap ferme et libère la partie graphique");
+        CheckIdle(window, "fermé");
+        var firstClosed = ProcessMeter.PrivateMegabytes();
+
+        var times = new List<double>();
+        for (var i = 0; i < Openings; i++)
+        {
+            window.Open();
+            if (!window.IsOpen) break;
+            times.Add(window.LastOpenMs);
+            window.RunFor(300);
+            window.Close();
+        }
+        Check(times.Count == Openings, $"La scène se rouvre {Openings} fois");
+        CheckClosed(window, "Tout est libéré après plusieurs ouvertures");
+        var memory = ProcessMeter.PrivateMegabytes();
+        Check(memory < firstClosed + 8, $"La mémoire ne grossit pas : {firstClosed:0.0} Mo puis {memory:0.0} Mo après {Openings} ouvertures");
+        times.Sort();
+        if (times.Count > 0) Note($"Ouverture : médiane {times[times.Count / 2]:0.0} ms, pire {times[^1]:0.0} ms (objectif du brief : moins de 50 ms)");
+        Note($"Mémoire privée une fois fermé : {memory:0.0} Mo (objectif du brief : moins de 40 Mo)");
+    }
+
+    private void Settle(LauncherWindow window, string step)
+    {
+        var before = window.FramesDrawn;
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        window.RunFor(SettleTimeoutMs, () => !window.IsMoving);
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
+        Check(window.IsOpen && !window.IsMoving, $"La scène s'immobilise : {step}, {window.FramesDrawn - before} images, {(window.FramesDrawn - before) / elapsed:0} images/s");
+    }
+
+    /// <summary>Rien ne doit être dessiné, et le processeur doit rester au repos.</summary>
+    private void CheckIdle(LauncherWindow window, string step)
+    {
+        window.RunFor(200);
+        var frames = window.FramesDrawn;
+        var cpu = ProcessMeter.CpuMilliseconds();
+        window.RunFor(IdleMs);
+        var used = ProcessMeter.CpuMilliseconds() - cpu;
+        Check(window.FramesDrawn == frames, $"Aucune image dessinée au repos ({step})");
+        Check(used <= 40, $"Processeur au repos ({step}) : {used:0} ms de calcul en {IdleMs / 1000:0} s");
+    }
+
+    private void CheckClosed(LauncherWindow window, string label) =>
+        Check(!window.IsOpen && window.Session.Mode == SceneMode.Hidden && window.LeakedReferences == 0,
+            $"{label} ({window.LeakedReferences} référence restante)");
+
+    private byte[] Capture(LauncherWindow window, string name)
+    {
+        var (width, height) = window.PixelSize;
+        var pixels = new byte[width * height * 4];
+        window.CaptureNow(pixels);
+        PngWriter.Save(Path.Combine(folder, name + ".png"), pixels, width, height);
+        return pixels;
+    }
+
+    private void CheckBlack(byte[] pixels, LauncherWindow window, string step, bool bottomToo)
+    {
+        const int side = 48;
+        var (width, height) = window.PixelSize;
+        var lit = 0;
+        for (var y = 0; y < side; y++)
+        {
+            for (var x = 0; x < side; x++)
+            {
+                lit += Lit(x, y) + Lit(width - 1 - x, y);
+                if (bottomToo) lit += Lit(x, height - 1 - y) + Lit(width - 1 - x, height - 1 - y);
+            }
+        }
+        var black = 0;
+        for (var i = 0; i < pixels.Length; i += 4) if (pixels[i] == 0 && pixels[i + 1] == 0 && pixels[i + 2] == 0) black++;
+        Check(lit == 0, $"Fond #000000 exact dans les coins ({step}), noir pur sur {black * 100.0 / (width * height):0} % de l'image");
+
+        int Lit(int x, int y)
+        {
+            var i = (y * width + x) * 4;
+            return pixels[i] == 0 && pixels[i + 1] == 0 && pixels[i + 2] == 0 ? 0 : 1;
+        }
+    }
+
+    private void Check(bool ok, string label)
+    {
+        _failed |= !ok;
+        _report.AppendLine($"{(ok ? "[OK]   " : "[ÉCHEC]")} {label}");
+    }
+
+    private void Note(string text) => _report.AppendLine($"[INFO]  {text}");
+}
