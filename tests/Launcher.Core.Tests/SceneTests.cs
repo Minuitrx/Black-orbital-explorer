@@ -103,6 +103,26 @@ public class SceneTests
     }
 
     [Fact]
+    public void Le_survol_eclaire_sa_cible_puis_la_scene_se_fige()
+    {
+        Settle();
+        var val = Planet("val");
+        _scene.Hovered = Hit(val.X, val.Y);
+        Settle();
+        Assert.Equal(1, Planet("val").Hover, 0.01);
+        Assert.InRange(Planet("val").Radius, val.Radius * 1.05f, val.Radius * 1.08f);
+        Assert.Equal(new SceneHit(HitKind.Planet, val.Index), Hit(val.X, val.Y));
+        Assert.Equal(0, _scene.HoverHeat(HitKind.Launch));
+
+        _scene.Hovered = new(HitKind.Launch);
+        Settle();
+        Assert.Equal(1, _scene.HoverHeat(HitKind.Launch), 0.01);
+        Assert.Equal(val.Radius, Planet("val").Radius, 0.1);
+        _scene.Restart();
+        Assert.Equal(HitKind.None, _scene.Hovered.Kind);
+    }
+
+    [Fact]
     public void La_souris_trouve_les_planetes_et_les_boutons()
     {
         Settle();

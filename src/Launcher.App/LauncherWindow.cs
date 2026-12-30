@@ -259,6 +259,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <summary>Contrôle automatique : comme la touche Entrée.</summary>
     public void Validate() => Launch();
 
+    /// <summary>Contrôle automatique : comme un mouvement de souris, en pixels de l'écran.</summary>
+    public void MoveMouse(int x, int y) => Handle(PInvoke.WM_MOUSEMOVE, 0, y << 16 | x & 0xFFFF);
+
     /// <summary>Contrôle automatique : comme un clic, en pixels de l'écran.</summary>
     public void ClickAt(int x, int y) => Handle(PInvoke.WM_LBUTTONDOWN, 0, y << 16 | x & 0xFFFF);
 
@@ -318,6 +321,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (_renderer is not { } renderer) return;
         _lastFrame = Stopwatch.GetTimestamp();
         float width = _pixelWidth / _scale, height = _pixelHeight / _scale;
+        // La scène a pu glisser sous une souris immobile.
+        if (_mouseX >= 0) _scene.Hovered = HitUnderMouse();
         _moving = _scene.Advance(width, height, elapsedMs, _reducedMotion);
         SceneConstants.Write(_constants, _scene, _pixelWidth, _pixelHeight, _scale);
 
@@ -715,6 +720,18 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private SceneHit HitUnderMouse() =>
         SceneLayout.HitTest(_mouseX, _mouseY, _pixelWidth / _scale, _pixelHeight / _scale, _session, _scene);
 
+    /// <summary>Éclaire ce qui se trouve sous la souris. Ne redessine que si la cible change.</summary>
+    private void Hover()
+    {
+        var hit = HitUnderMouse();
+        PInvoke.SetCursor(PInvoke.LoadCursor(default, hit.Kind == HitKind.None ? PInvoke.IDC_ARROW : PInvoke.IDC_HAND));
+        if (hit == _scene.Hovered) return;
+        _scene.Hovered = hit;
+        var track = new TRACKMOUSEEVENT { cbSize = (uint)sizeof(TRACKMOUSEEVENT), dwFlags = TRACKMOUSEEVENT_FLAGS.TME_LEAVE, hwndTrack = _window };
+        PInvoke.TrackMouseEvent(&track);
+        StartMotion();
+    }
+
     /// <summary>Traite un message. Retourne faux s'il faut laisser Windows faire.</summary>
     private bool Handle(uint message, nuint wParam, nint lParam)
     {
@@ -779,8 +796,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case PInvoke.WM_LBUTTONDOWN:
                 _mouseX = (short)(lParam & 0xFFFF) / _scale;
                 _mouseY = (short)(lParam >> 16 & 0xFFFF) / _scale;
-                PInvoke.SetCursor(PInvoke.LoadCursor(default, HitUnderMouse().Kind == HitKind.None ? PInvoke.IDC_ARROW : PInvoke.IDC_HAND));
+                Hover();
                 if (message == PInvoke.WM_LBUTTONDOWN) Click(HitUnderMouse());
+                return true;
+            case PInvoke.WM_MOUSELEAVE: // souris partie sur un autre écran
+                _mouseX = _mouseY = -1;
+                Hover();
                 return true;
             default:
                 return false;

@@ -4,6 +4,7 @@
 //  - pow(x, 2) avec x négatif donne un pixel invalide en HLSL : remplacé par Square(x) ;
 //  - smoothstep aux bornes inversées : écrit 1 - smoothstep aux bornes normales, même résultat ;
 //  - SV_Position compte depuis le haut, gl_FragCoord depuis le bas : plus d'inversion verticale.
+// Ajouts après le prototype : une surface propre à chaque planète, du relief, et la planète survolée qui s'éclaire.
 
 cbuffer Scene : register(b0)
 {
@@ -23,7 +24,7 @@ cbuffer Scene : register(b0)
     float4 Accent;
     float4 Bodies[8];    // x, y, rayon, distance
     float4 Colors[8];
-    float4 Seconds[8];
+    float4 Seconds[8];   // seconde couleur, puis survol
     float4 States[8];    // choisie, visibilité, horizon, numéro
 };
 
@@ -55,6 +56,49 @@ float ValueNoise(float3 x)
 float Fractal(float3 p)
 {
     return ValueNoise(p) * 0.5 + ValueNoise(p * 2.1) * 0.27 + ValueNoise(p * 4.3) * 0.15 + ValueNoise(p * 8.7) * 0.08;
+}
+
+// Filaments : 1 sur une ligne de crête, 0 ailleurs.
+float Ridge(float3 p)
+{
+    float a = 1.0 - abs(ValueNoise(p) * 2.0 - 1.0), b = 1.0 - abs(ValueNoise(p * 2.3 + 5.1) * 2.0 - 1.0);
+    return a * a * 0.65 + b * b * 0.35;
+}
+
+// Forme du terrain d'une planète, de 0 à 1. Le numéro choisit le genre : la couleur ne suffit pas à reconnaître une commande.
+float Terrain(float3 q, float seed, float3 salt)
+{
+    if (seed < 0.5) // METACRAFT : courants
+        return smoothstep(0.28, 0.70, Fractal(float3(q.x * 1.1, q.y * 5.2 + Fractal(q * 2.4 + salt) * 2.6, q.z * 1.1) + 1.7 * salt));
+    if (seed < 1.5) // Valorant : failles de lave
+    {
+        float3 bent = q + 0.26 * Fractal(q * 3.0 + salt);
+        return max(smoothstep(0.55, 0.98, Ridge(bent * 2.1 + salt)), smoothstep(0.66, 1.0, Ridge(bent * 5.2 + salt)) * 0.55);
+    }
+    if (seed < 2.5) // Mode dev : continents
+        return smoothstep(0.44, 0.60, Fractal(q * 1.9 + salt));
+    if (seed < 3.5) // Compiler : braise en cellules
+        return smoothstep(0.22, 0.95, 1.0 - Ridge(q * 3.4 + salt + 0.35 * Fractal(q * 5.0)));
+    if (seed < 4.5) // Presse-papiers : tempêtes enroulées
+    {
+        float swirl = Fractal(q * 1.6 + salt) * 7.0;
+        return 0.5 + 0.5 * sin(swirl * 2.2 + q.y * 3.0 + Fractal(q * 3.2 + swirl * 0.35) * 4.0);
+    }
+    if (seed < 5.5) // Libérer de l'espace : géante gazeuse à bandes
+    {
+        float flow = q.y * 9.0 + (Fractal(float3(q.x * 2.2, q.y * 7.0, q.z * 2.2) + salt) - 0.5) * 3.4;
+        return 0.5 + 0.32 * sin(flow) + 0.18 * sin(flow * 2.7 + 1.3);
+    }
+    // Mode focus : glace fendue
+    float3 bent = q + 0.12 * ValueNoise(q * 6.0);
+    float cracks = max(smoothstep(0.62, 1.0, Ridge(bent * 1.9 + salt)), smoothstep(0.62, 1.0, Ridge(bent * 4.6 + salt)) * 0.6);
+    return saturate(1.05 - cracks * 0.9 - 0.42 * Fractal(q * 3.0 + salt));
+}
+
+float3 OnPlanet(float3 normal, float turn)
+{
+    float c = cos(turn), s = sin(turn);
+    return float3(normal.x * c - normal.z * s, normal.y * 0.94 + normal.x * 0.3, normal.x * s + normal.z * c);
 }
 
 float4 PixelMain(float4 position : SV_Position) : SV_Target
@@ -99,7 +143,7 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
         }
 
         float3 main = Colors[i].rgb, second = Seconds[i].rgb;
-        float hot = States[i].x, dim = States[i].y, glow = States[i].z, seed = States[i].w;
+        float hot = States[i].x, dim = States[i].y, glow = States[i].z, seed = States[i].w, hover = Seconds[i].a;
         float2 offset = p - Bodies[i].xy;
         float edge = length(offset) - radius;
         float away = max(edge, 0.0);
@@ -108,7 +152,7 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
         // Halo autour de la planète, puis lueur de l'horizon.
         if (edge > -0.6 && dim > 0.0)
         {
-            color += main * exp(-away / (radius * (0.17 + 0.10 * hot))) * (0.12 + 0.42 * hot) * dim * (1.0 - glow) * outside;
+            color += main * exp(-away / (radius * (0.17 + 0.10 * hot))) * (0.12 + 0.42 * hot + 0.26 * hover * (1.0 - hot)) * dim * (1.0 - glow) * outside;
             if (glow > 0.001)
             {
                 float3 halo = second * exp(-away / 88.0) * 0.62 * wide
@@ -136,14 +180,46 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
                 }
                 else
                 {
-                    float turn = Rotation * 0.8 + seed * 1.7, c = cos(turn), s = sin(turn);
-                    float3 q = float3(normal.x * c - normal.z * s, normal.y * 0.94 + normal.x * 0.3, normal.x * s + normal.z * c);
-                    float wave = Fractal(q * 2.4 + 7.3 * second);
-                    float band = smoothstep(0.28, 0.70, Fractal(float3(q.x * 1.1, q.y * 5.2 + wave * 2.6, q.z * 1.1) + main * 9.0));
+                    float turn = Rotation * 0.8 + seed * 1.7;
+                    float3 salt = 7.3 * second, q = OnPlanet(normal, turn);
+                    float band = Terrain(q, seed, salt);
+                    // Relief : une pente qui monte vers le soleil s'éclaire, l'autre versant s'assombrit.
+                    float slope = band - Terrain(OnPlanet(normalize(normal + sun * 0.035), turn), seed, salt);
+                    float relief = clamp(1.0 + slope * 1.5, 0.45, 1.6);
                     float3 ground = lerp(second * 0.8, main, band);
                     ground = lerp(ground, 1.0, smoothstep(0.78, 1.0, band) * 0.35);
+                    float ember = 0.0, gloss = 0.32;
+                    if (seed > 0.5 && seed < 1.5)
+                    {
+                        ground = lerp(second * (0.16 + 0.62 * Fractal(q * 6.0 + salt)), main, band);
+                        ember = band * 0.55; // la lave éclaire aussi la nuit
+                        gloss = 0.14;
+                    }
+                    else if (seed > 1.5 && seed < 2.5)
+                    {
+                        float cloud = smoothstep(0.52, 0.74, Fractal(float3(q.x * 1.6, q.y * 4.2, q.z * 1.6) + 3.1));
+                        ground = lerp(lerp(second * 0.75, main, band), 1.0, cloud * 0.62);
+                        gloss = 0.55 * (1.0 - band);
+                    }
+                    else if (seed > 2.5 && seed < 3.5)
+                    {
+                        ground = lerp(second * 0.55, lerp(main, float3(1.0, 0.86, 0.55), band * band * 0.55), band);
+                        ember = band * 0.22;
+                        gloss = 0.08;
+                    }
+                    else if (seed > 3.5 && seed < 4.5)
+                    {
+                        ground = lerp(lerp(second, main, 0.25) * 0.6, main, band);
+                        ground = lerp(ground, 1.0, smoothstep(0.86, 1.0, band) * 0.3);
+                    }
+                    else if (seed > 5.5)
+                    {
+                        ground = lerp(second * 0.9, lerp(main, 1.0, 0.45), band);
+                        gloss = 0.7;
+                    }
                     float shine = pow(max(dot(reflect(float3(0.0, 0.0, -1.0), normal), sun), 0.0), 26.0);
-                    surface = (ground * lit * 1.25 + main * rim * (0.25 + 0.9 * lit) + shine * 0.32) * dim;
+                    surface = (ground * lit * relief * 1.25 + main * ember * (1.0 - lit) + main * rim * (0.25 + 0.9 * lit + 0.5 * hover)
+                        + shine * gloss) * dim * (1.0 + 0.18 * hover * (1.0 - hot));
                 }
             }
             if (glow > 0.001)

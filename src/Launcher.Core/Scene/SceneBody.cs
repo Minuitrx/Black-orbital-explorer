@@ -13,4 +13,5 @@ public readonly record struct SceneBody(
     Rgb Color,
     Rgb Second,
     bool LabelBelow,
+    float Hover,
     double Order);
