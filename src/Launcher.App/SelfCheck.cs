@@ -150,6 +150,7 @@ internal sealed class SelfCheck(string folder, bool software)
             window.Type(queries[i % queries.Length]);
             window.RunFor(10);
             window.Close();
+            unsafe { System.Runtime.InteropServices.NativeMemory.Fill(System.Runtime.InteropServices.NativeMemory.Alloc(100 * 1024), 100 * 1024, 1); }
             memory.Add(ProcessMeter.PrivateMegabytes());
         }
         CheckClosed(window, $"Tout est libéré après {cycles} ouvertures avec saisie");
