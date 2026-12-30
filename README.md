@@ -35,6 +35,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 ## Ce qu'on peut taper
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
+- **`?`** : la liste de tout ce qui marche, avec un exemple à essayer.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.

@@ -11,9 +11,24 @@ public static partial class QuickAnswers
     private const string Copy = "Copier";
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
+    /// <summary>Tout ce qu'on peut taper, avec un exemple prêt à essayer.</summary>
+    private static readonly IReadOnlyList<PlanetItem> s_help =
+    [
+        Example("dev", "Une planète, par son raccourci ou son nom"),
+        Example("bloc", "Une appli, un fichier ou une fenêtre ouverte, par son nom"),
+        Example("clip", "Les derniers textes copiés"),
+        Example("clean", "Ce qui remplit le disque"),
+        Example("150+20%", "Un calcul"),
+        Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),
+        Example("500 go en to", "Une taille, ou une base avec 0xff"),
+        Example("verrouiller", "Une action ou un réglage de Windows"),
+        Example("github.com", "Une adresse, ou une recherche web")
+    ];
+
     public static IReadOnlyList<PlanetItem> For(string query)
     {
         query = query.Trim();
+        if (query == "?" || query.Equals("aide", StringComparison.OrdinalIgnoreCase)) return s_help;
         return query.Length is 0 or > 64 ? [] : Subnet(query) ?? Size(query) ?? Number(query) ?? [];
     }
 
@@ -85,6 +100,8 @@ public static partial class QuickAnswers
             ? [Row(value.ToString(CultureInfo.InvariantCulture), "Décimal"), Row($"0x{value:X}", "Hexadécimal"), Row($"0b{value:b}", "Binaire")]
             : null;
     }
+
+    private static PlanetItem Example(string text, string description) => new(text, description, "Essayer", text, IsExample: true);
 
     private static PlanetItem Row(string text, string description) => new(text, description, Copy, text);
 

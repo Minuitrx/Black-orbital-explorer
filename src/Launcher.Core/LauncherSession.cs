@@ -3,7 +3,8 @@ namespace BlackOrbital.Core;
 public enum SceneMode { Hidden, Orbit, Horizon }
 
 /// <summary>Une ligne affichée à l'horizon : un résultat de recherche ou un texte copié.</summary>
-public sealed record SceneRow(string Name, string Description, string Color, string Action);
+/// <param name="Share">Part montrée par un trait sous la ligne, de 0 à 1.</param>
+public sealed record SceneRow(string Name, string Description, string Color, string Action, float Share = 0);
 
 /// <summary>
 /// État de la scène, sans rien dessiner. Saisie vide : orbite. Saisie ou planète ouverte : horizon.
@@ -34,6 +35,19 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     public string? Answer => !_visible || _inside ? null
         : Calculation is { } value ? Calculator.FormatForCopy(value)
         : _answers.Count > 0 ? _answers[_answerIndex].Value : null;
+
+    /// <summary>Vrai si <see cref="Answer"/> est un exemple de l'aide : Entrée l'essaie au lieu de le copier.</summary>
+    public bool IsExample => Answer is not null && Calculation is null && _answers[_answerIndex].IsExample;
+
+    /// <summary>« 9 sur 14 » quand toutes les lignes ne tiennent pas à l'écran, sinon null.</summary>
+    public string? Position
+    {
+        get
+        {
+            var (index, count) = IsInside ? (_itemIndex, _items.Count) : (_answerIndex, _answers.Count);
+            return count > MaxRows ? $"{index + 1} sur {count}" : null;
+        }
+    }
 
     /// <summary>Vrai quand on est dans une planète, sans recherche en cours.</summary>
     public bool IsInside => _visible && _inside;
@@ -126,7 +140,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (row < 0 || row >= Rows.Count) return false;
         if (row == SelectedRow) return true;
         if (_inside) _itemIndex += row - SelectedRow;
-        else if (_answers.Count > 0) _answerIndex = row;
+        else if (_answers.Count > 0) _answerIndex += row - SelectedRow;
         else Choose(Results[row].Command);
         UpdateRows();
         return false;
@@ -203,14 +217,15 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         {
             var first = Math.Max(0, _itemIndex - MaxRows + 1);
             Rows = _items.Skip(first).Take(MaxRows)
-                .Select(t => new SceneRow(t.Name, t.Description, planet.Color, t.Action)).ToList();
+                .Select(t => new SceneRow(t.Name, t.Description, planet.Color, t.Action, t.Share)).ToList();
             SelectedRow = _items.Count == 0 ? -1 : _itemIndex - first;
             return;
         }
         if (_answers.Count > 0)
         {
-            Rows = _answers.Take(MaxRows).Select(a => new SceneRow(a.Name, a.Description, SelectedPlanet?.Color ?? "#FFFFFF", a.Action)).ToList();
-            SelectedRow = _answerIndex;
+            var top = Math.Max(0, _answerIndex - MaxRows + 1);
+            Rows = _answers.Skip(top).Take(MaxRows).Select(a => new SceneRow(a.Name, a.Description, SelectedPlanet?.Color ?? "#FFFFFF", a.Action)).ToList();
+            SelectedRow = _answerIndex - top;
             return;
         }
         Rows = Results.Take(MaxRows)

@@ -27,11 +27,13 @@ public static class FileIndex
                 ShouldIncludePredicate = (ref FileSystemEntry e) => !IsNoise(e.FileName),
                 ShouldRecursePredicate = (ref FileSystemEntry e) => !IsNoise(e.FileName)
             };
+            // « Documents\Factures » se lit mieux que le chemin entier, coupé avant sa fin utile.
+            var above = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(root)) ?? root;
             foreach (var path in paths)
             {
                 stop.ThrowIfCancellationRequested();
                 if (!seen.Add(path)) continue;
-                found.Add(new(LauncherCommand.FilePrefix + path, "", Path.GetFileName(path), Path.GetDirectoryName(path) ?? ""));
+                found.Add(new(LauncherCommand.FilePrefix + path, "", Path.GetFileName(path), Path.GetRelativePath(above, Path.GetDirectoryName(path) ?? root)));
                 if (found.Count == MaxEntries) return found;
             }
         }

@@ -93,6 +93,9 @@ internal static class SceneText
         {
             for (var i = 0; i < session.Rows.Count; i++)
                 DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i), scene.RowHeat(i), scene.HoverHeat(HitKind.Row, i), opacity);
+            var last = SceneLayout.Row(width, height, scene, session.Rows.Count - 1);
+            if (session.Position is { } position && last.Bottom + 28 <= height)
+                painter.Write(position, TextStyle.Regular, 14, new(pane.X, last.Bottom + 8, pane.Width, 20), TextAlign.Right, Soft, opacity);
         }
         else if (session.Query.Trim().Length == 0 && session.Selected is { } inside)
         {
@@ -109,7 +112,7 @@ internal static class SceneText
         }
         else
         {
-            painter.Write("Rien à ce nom. Essaie dev, val ou 45*1,2.", TextStyle.Regular, 18, new(pane.X, pane.Y + 12, pane.Width, 26),
+            painter.Write("Rien à ce nom. Tape ? pour voir tout ce qui marche.", TextStyle.Regular, 18, new(pane.X, pane.Y + 12, pane.Width, 26),
                 TextAlign.Center, Soft, opacity);
         }
     }
@@ -124,7 +127,9 @@ internal static class SceneText
         painter.Write(content.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, column, nameHeight), TextAlign.Left, ink, opacity,
             size / SceneLayout.RowLarge, shorten: true);
         painter.Write(content.Description, TextStyle.Regular, 15, new(row.X, top + nameHeight + 3, column, descriptionHeight), TextAlign.Left, Soft,
-            opacity * heat);
+            opacity * heat, shorten: true);
+        if (content.Share > 0)
+            painter.Fill(new(row.X, row.Bottom - 2, row.Width * Math.Min(content.Share, 1), 2), Rgb.Parse(content.Color), opacity * (.45f + .55f * heat));
         var pill = new RectF(row.Right - pillWidth, row.Y + (row.Height - pillHeight) / 2, pillWidth, pillHeight);
         painter.FillPill(pill, Mix(Rgb.Parse(content.Color), White, .3f * hover), opacity * heat);
         painter.Write(content.Action, TextStyle.Bold, 15, pill, TextAlign.Center, Black, opacity * heat);

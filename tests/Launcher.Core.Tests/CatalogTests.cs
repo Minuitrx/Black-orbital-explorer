@@ -416,6 +416,7 @@ public sealed class FileIndexTests : IDisposable
         var files = FileIndex.Read([_root, _root, "", "/nulle/part"], default);
         Assert.Equal(["CV 2026.pdf", "Projet", "plan.docx"], files.Select(f => f.Name).Order(StringComparer.Ordinal));
         Assert.All(files, f => Assert.True(f.IsFile && f.IsLeaf));
+        Assert.Equal(Path.Combine(Path.GetFileName(_root), "Projet"), files.Single(f => f.Name == "plan.docx").Description);
         Assert.Equal(new CommandAction.Open(Path.Combine(_root, "CV 2026.pdf")), new CommandCatalog([]).ActionOf(files.Single(f => f.Name.StartsWith("CV"))));
     }
 
@@ -468,5 +469,46 @@ public class WindowTests
 
         engine.SetWindows([]);
         Assert.DoesNotContain(engine.Search("devis"), r => r.Command.IsWindow);
+    }
+}
+
+public class HelpTests
+{
+    [Fact]
+    public void L_aide_defile_et_propose_des_exemples_qui_marchent()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type("?");
+        var count = QuickAnswers.For("aide").Count;
+        Assert.Equal(LauncherSession.MaxRows, session.Rows.Count);
+        Assert.Equal($"1 sur {count}", session.Position);
+        session.Move(-1);
+        Assert.Equal((LauncherSession.MaxRows - 1, $"{count} sur {count}", "github.com"), (session.SelectedRow, session.Position, session.Answer));
+        session.SelectRow(0);
+        Assert.Equal(session.Rows[session.SelectedRow].Name, session.Answer);
+        Assert.True(session.IsExample);
+
+        foreach (var example in QuickAnswers.For("?"))
+        {
+            session.Type(example.Value);
+            Assert.False(session.IsExample);
+            Assert.True(session.Answer is not null || session.Rows.Count > 0, example.Value);
+        }
+        session.Type("45*2");
+        Assert.False(session.IsExample);
+        Assert.Null(session.Position);
+    }
+
+    [Fact]
+    public void Les_traits_comparent_les_tailles()
+    {
+        const long go = 1024L * 1024 * 1024;
+        var items = new StorageReport("C:", 25 * go, 100 * go, 10 * go, new([new("/u/Downloads", 40 * go)], [new("/u/film.mkv", 20 * go)])).ToItems();
+        Assert.Equal([.75f, .25f, .5f, 1f], items.Select(i => i.Share));
+        Assert.Equal(0, new StorageReport("C:", 0, 0, 0, new([], [])).ToItems()[0].Share);
     }
 }
