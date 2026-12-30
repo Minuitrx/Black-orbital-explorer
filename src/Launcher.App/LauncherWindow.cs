@@ -56,7 +56,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private DateTime _scenariosDate;
     private bool _commandsStale;
     private long _appsRead;
-    private bool _readingApps;
+    private bool _readingApps, _windowsKnown;
     private string? _notice, _settingsNotice;
     private CancellationTokenSource? _storageScan;
     private volatile IReadOnlyList<PlanetItem>? _storage;
@@ -225,6 +225,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         _moving = false;
         ForgetStorage();
+        _engine.SetWindows([]);
+        _windowsKnown = false;
         _session.Hide();
         _editor.Clear();
         if (_renderer is not { } renderer) return;
@@ -575,6 +577,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void QueryChanged()
     {
+        // À la première lettre, pas à l'ouverture : la scène s'affiche d'abord.
+        if (!_isolated && !_windowsKnown && _editor.Text.Length > 0)
+        {
+            _engine.SetWindows(WindowList.Read(_games));
+            _windowsKnown = true;
+        }
         _session.Type(_editor.Text);
         StartMotion();
     }
@@ -617,6 +625,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 break;
             case CommandAction.Open open:
                 _runner.Open(command.Name, open.Target);
+                break;
+            case CommandAction.SwitchTo other:
+                _runner.SwitchTo(other.Window);
                 break;
             case CommandAction.Browse web:
                 _runner.Browse(web.Address);

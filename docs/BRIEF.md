@@ -96,7 +96,7 @@ config/
 - [x] Scénarios JSON : ouvrir, fermer, lancer un script
 - [x] Scène Orbite, plongée, Horizon
 
-Ajoutés ensuite : recherche de fichiers, module stockage, actions de Windows, recherche web, outils réseau.
+Ajoutés ensuite : recherche de fichiers, passage à une fenêtre ouverte, module stockage, actions de Windows, recherche web, outils réseau.
 
 Plus tard : GitHub, IA locale, voix.
 

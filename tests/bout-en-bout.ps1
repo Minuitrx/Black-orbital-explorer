@@ -17,6 +17,8 @@ public static class Natif {
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr w, int mode);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr w, System.Text.StringBuilder t, int max);
@@ -290,6 +292,13 @@ try {
     Verifier (Attendre { (Compter 'réveil') -eq 2 }) 'Le lanceur se réveille ensuite'
     Regler '{ "raccourci": "Alt+Espace" }'
     Verifier (Attendre { -not (RaccourciLibre) } 3) 'Alt + Espace revient'
+
+    $cachee = [Natif]::FindWindow([NullString]::Value, 'Autre fenêtre')
+    [Natif]::ShowWindowAsync($cachee, 6) | Out-Null
+    Attendre { [Natif]::IsIconic($cachee) } 3 | Out-Null
+    Valider 'autre fen'
+    Verifier (Attendre { (TitreDevant) -eq 'Autre fenêtre' } 5) 'Une fenêtre réduite se retrouve par son titre'
+    Verifier ((Compter 'Fenêtre affichée') -eq 1 -and (Compter 'Autre fen') -eq 0) 'Son titre n''est pas dans le journal'
 
     [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Verifier ($app.WaitForExit(5000)) 'Le lanceur s''arrête proprement'

@@ -52,3 +52,8 @@ LockWorkStation
 SetSuspendState
 SHQueryRecycleBin
 SHEmptyRecycleBin
+GetWindowText
+IsWindow
+IsIconic
+ShowWindowAsync
+DwmGetWindowAttribute

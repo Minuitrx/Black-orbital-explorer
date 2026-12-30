@@ -2,26 +2,29 @@ namespace BlackOrbital.Core;
 
 public sealed record SearchResult(LauncherCommand Command, double Score);
 
-/// <summary>Cherche dans les planètes, les actions, les applis et les fichiers.</summary>
+/// <summary>Cherche dans les planètes, les actions, les applis, les fenêtres ouvertes et les fichiers.</summary>
 public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTracker usage, IReadOnlyList<LauncherCommand>? extras = null,
     WebSearch? web = null)
 {
     private const double MaxUsageBonus = 12;
 
-    // À nom égal, une appli passe avant un fichier. Sous trois lettres, trop de fichiers répondraient.
-    private const double FileWeight = .78;
+    // À nom égal : l'appli, puis la fenêtre, puis le fichier. Sous trois lettres, trop de fichiers répondraient.
+    private const double WindowWeight = .95, FileWeight = .78;
     private const int MinFileQuery = 3;
 
     private readonly record struct Entry(LauncherCommand Command, string Key, string Name);
 
     private readonly Entry[] _commands = Prepare(planets.Concat(extras ?? []));
-    private Entry[] _apps = [], _files = [];
+    private Entry[] _apps = [], _windows = [], _files = [];
 
     /// <summary>Commandes posées sur l'orbite.</summary>
     public IReadOnlyList<LauncherCommand> Planets => planets;
 
     /// <summary>Remplace la liste des applis, quand le menu Démarrer vient d'être relu.</summary>
     public void SetApps(IReadOnlyList<LauncherCommand> apps) => _apps = Prepare(apps);
+
+    /// <summary>Remplace la liste des fenêtres ouvertes.</summary>
+    public void SetWindows(IReadOnlyList<LauncherCommand> windows) => _windows = Prepare(windows);
 
     /// <summary>Remplace la liste des fichiers personnels.</summary>
     public void SetFiles(IReadOnlyList<LauncherCommand> files) => _files = Prepare(files);
@@ -33,6 +36,7 @@ public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTr
         var found = new List<SearchResult>();
         foreach (var entry in _commands) Add(entry, 1);
         foreach (var entry in _apps) Add(entry, 1);
+        foreach (var entry in _windows) Add(entry, WindowWeight);
         if (typed.Length >= MinFileQuery) foreach (var entry in _files) Add(entry, FileWeight);
 
         found.Sort(static (a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score)

@@ -82,6 +82,9 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         else Start(target);
     });
 
+    /// <summary>Passe à une fenêtre déjà ouverte. Son titre peut être privé : il n'entre pas dans le journal.</summary>
+    public void SwitchTo(nint window) => log(WindowList.Show(window) ? "Fenêtre affichée." : "Fenêtre introuvable ou refusée par Windows.");
+
     public void Power(string name, PowerAction action) => Run(name, () =>
     {
         // Verrouiller et mettre en veille ne perdent rien. Le reste ferme des applis : il faut un accord.
@@ -192,41 +195,8 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         var name = process.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? process : process + ".exe";
         var ids = GameWatcher.List().Where(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Id).ToHashSet();
         if (ids.Count == 0) return;
-        var windows = new List<nint>();
-        var handle = GCHandle.Alloc(windows);
-        try
-        {
-            PInvoke.EnumWindows(&Collect, GCHandle.ToIntPtr(handle));
-        }
-        finally
-        {
-            handle.Free();
-        }
-        foreach (var window in windows)
-        {
-            uint owner;
-            PInvoke.GetWindowThreadProcessId((HWND)window, &owner);
-            if (ids.Contains(owner)) PInvoke.PostMessage((HWND)window, PInvoke.WM_CLOSE, default, default);
-        }
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
-    private static BOOL Collect(HWND window, LPARAM state)
-    {
-        if (PInvoke.IsWindowVisible(window) && IsOnTaskbar(window)) ((List<nint>)GCHandle.FromIntPtr(state.Value).Target!).Add((nint)window.Value);
-        return true;
-    }
-
-    /// <summary>
-    /// Vrai pour une fenêtre qui a son bouton dans la barre des tâches. Le bureau et la barre elle-même appartiennent aussi à
-    /// l'explorateur : leur demander de se fermer proposerait d'éteindre le PC.
-    /// </summary>
-    private static bool IsOnTaskbar(HWND window)
-    {
-        if (window == PInvoke.GetShellWindow()) return false;
-        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-        if (style.HasFlag(WINDOW_EX_STYLE.WS_EX_APPWINDOW)) return true;
-        return !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW) && PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_OWNER).IsNull;
+        foreach (var window in WindowList.OnTaskbar().Where(w => ids.Contains(WindowList.OwnerOf(w))))
+            PInvoke.PostMessage((HWND)window, PInvoke.WM_CLOSE, default, default);
     }
 
     private static void Start(string target, string? arguments = null, string? folder = null)

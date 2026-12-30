@@ -444,3 +444,29 @@ public sealed class FileIndexTests : IDisposable
         Assert.False(LauncherSettings.Parse("""{"fichiers":false}""").Files);
     }
 }
+
+public class WindowTests
+{
+    [Fact]
+    public void Une_fenetre_ouverte_se_retrouve_par_son_titre()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, usage);
+        engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
+        engine.SetWindows([LauncherCommand.ForWindow(-42, "Spotify", "Spotify"), LauncherCommand.ForWindow(7, "Devis Martin - Word", "WINWORD")]);
+        Assert.Equal(["app:s.lnk", "win:-42"], engine.Search("spotify").Select(r => r.Command.Id));
+
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type("devis");
+        Assert.Equal(("Devis Martin - Word", "Fenêtre ouverte · WINWORD", "Afficher"), (session.Rows[0].Name, session.Rows[0].Description, session.Rows[0].Action));
+        var launched = session.Launch()!;
+        Assert.Equal(new CommandAction.SwitchTo(7), catalog.ActionOf(launched));
+        Assert.Equal(new CommandAction.SwitchTo(-42), catalog.ActionOf(LauncherCommand.ForWindow(-42, "x", "y")));
+        Assert.DoesNotContain("win:", usage.ToJson());
+
+        engine.SetWindows([]);
+        Assert.DoesNotContain(engine.Search("devis"), r => r.Command.IsWindow);
+    }
+}

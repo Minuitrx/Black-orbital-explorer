@@ -13,7 +13,7 @@ public sealed record LauncherCommand(
     string Glow = "#4A22E0",
     IReadOnlyList<string>? Details = null)
 {
-    public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:";
+    public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:";
 
     /// <summary>Vrai pour une appli du menu Démarrer.</summary>
     public bool IsApp => Id.StartsWith(AppPrefix, StringComparison.Ordinal);
@@ -24,6 +24,15 @@ public sealed record LauncherCommand(
     /// <summary>Vrai pour une adresse ou une recherche web. Elle contient la saisie : ne jamais l'écrire sur le disque.</summary>
     public bool IsWeb => Id.StartsWith(WebPrefix, StringComparison.Ordinal);
 
+    /// <summary>Vrai pour une fenêtre déjà ouverte.</summary>
+    public bool IsWindow => Id.StartsWith(WindowPrefix, StringComparison.Ordinal);
+
+    /// <summary>Vrai si la commande contient la saisie ou un titre de fenêtre : ne jamais l'écrire sur le disque.</summary>
+    public bool IsPrivate => IsWeb || IsWindow;
+
+    public static LauncherCommand ForWindow(nint window, string title, string process) =>
+        new($"{WindowPrefix}{window}", "", title, $"Fenêtre ouverte · {process}");
+
     /// <summary>Vrai pour une commande sans planète : rien à explorer, et la couleur de la planète choisie.</summary>
-    public bool IsLeaf => IsApp || IsFile || IsWeb || Id.StartsWith(SystemPrefix, StringComparison.Ordinal);
+    public bool IsLeaf => IsApp || IsFile || IsPrivate || Id.StartsWith(SystemPrefix, StringComparison.Ordinal);
 }
