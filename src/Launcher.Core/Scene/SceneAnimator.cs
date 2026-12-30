@@ -171,8 +171,10 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
             var top = Mix(orbit.Y - orbit.Radius, landedTop, m);
             var glow = Math.Clamp((radius / orbit.Radius - 1.4) / 2.6, 0, 1) * m * state.Hot;
             var order = m < .25 ? -orbit.Depth : on ? 99 : -state.Hot;
+            // En pleine plongée, la planète qu'on quitte s'assombrit : le texte arrive par-dessus.
+            var leaving = on ? 1 : 1 - .85 * state.Hot * 4 * m * (1 - m);
             _bodies.Add(new(i, (float)Mix(orbit.X, landedX, m), (float)(top + radius), (float)radius, (float)(orbit.Depth - state.Size),
-                (float)state.Hot, (float)state.Dim, (float)glow, Rgb.Parse(_planets[i].Color), Rgb.Parse(_planets[i].Glow),
+                (float)state.Hot, (float)(state.Dim * leaving), (float)glow, Rgb.Parse(_planets[i].Color), Rgb.Parse(_planets[i].Glow),
                 Math.Cos(angle) > 0, (float)state.Hover, order));
         }
 
