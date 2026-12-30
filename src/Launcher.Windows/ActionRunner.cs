@@ -85,6 +85,20 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         }
     }, log);
 
+    /// <summary>Lance une ligne tapée dans PowerShell, et laisse la fenêtre ouverte. La ligne peut contenir un secret : elle n'entre pas dans le journal.</summary>
+    public void Terminal(string line, bool admin)
+    {
+        if (games.MentionsGame(line))
+        {
+            log("Commande refusée : elle nomme un jeu, qui passe par son raccourci officiel.");
+            return;
+        }
+        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        // PowerShell retire une couche de guillemets : ceux de la ligne sont protégés, avec les barres obliques qui les précèdent.
+        var safe = System.Text.RegularExpressions.Regex.Replace(line, "(\\\\*)\"", "$1$1\\\"");
+        Run("Terminal", () => Start(powershell, $"-NoLogo -NoExit -Command {safe}", verb: admin ? "runas" : null));
+    }
+
     /// <summary>Suite donnée à une ligne de la planète « Libérer de l'espace ».</summary>
     public void OpenStorageItem(string target) => Run("Stockage", () =>
     {

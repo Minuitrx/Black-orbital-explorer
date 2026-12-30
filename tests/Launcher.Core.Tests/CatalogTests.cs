@@ -752,3 +752,26 @@ public class FirstLaunchTests
         Assert.Contains("val", later);
     }
 }
+
+public class TerminalTests
+{
+    [Fact]
+    public void Une_ligne_de_commande_part_telle_quelle_et_ne_laisse_pas_de_trace()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var session = new LauncherSession(new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate)), usage);
+        session.Show();
+        session.Type("> net user Bob \"S3cret été\" ");
+        var row = Assert.Single(session.Rows);
+        Assert.Equal(("net user Bob \"S3cret été\"", "Exécuter"), (row.Name, row.Action));
+        Assert.Equal(new CommandAction.Terminal("net user Bob \"S3cret été\""), catalog.ActionOf(session.Launch()!));
+        Assert.True(usage.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(">")]
+    [InlineData(">  ")]
+    [InlineData("a > b")]
+    public void Sinon_c_est_une_recherche(string query) => Assert.Null(LauncherCommand.ForTerminal(query));
+}

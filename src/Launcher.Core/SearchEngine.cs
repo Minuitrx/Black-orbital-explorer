@@ -31,6 +31,7 @@ public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTr
 
     public IReadOnlyList<SearchResult> Search(string query, int limit = 7)
     {
+        if (LauncherCommand.ForTerminal(query) is { } line) return [new(line, 200)];
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
         List<SearchResult> found = [], loose = [];

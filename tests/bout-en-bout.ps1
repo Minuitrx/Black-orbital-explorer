@@ -221,6 +221,12 @@ try {
     Valider 'clip deuxi'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'La recherche dans les copies retrouve un texte'
 
+    Set-Clipboard "> Set-Content '$traces/terminal.txt' `"qzxmot du terminal`"; exit"; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { (Test-Path "$traces/terminal.txt") -and (Get-Content "$traces/terminal.txt" -Raw).Trim() -eq 'qzxmot du terminal' }) 'Une commande tapée se lance, guillemets compris'
+
     Valider 'argu'
     Verifier (Attendre { Test-Path "$traces/args.txt" }) 'Un scénario donne des arguments à une appli'
     Verifier (Attendre { (Compter 'Ouverture refusée') -eq 1 } 5) 'Un argument qui nomme un jeu est refusé'

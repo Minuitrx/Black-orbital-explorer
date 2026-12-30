@@ -634,6 +634,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
         // L'appli lancée pourra passer devant, même si la scène est déjà cachée.
         PInvoke.AllowSetForegroundWindow(AnyProcess);
         Close();
+        if (!_isolated && control && shift && _catalog.ActionOf(command) is CommandAction.Terminal elevated)
+        {
+            _runner.Terminal(elevated.Line, admin: true);
+            return;
+        }
         if (!_isolated && control && _catalog.ActionOf(command) is CommandAction.Open open)
         {
             if (command.IsFile)
@@ -667,6 +672,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 break;
             case CommandAction.Open open:
                 _runner.Open(command.Name, open.Target);
+                break;
+            case CommandAction.Terminal terminal:
+                _runner.Terminal(terminal.Line, admin: false);
                 break;
             case CommandAction.SwitchTo other:
                 _runner.SwitchTo(other.Window);

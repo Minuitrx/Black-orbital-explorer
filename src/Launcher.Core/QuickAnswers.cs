@@ -23,6 +23,7 @@ public static partial class QuickAnswers
         Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
         Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
         Example("500 go en to", "Une taille, ou une base avec 0xff"),
+        Example("> ipconfig /all", "Une commande, dans un terminal"),
         Example("verrouiller", "Une action ou un réglage de Windows"),
         Example("github.com", "Une adresse, ou une recherche web")
     ];
