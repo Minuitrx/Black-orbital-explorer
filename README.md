@@ -61,7 +61,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`mdp`** ou **`mdp 20`** : un mot de passe aléatoire. Ni l'historique de Windows ni celui du lanceur ne le gardent.
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
 - **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
-- **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`… Éteindre, redémarrer et se déconnecter demandent confirmation.
+- **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`, `gpedit`, `taskschd`, `certmgr`, `resmon`… Seuls les outils présents sur ton Windows apparaissent. Éteindre, redémarrer et se déconnecter demandent confirmation.
 - **Une adresse ou une recherche web**, toujours en dernière ligne. Rien ne part avant `Entrée`, et la saisie n'est écrite nulle part.
 - **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle. `clip facture` cherche dans ces textes.
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
