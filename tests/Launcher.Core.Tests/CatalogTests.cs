@@ -439,6 +439,71 @@ public class QuickAnswersTests
     [InlineData("port telephonie", "5060 · SIP, téléphonie")]
     public void Retrouve_un_port(string query, string expected) => Assert.Equal(expected, Assert.Single(Names(query)));
 
+    private static readonly TimeZoneInfo s_plusOne = TimeZoneInfo.CreateCustomTimeZone("essai", TimeSpan.FromHours(1), "essai", "essai");
+    private static readonly DateTimeOffset s_now = new(2027, 1, 3, 12, 0, 0, TimeSpan.Zero);
+
+    private static List<string> Tools(string query) => QuickAnswers.Tool(query, s_now, s_plusOne)!.Select(r => r.Value).ToList();
+
+    [Fact]
+    public void Encode_et_decode_du_base64()
+    {
+        Assert.Equal(["w6l0w6k=", "6QB0AOkA"], Tools("base64 été"));
+        Assert.Equal("été", Tools("base64 w6l0w6k=")[0]);
+        // Une commande passée à PowerShell est en UTF-16.
+        Assert.Equal("Get-Date", Tools("b64 RwBlAHQALQBEAGEAdABlAA==")[0]);
+        // « test » est du base64 valide, mais ne se lit pas : seul l'encodage est proposé.
+        Assert.Equal("dGVzdA==", Tools("base64 test")[0]);
+    }
+
+    [Fact]
+    public void Calcule_une_empreinte_et_une_adresse()
+    {
+        Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Tools("sha256 abc")[0]);
+        Assert.Equal(["a b&c", "a%2520b%2526c"], Tools("url a%20b%26c"));
+        Assert.Equal(["%C3%A9t%C3%A9"], Tools("url été"));
+    }
+
+    [Fact]
+    public void Lit_une_date_Unix()
+    {
+        Assert.Equal(["01/01/2025 01:00:00", "01/01/2025 00:00:00", "1735689600"], Tools("epoch 1735689600"));
+        Assert.Equal(Tools("epoch 1735689600"), Tools("epoch 1735689600123"));
+        Assert.Equal(["1798977600", "03/01/2027 13:00:00", "03/01/2027 12:00:00"], Tools("epoch"));
+        Assert.Null(QuickAnswers.Tool("epoch 9223372036854775807", s_now, s_plusOne));
+        Assert.Null(QuickAnswers.Tool("epoch demain", s_now, s_plusOne));
+    }
+
+    [Fact]
+    public void Donne_un_identifiant_neuf_a_chaque_fois()
+    {
+        var id = Tools("uuid");
+        Assert.True(Guid.TryParse(id[0], out var first) && Guid.TryParse(id[1], out var second) && first == second);
+        Assert.NotEqual(id[0], Tools("guid")[0]);
+    }
+
+    [Theory]
+    [InlineData("base64")]
+    [InlineData("sha256")]
+    [InlineData("url")]
+    [InlineData("uuid v4")]
+    [InlineData("urlaub")]
+    public void Un_outil_sans_texte_laisse_la_recherche(string query) => Assert.Null(QuickAnswers.Tool(query, s_now, s_plusOne));
+
+    [Theory]
+    [InlineData("sha256 ")]
+    [InlineData("base64 ")]
+    [InlineData("url ")]
+    public void Un_texte_coupe_par_la_saisie_est_signale(string tool)
+    {
+        var typed = new QueryEditor();
+        typed.Paste(tool + string.Concat(Enumerable.Repeat("YWFh", 60)));
+        var rows = QuickAnswers.For(typed.Text);
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r => Assert.Contains("coupé à 128", r.Description));
+        if (tool == "base64 ") Assert.Equal(new string('a', 90), rows[0].Value);
+        Assert.DoesNotContain(QuickAnswers.For(tool + "YWFh"), r => r.Description.Contains("coupé"));
+    }
+
     private static string FakeWindows(int code) => code switch
     {
         5 => "Accès refusé.\r\n",

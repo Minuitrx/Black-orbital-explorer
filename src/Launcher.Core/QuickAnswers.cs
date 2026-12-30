@@ -27,6 +27,8 @@ public static partial class QuickAnswers
         Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
         Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
         Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
+        Example("base64 bonjour", "Du texte encodé ou décodé, avec « sha256 » et « url »"),
+        Example("uuid", "Un identifiant aléatoire. « epoch » lit une date Unix"),
         Example("500 go en to", "Une taille, ou une base avec 0xff"),
         Example("> ipconfig /all", "Une commande, dans un terminal"),
         Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »"),
@@ -38,6 +40,7 @@ public static partial class QuickAnswers
     {
         query = query.Trim();
         if (query == "?" || query.Equals("aide", StringComparison.OrdinalIgnoreCase)) return s_help;
+        if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
             : Subnet(query) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Number(query) ?? [];
     }
