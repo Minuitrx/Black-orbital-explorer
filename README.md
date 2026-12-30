@@ -4,6 +4,12 @@ Lanceur Windows personnel. `Alt + Espace` ouvre la scène, quelques lettres suff
 
 **État : toutes les fonctions de la V1 sont écrites et testées en CI. Reste l'essai sur un vrai PC de jeu.**
 
+![La scène en orbite](docs/captures/orbite.jpg)
+
+| Plongée | Presse-papiers |
+|---|---|
+| ![Plongée vers une planète](docs/captures/plongee.jpg) | ![Historique du presse-papiers](docs/captures/presse-papiers.jpg) |
+
 - [Brief complet](docs/BRIEF.md)
 - [Prototype de la scène](docs/prototype/Fusion.dc.html)
 
