@@ -29,8 +29,8 @@ cbuffer Scene : register(b0)
 
 float4 VertexMain(uint id : SV_VertexID) : SV_Position
 {
-    // Un seul triangle qui couvre tout l'écran.
-    return float4(id == 1 ? 3.0 : -1.0, id == 2 ? 3.0 : -1.0, 0.0, 1.0);
+    // Un seul triangle qui couvre tout l'écran, dans le sens horaire : Direct3D élimine l'autre sens.
+    return float4(id == 2 ? 3.0 : -1.0, id == 1 ? 3.0 : -1.0, 0.0, 1.0);
 }
 
 float Square(float x) { return x * x; }

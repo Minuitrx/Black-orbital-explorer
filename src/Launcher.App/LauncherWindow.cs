@@ -91,7 +91,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <summary>Contrôle automatique : taille imposée, indépendante de l'écran.</summary>
     public (int Width, int Height)? ForcedSize { get; set; }
 
+    /// <summary>Contrôle automatique : anime même si Windows coupe les animations, pour mesurer la vraie scène.</summary>
+    public bool ForceAnimations { get; set; }
+
     public (int Width, int Height) PixelSize => (_pixelWidth, _pixelHeight);
+    public float PixelScale => _scale;
 
     /// <summary>Prend le raccourci, sauf si un jeu tourne déjà. Retourne faux si une autre application l'utilise.</summary>
     public bool Start()
@@ -148,7 +152,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         try
         {
             var area = PlaceWindow();
-            _reducedMotion = !AnimationsEnabled();
+            _reducedMotion = !ForceAnimations && !AnimationsEnabled();
             _session.Show();
             _editor.Clear();
             _scene.Restart();

@@ -35,6 +35,7 @@ internal sealed class SelfCheck(string folder, bool software)
     {
         using var window = new LauncherWindow(LauncherSettings.Parse(null), software);
         if (software) window.ForcedSize = (1280, 800);
+        window.ForceAnimations = true;
         Note($"Mémoire privée avant la première ouverture : {ProcessMeter.PrivateMegabytes():0.0} Mo");
         if (!window.Start()) Note("Raccourci déjà pris sur cette machine : le contrôle continue sans lui.");
         if (window.IsAsleep)
@@ -48,7 +49,9 @@ internal sealed class SelfCheck(string folder, bool software)
         if (!window.IsOpen) return;
         Note($"Carte graphique : {window.Adapter}, {window.PixelSize.Width} x {window.PixelSize.Height}");
         Settle(window, "orbite");
-        CheckBlack(Capture(window, "1-orbite"), window, "orbite", bottomToo: true);
+        var orbit = Capture(window, "1-orbite");
+        CheckVisible(orbit, window, "orbite", window.Scene.Bodies[^1]);
+        CheckBlack(orbit, window, "orbite", bottomToo: true);
         CheckIdle(window, "orbite, scène ouverte");
 
         window.Type("dev");
@@ -57,7 +60,9 @@ internal sealed class SelfCheck(string folder, bool software)
         Check(window.Scene.Dive is > .3f and < .95f, $"La plongée est continue (capturée à {window.Scene.Dive * 100:0} %)");
         Settle(window, "horizon");
         Check(window.Session.Mode == SceneMode.Horizon, "Taper une lettre mène à l'horizon");
-        CheckBlack(Capture(window, "3-horizon"), window, "horizon", bottomToo: false);
+        var horizon = Capture(window, "3-horizon");
+        CheckVisible(horizon, window, "horizon", window.Scene.Bodies[^1]);
+        CheckBlack(horizon, window, "horizon", bottomToo: false);
         CheckIdle(window, "horizon, scène ouverte");
 
         window.Type("mode");
@@ -125,6 +130,28 @@ internal sealed class SelfCheck(string folder, bool software)
         window.CaptureNow(pixels);
         PngWriter.Save(Path.Combine(folder, name + ".png"), pixels, width, height);
         return pixels;
+    }
+
+    /// <summary>La planète choisie doit être dessinée, dans sa couleur : sinon un écran noir passerait pour conforme.</summary>
+    private void CheckVisible(byte[] pixels, LauncherWindow window, string step, SceneBody body)
+    {
+        var (width, height) = window.PixelSize;
+        var scale = window.PixelScale;
+        // En orbite, le centre de la planète. À l'horizon, le bord lumineux de l'arc, sous le texte de recherche.
+        var top = body.Glow > .5f ? body.Y - body.Radius : body.Y - body.Radius * .4f;
+        int centerX = (int)(body.X * scale), centerY = (int)(top * scale), side = (int)(6 * scale);
+        double red = 0, green = 0, blue = 0;
+        var count = 0;
+        for (var y = Math.Max(0, centerY - side); y < Math.Min(height, centerY + side); y++)
+        {
+            for (var x = Math.Max(0, centerX - side); x < Math.Min(width, centerX + side); x++, count++)
+            {
+                var i = (y * width + x) * 4;
+                (blue, green, red) = (blue + pixels[i], green + pixels[i + 1], red + pixels[i + 2]);
+            }
+        }
+        var light = count == 0 ? 0 : (red + green + blue) / count / 3;
+        Check(light > 40, $"La planète choisie est bien dessinée ({step}, luminosité {light:0} sur 255)");
     }
 
     private void CheckBlack(byte[] pixels, LauncherWindow window, string step, bool bottomToo)
