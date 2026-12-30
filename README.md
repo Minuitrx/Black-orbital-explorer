@@ -10,6 +10,10 @@ Lanceur Windows personnel. `Alt + Espace` ouvre la scène, quelques lettres suff
 |---|---|
 | ![Plongée vers une planète](docs/captures/plongee.jpg) | ![Historique du presse-papiers](docs/captures/presse-papiers.jpg) |
 
+| Sous-réseau | Ce qui remplit le disque |
+|---|---|
+| ![Réponse à une adresse IP avec son masque](docs/captures/reseau.jpg) | ![Plus gros fichiers et dossiers](docs/captures/stockage.jpg) |
+
 - [Brief complet](docs/BRIEF.md)
 - [Prototype de la scène](docs/prototype/Fusion.dc.html)
 
