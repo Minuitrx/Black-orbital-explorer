@@ -9,17 +9,23 @@ namespace BlackOrbital.Windows;
 /// Regarde si un jeu tourne, en lisant la liste des noms de processus tenue par Windows.
 /// Aucun processus n'est ouvert : le jeu n'est ni lu, ni touché.
 /// </summary>
+/// <param name="guard">Liste des jeux au démarrage.</param>
 public sealed unsafe class GameWatcher(GameGuard guard)
 {
+    private volatile GameGuard _guard = guard;
+
+    /// <summary>Change la liste des jeux. Les scénarios en cours, sur un autre fil, la voient aussitôt.</summary>
+    public void Use(GameGuard next) => _guard = next;
+
     /// <summary>En cas de doute, retourne vrai : le lanceur préfère dormir.</summary>
     public bool IsGameRunning()
     {
         var processes = List();
-        return processes.Count == 0 || guard.ShouldSleep(processes.Select(p => p.Name));
+        return processes.Count == 0 || _guard.ShouldSleep(processes.Select(p => p.Name));
     }
 
     /// <summary>Vrai si ce nom est celui d'un jeu de la liste.</summary>
-    public bool IsGame(string process) => guard.ShouldSleep([process]);
+    public bool IsGame(string process) => _guard.ShouldSleep([process]);
 
     /// <summary>Numéros et noms des processus, sans en ouvrir aucun.</summary>
     internal static List<(uint Id, string Name)> List()

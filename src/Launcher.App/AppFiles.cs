@@ -38,6 +38,22 @@ internal static class AppFiles
         return LauncherSettings.Parse(null);
     }
 
+    /// <summary>Date du fichier de réglages, pour savoir s'il a changé.</summary>
+    public static DateTime SettingsChangedAt() => File.GetLastWriteTimeUtc(SettingsPath);
+
+    /// <summary>Texte des réglages, ou null si le fichier est absent ou en cours d'écriture par l'éditeur.</summary>
+    public static string? ReadSettings()
+    {
+        try
+        {
+            return File.Exists(SettingsPath) ? File.ReadAllText(SettingsPath) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Lit les scénarios, et crée le fichier d'exemple s'il n'existe pas.</summary>
     public static ScenarioLoadResult LoadScenarios()
     {

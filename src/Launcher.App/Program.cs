@@ -18,7 +18,7 @@ var settings = AppFiles.LoadSettings();
 if (settings.Warning is not null)
 {
     AppFiles.Log(settings.Warning);
-    Say($"{settings.Warning}\n\nFichier : {AppFiles.SettingsPath}", MESSAGEBOX_STYLE.MB_ICONWARNING);
+    Say($"{settings.Warning}\n\n{settings.Hotkey.Label} est utilisé en attendant.\n\nFichier : {AppFiles.SettingsPath}", MESSAGEBOX_STYLE.MB_ICONWARNING);
 }
 
 using var single = new Mutex(true, @"Local\BlackOrbitalExplorer", out var first);

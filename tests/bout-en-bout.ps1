@@ -232,12 +232,37 @@ try {
     Appuyer $entree
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Rien n''a été écouté pendant le jeu'
 
+    # Réglages modifiés pendant que le lanceur tourne. Une fenêtre qui s'ouvre suffit pour qu'il les relise.
+    function Regler([string] $json) {
+        Start-Sleep -Milliseconds 50
+        Set-Content (Join-Path $dossier 'reglages.json') $json -Encoding utf8
+        if ($script:passage -and -not $script:passage.HasExited) { $script:passage.Kill() }
+        $script:passage = OuvrirFenetre $powershell 'Passage'
+        Attendre { (TitreDevant) -eq 'Passage' } | Out-Null
+        Start-Sleep -Milliseconds 300
+    }
+    $ctrl = 0x11; $f9 = 0x78
+    Regler '{ "raccourci": "Ctrl+Alt+F9", "jeux": ["Cobaye"] }'
+    Verifier (Attendre { RaccourciLibre } 3) 'Changer de raccourci rend l''ancien sans relancer'
+    $ouvertures = Compter 'Ouverture '
+    Appuyer $ctrl, $alt, $f9
+    Verifier (Attendre { (Compter 'Ouverture ') -eq $ouvertures + 1 } 5) 'Le nouveau raccourci ouvre la scène'
+    Appuyer $echap
+    Regler '{ cassé'
+    Verifier (Attendre { (Compter 'Réglages illisibles') -eq 1 } 3) 'Un fichier abîmé est signalé'
+    $cobaye = OuvrirFenetre $cobayeExe 'Cobaye'
+    Verifier (Attendre { (Compter 'Jeu détecté') -eq 2 }) 'Un jeu ajouté met le lanceur en veille, même après une faute dans le fichier'
+    $cobaye.Kill(); $cobaye.WaitForExit()
+    Verifier (Attendre { (Compter 'réveil') -eq 2 }) 'Le lanceur se réveille ensuite'
+    Regler '{ "raccourci": "Alt+Espace" }'
+    Verifier (Attendre { -not (RaccourciLibre) } 3) 'Alt + Espace revient'
+
     [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Verifier ($app.WaitForExit(5000)) 'Le lanceur s''arrête proprement'
     Verifier (RaccourciLibre) 'Alt + Espace est libre après l''arrêt'
 }
 finally {
-    foreach ($p in $app, $jeu, $autre, $cobaye) { if ($p -and -not $p.HasExited) { $p.Kill() } }
+    foreach ($p in $app, $jeu, $autre, $cobaye, $script:passage) { if ($p -and -not $p.HasExited) { $p.Kill() } }
     if (Test-Path $journal) {
         Copy-Item $journal (Join-Path $Sortie 'journal.txt')
         Write-Host '--- journal ---'

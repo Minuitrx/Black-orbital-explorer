@@ -215,6 +215,28 @@ public class SettingsTests
         Assert.Equal(Hotkey.Default, settings.Hotkey);
         Assert.NotNull(settings.Warning);
     }
+
+    [Theory]
+    [InlineData("{ cassé")]
+    [InlineData("""{"raccourci":"Bidule","jeux":["dota2"]}""")]
+    public void Une_erreur_en_cours_de_route_ne_desactive_rien(string json)
+    {
+        var current = LauncherSettings.Parse("""{"raccourci":"Ctrl+Alt+F9","jeux":["cs2"]}""");
+        var next = current.Update(json);
+        Assert.Equal("Ctrl + Alt + F9", next.Hotkey.Label);
+        Assert.Contains("cs2", next.Games);
+        Assert.Contains("VALORANT", next.Games);
+        Assert.NotNull(next.Warning);
+    }
+
+    [Fact]
+    public void Un_changement_valide_remplace_tout()
+    {
+        var next = LauncherSettings.Parse("""{"raccourci":"Ctrl+Alt+F9","jeux":["cs2"]}""").Update("""{"raccourci":"Alt+F2"}""");
+        Assert.Equal("Alt + F2", next.Hotkey.Label);
+        Assert.Equal(GameGuard.Defaults, next.Games);
+        Assert.Null(next.Warning);
+    }
 }
 
 /// <summary>Garde-fou : la CI refuse tout appel Windows interdit par les règles Vanguard du brief.</summary>

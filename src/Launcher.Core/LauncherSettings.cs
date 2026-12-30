@@ -3,12 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace BlackOrbital.Core;
 
-/// <summary>Réglages lus au démarrage. Les jeux ajoutés complètent la liste d'origine : Valorant ne peut pas en être retiré.</summary>
+/// <summary>Réglages lus au démarrage, puis à chaque changement du fichier. Les jeux ajoutés complètent la liste d'origine : Valorant ne peut pas en être retiré.</summary>
 public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games, string? Warning)
 {
     public const string DefaultJson = """
         {
-          // Exemples : "Ctrl+Alt+Espace", "Alt+F2". Relance le lanceur après un changement.
+          // Exemples : "Ctrl+Alt+Espace", "Alt+F2". Pris en compte dès que tu enregistres et changes de fenêtre.
           "raccourci": "Alt+Espace",
 
           // Noms de processus des autres jeux qui doivent mettre le lanceur en veille. Valorant y est toujours.
@@ -27,14 +27,24 @@ public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games
         }
         catch (JsonException e)
         {
-            return new(Hotkey.Default, GameGuard.Defaults, $"Réglages illisibles, valeurs d'origine utilisées : {e.Message}");
+            return new(Hotkey.Default, GameGuard.Defaults, $"Réglages illisibles : {e.Message}");
         }
 
         var games = GameGuard.Defaults.Concat((file?.Jeux ?? []).Where(g => !string.IsNullOrWhiteSpace(g)).Select(g => g!)).ToList();
         if (file?.Raccourci is null) return new(Hotkey.Default, games, null);
         return Hotkey.TryParse(file.Raccourci, out var hotkey)
             ? new(hotkey, games, null)
-            : new(Hotkey.Default, games, $"Raccourci « {file.Raccourci} » incompris, {Hotkey.Default.Label} utilisé.");
+            : new(Hotkey.Default, games, $"Raccourci « {file.Raccourci} » incompris.");
+    }
+
+    /// <summary>
+    /// Relit un fichier modifié pendant que le lanceur tourne. S'il contient une erreur, le raccourci en cours est gardé et
+    /// aucun jeu ne quitte la liste : une faute de frappe ne doit jamais désactiver la veille.
+    /// </summary>
+    public LauncherSettings Update(string json)
+    {
+        var next = Parse(json);
+        return next.Warning is null ? next : next with { Hotkey = Hotkey, Games = Games.Union(next.Games, StringComparer.OrdinalIgnoreCase).ToList() };
     }
 }
 

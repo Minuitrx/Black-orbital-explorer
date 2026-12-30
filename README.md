@@ -69,7 +69,7 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 
 ## Fichiers
 
-- Réglages (raccourci, autres jeux) : `%APPDATA%\Black Orbital Explorer\reglages.json`
+- Réglages (raccourci, autres jeux) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
 - Scénarios : `%APPDATA%\Black Orbital Explorer\scenarios.json`
 - Compteur d'usage : `%LOCALAPPDATA%\Black Orbital Explorer\usage.json`
 - Journal et mesures : `%LOCALAPPDATA%\Black Orbital Explorer\journal.txt`. Ni le texte tapé ni le texte copié n'y sont écrits.

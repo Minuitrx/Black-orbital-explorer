@@ -30,7 +30,6 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private static LauncherWindow? s_current;
 
-    private readonly LauncherSettings _settings;
     private readonly bool _software;
     private readonly bool _isolated;
     private readonly UsageTracker _usage;
@@ -45,6 +44,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private readonly uint _shellMessage, _taskbarMessage;
     private readonly HWND _window;
 
+    private LauncherSettings _settings;
+    private DateTime _settingsDate;
     private CommandCatalog _catalog;
     private SearchEngine _engine;
     private LauncherSession _session;
@@ -54,7 +55,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private DateTime _scenariosDate;
     private long _appsRead;
     private bool _readingApps;
-    private string? _notice;
+    private string? _notice, _settingsNotice;
 
     private Renderer? _renderer;
     private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
@@ -74,6 +75,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _usage = UsageTracker.FromJson(isolated ? null : AppFiles.LoadUsage(), TimeProvider.System);
         _games = new(new GameGuard(settings.Games));
         _runner = new(_games, Path.GetDirectoryName(AppFiles.ScenariosPath)!, AppFiles.Log);
+        if (!isolated) _settingsDate = AppFiles.SettingsChangedAt();
         LoadCommands();
         s_current = this;
 
@@ -315,7 +317,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
         renderer.Begin(_constants);
         _text.Attach(renderer.Drawing, renderer.Brush);
-        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : _notice);
+        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : _settingsNotice ?? _notice);
         renderer.End(capture);
         FramesDrawn++;
         _motionFrames++;
@@ -364,6 +366,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <summary>Endort le lanceur si un jeu tourne : scène fermée et raccourci rendu. Le réveille quand le jeu est fini.</summary>
     private void CheckGames()
     {
+        // La nouvelle liste de jeux compte avant tout, le nouveau raccourci seulement une fois sûr qu'aucun jeu ne tourne.
+        var changed = ChangedSettings();
+        if (changed is not null) _games.Use(new GameGuard(changed.Games));
         var running = _games.IsGameRunning();
         if (running)
         {
@@ -372,16 +377,49 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _asleep = true;
             Close();
             ReleaseHotkey();
+            if (changed is not null) _settings = changed;
             if (fell) ApplyRest();
             return;
         }
         var woke = _asleep;
         if (woke) AppFiles.Log("Plus de jeu : réveil.");
         _asleep = false;
+        if (changed is not null) Apply(changed);
         if (woke) ApplyRest();
+        if (!_hotkeyActive) _hotkeyActive = TakeHotkey(_settings.Hotkey);
+    }
+
+    private bool TakeHotkey(Hotkey hotkey) =>
+        PInvoke.RegisterHotKey(_window, HotkeyId, (HOT_KEY_MODIFIERS)hotkey.Modifiers | HOT_KEY_MODIFIERS.MOD_NOREPEAT, hotkey.Key);
+
+    /// <summary>Réglages modifiés depuis la dernière lecture, ou null. Aucune surveillance : la date est comparée quand une fenêtre change.</summary>
+    private LauncherSettings? ChangedSettings()
+    {
+        if (_isolated) return null;
+        var date = AppFiles.SettingsChangedAt();
+        if (date == _settingsDate || AppFiles.ReadSettings() is not { } json) return null;
+        _settingsDate = date;
+        var next = _settings.Update(json);
+        _settingsNotice = next.Warning is null ? null : $"{next.Warning} Les réglages précédents restent actifs.";
+        AppFiles.Log(_settingsNotice ?? $"Réglages relus : {next.Hotkey.Label}, {next.Games.Count} jeux.");
+        return next;
+    }
+
+    /// <summary>Change de raccourci. S'il est déjà pris par une autre application, l'ancien est gardé.</summary>
+    private void Apply(LauncherSettings next)
+    {
+        var previous = _settings.Hotkey;
+        _settings = next;
+        if (next.Hotkey == previous) return;
+        ReleaseHotkey();
+        _hotkeyActive = TakeHotkey(next.Hotkey);
         if (!_hotkeyActive)
-            _hotkeyActive = PInvoke.RegisterHotKey(_window, HotkeyId, (HOT_KEY_MODIFIERS)_settings.Hotkey.Modifiers | HOT_KEY_MODIFIERS.MOD_NOREPEAT,
-                _settings.Hotkey.Key);
+        {
+            _settings = next with { Hotkey = previous };
+            _settingsNotice = $"{next.Hotkey.Label} est déjà pris par une autre application. {previous.Label} reste actif.";
+            AppFiles.Log(_settingsNotice);
+        }
+        ShowTray();
     }
 
     /// <summary>En veille, le presse-papiers n'est plus écouté non plus.</summary>
