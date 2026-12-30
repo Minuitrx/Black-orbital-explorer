@@ -220,7 +220,7 @@ public class SettingsTests
 /// <summary>Garde-fou : la CI refuse tout appel Windows interdit par les règles Vanguard du brief.</summary>
 public partial class VanguardTests
 {
-    [GeneratedRegex(@"SetWindowsHook|SetWinEventHook|SendInput|keybd_event|mouse_event|SendKeys|ReadProcessMemory|WriteProcessMemory|VirtualAllocEx|CreateRemoteThread|OpenProcess|NtOpenProcess|AttachThreadInput|RegisterRawInputDevices|GetAsyncKeyState|WS_EX_TOPMOST|HWND_TOPMOST|GetProcessesByName|Process\.GetProcess")]
+    [GeneratedRegex(@"SetWindowsHook|SetWinEventHook|SendInput|keybd_event|mouse_event|SendKeys|ReadProcessMemory|WriteProcessMemory|VirtualAllocEx|CreateRemoteThread|OpenProcess|NtOpenProcess|AttachThreadInput|RegisterRawInputDevices|GetAsyncKeyState|WS_EX_TOPMOST|HWND_TOPMOST|GetProcessesByName|Process\.GetProcess|TerminateProcess|\.Kill\(")]
     private static partial Regex Forbidden();
 
     [Fact]

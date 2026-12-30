@@ -28,9 +28,6 @@ SetCursor
 MessageBox
 GetModuleHandle
 CloseHandle
-CreateToolhelp32Snapshot
-Process32FirstW
-Process32NextW
 SHQueryUserNotificationState
 GetCurrentProcess
 K32GetProcessMemoryInfo
@@ -93,3 +90,9 @@ VIRTUAL_KEY
 WaitForSingleObject
 ID3D11Query
 D3D11_QUERY_DESC
+AllowSetForegroundWindow
+WM_COMMAND
+WM_CLIPBOARDUPDATE
+WM_LBUTTONUP
+WM_RBUTTONUP
+IDWriteInlineObject

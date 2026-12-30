@@ -1,9 +1,9 @@
 using BlackOrbital.Core;
-using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.Graphics.Direct2D;
-using Windows.Win32.Graphics.Direct2D.Common;
-using Windows.Win32.Graphics.DirectWrite;
+using global::Windows.Win32;
+using global::Windows.Win32.Foundation;
+using global::Windows.Win32.Graphics.Direct2D;
+using global::Windows.Win32.Graphics.Direct2D.Common;
+using global::Windows.Win32.Graphics.DirectWrite;
 
 namespace BlackOrbital.App;
 
@@ -64,12 +64,20 @@ internal sealed unsafe class TextPainter : IDisposable
 
     public float Measure(string text, TextStyle style, float size) => text.Length == 0 ? 0 : Layout(text, style, size).Width;
 
-    /// <summary>Écrit une ligne, centrée en hauteur dans la zone. Un texte trop large est réduit pour tenir.</summary>
-    public void Write(string text, TextStyle style, float size, RectF area, TextAlign align, Rgb color, float opacity, float zoom = 1)
+    /// <summary>
+    /// Écrit une ligne, centrée en hauteur dans la zone. Un texte trop large est réduit pour tenir,
+    /// ou terminé par des points de suspension si <paramref name="shorten"/> est vrai.
+    /// </summary>
+    public void Write(string text, TextStyle style, float size, RectF area, TextAlign align, Rgb color, float opacity, float zoom = 1, bool shorten = false)
     {
         if (text.Length == 0 || opacity <= 0.002f) return;
         var (layout, width, height) = Layout(text, style, size);
-        if (width * zoom > area.Width) zoom = area.Width / width;
+        if (shorten)
+        {
+            ((IDWriteTextLayout*)layout)->SetMaxWidth(Math.Max(1, area.Width / zoom));
+            width = Math.Min(width, area.Width / zoom);
+        }
+        else if (width * zoom > area.Width) zoom = area.Width / width;
         var free = area.Width - width * zoom;
         var x = area.X + align switch { TextAlign.Center => free / 2, TextAlign.Right => free, _ => 0 };
         var y = area.Y + (area.Height - height * zoom) / 2;
@@ -79,7 +87,7 @@ internal sealed unsafe class TextPainter : IDisposable
         var values = (float*)&transform;
         (values[0], values[3], values[4], values[5]) = (zoom, zoom, x, y);
         _target->SetTransform(&transform);
-        _target->DrawTextLayout(default, (IDWriteTextLayout*)layout, (ID2D1Brush*)_brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_NONE);
+        _target->DrawTextLayout(default, (IDWriteTextLayout*)layout, (ID2D1Brush*)_brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
         (values[0], values[3], values[4], values[5]) = (1, 1, 0, 0);
         _target->SetTransform(&transform);
     }
@@ -176,6 +184,7 @@ internal sealed unsafe class TextPainter : IDisposable
         IDWriteTextFormat* format = null;
         IDWriteTextLayout* layout = null;
         IDWriteTextLayout1* spaced = null;
+        IDWriteInlineObject* ellipsis = null;
         try
         {
             fixed (char* name = family, locale = "fr-FR", characters = text)
@@ -185,6 +194,9 @@ internal sealed unsafe class TextPainter : IDisposable
                 format->SetWordWrapping(DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_NO_WRAP);
                 _factory->CreateTextLayout(characters, (uint)text.Length, format, 100_000, 1_000, &layout);
             }
+            _factory->CreateEllipsisTrimmingSign(format, &ellipsis);
+            var trimming = new DWRITE_TRIMMING { granularity = DWRITE_TRIMMING_GRANULARITY.DWRITE_TRIMMING_GRANULARITY_CHARACTER };
+            layout->SetTrimming(&trimming, ellipsis);
             if (spacing != 0)
             {
                 fixed (Guid* id = &IDWriteTextLayout1.IID_Guid) layout->QueryInterface(id, (void**)&spaced).ThrowOnFailure();
@@ -199,6 +211,7 @@ internal sealed unsafe class TextPainter : IDisposable
         }
         finally
         {
+            Com.Release(ref ellipsis);
             Com.Release(ref spaced);
             Com.Release(ref layout);
             Com.Release(ref format);

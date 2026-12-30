@@ -19,6 +19,7 @@ public static class Natif {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr w, System.Text.StringBuilder t, int max);
 }
 '@
 
@@ -64,11 +65,68 @@ function OuvrirFenetre([string] $programme, [string] $titre) {
     Start-Process $programme -ArgumentList '-NoProfile', '-Command', "`"$code`"" -PassThru
 }
 
+function Saisir([string] $texte) {
+    foreach ($c in $texte.ToUpperInvariant().ToCharArray()) {
+        $touche = switch ($c) { '*' { 0x6A } '.' { 0xBE } default { [int]$c } }
+        Appuyer ([byte]$touche)
+    }
+}
+function OuvrirScene {
+    $avant = Compter 'Ouverture '
+    Appuyer $alt, $espace
+    $ouverte = Attendre { (Compter 'Ouverture ') -eq $avant + 1 }
+    Start-Sleep -Milliseconds 400
+    return $ouverte
+}
+function Valider([string] $texte) {
+    OuvrirScene | Out-Null
+    Saisir $texte
+    Appuyer $entree
+    Start-Sleep -Milliseconds 300
+}
+function DemarrageWindows {
+    # La clé n'existe pas toujours sur un Windows neuf : le lanceur la crée.
+    $cle = Get-Item 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run' -ErrorAction SilentlyContinue
+    if ($cle) { return $cle.GetValue('Black Orbital Explorer') }
+}
+function TitreDevant {
+    $t = [System.Text.StringBuilder]::new(256)
+    [Natif]::GetWindowText([Natif]::GetForegroundWindow(), $t, 256) | Out-Null
+    return $t.ToString()
+}
+function CreerRaccourci([string] $chemin, [string] $cible, [string] $arguments) {
+    New-Item -ItemType Directory -Force (Split-Path $chemin) | Out-Null
+    $r = (New-Object -ComObject WScript.Shell).CreateShortcut($chemin)
+    $r.TargetPath = $cible; $r.Arguments = $arguments; $r.WindowStyle = 1; $r.Save()
+}
+
+$entree = 0x0D; $bas = 0x28
 $alt = 0x12; $espace = 0x20; $echap = 0x1B
 $powershell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 $faux = Join-Path $env:RUNNER_TEMP 'VALORANT.exe'
 Copy-Item $powershell $faux -Force
-$app = $jeu = $autre = $null
+$app = $jeu = $autre = $cobaye = $null
+
+# Scénarios, scripts et raccourcis d'essai.
+$dossier = Join-Path $env:APPDATA 'Black Orbital Explorer'
+$traces = Join-Path $env:RUNNER_TEMP 'traces'
+New-Item -ItemType Directory -Force $dossier, $traces | Out-Null
+Set-Content (Join-Path $dossier 'essai.ps1') "Set-Content '$traces/essai.txt' ok" -Encoding utf8
+Set-Content (Join-Path $dossier 'risque.ps1') "Set-Content '$traces/risque.txt' ok" -Encoding utf8
+$couleurs = '"color": "#19FF8C", "glow": "#0077B3"'
+Set-Content (Join-Path $dossier 'scenarios.json') @"
+[
+  { "key": "essai", "name": "Essai", "description": "", $couleurs, "steps": [
+    { "action": "close", "process": "Cobaye" }, { "action": "script", "path": "essai.ps1", "confirm": false } ] },
+  { "key": "risque", "name": "Risque", "description": "", $couleurs, "steps": [ { "action": "script", "path": "risque.ps1" } ] }
+]
+"@ -Encoding utf8
+$menu = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs'
+$fenetreTest = "-NoProfile -WindowStyle Hidden -Command `"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Zorglub ouvert'; [System.Windows.Forms.Application]::Run(`$f)`""
+CreerRaccourci (Join-Path $menu 'Zorglub Test.lnk') $powershell $fenetreTest
+CreerRaccourci (Join-Path $menu 'Riot Games/VALORANT.lnk') (Join-Path $env:SystemRoot 'System32/cmd.exe') "/c echo ok > `"$traces\riot.txt`""
+$cobayeExe = Join-Path $env:RUNNER_TEMP 'Cobaye.exe'
+Copy-Item $powershell $cobayeExe -Force
 try {
     Verifier (RaccourciLibre) 'Alt + Espace est libre avant le lancement'
     $app = Start-Process $Executable -PassThru
@@ -98,32 +156,93 @@ try {
     $app.Refresh(); $calcul = $app.TotalProcessorTime.TotalMilliseconds - $avant
     Verifier ($calcul -le 20) "Fermé, le processeur est au repos : $calcul ms de calcul en 5 s"
 
-    Appuyer $alt, $espace
-    Verifier (Attendre { (Compter 'Ouverture ') -eq 3 }) 'La scène est ouverte quand le jeu démarre'
+    Verifier (Attendre { (Compter 'Menu Démarrer lu') -eq 1 }) 'Le menu Démarrer est lu'
+    Verifier ((Compter 'Icône refusée') -eq 0) 'L''icône est près de l''horloge'
+
+    Valider '45*2.5'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '112,5' } 3) 'Entrée copie le résultat d''un calcul'
+
+    Set-Clipboard 'premier'; Start-Sleep -Milliseconds 300
+    Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
+    $secret = [System.Windows.Forms.DataObject]::new()
+    $secret.SetText('mot-de-passe')
+    $secret.SetData('ExcludeClipboardContentFromMonitorProcessing', [IO.MemoryStream]::new([byte[]](1, 0, 0, 0)))
+    [System.Windows.Forms.Clipboard]::SetDataObject($secret, $true); Start-Sleep -Milliseconds 300
+    Valider 'clip'
+    Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'L''historique rend le dernier texte et ignore le mot de passe'
+    Valider 'clip'
+    Appuyer $bas; Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Une flèche choisit le texte précédent'
+
+    $cobaye = OuvrirFenetre $cobayeExe 'Cobaye'
+    Attendre { $cobaye.Refresh(); $cobaye.MainWindowHandle -ne 0 } | Out-Null
+    Start-Sleep -Milliseconds 500
+    Valider 'essai'
+    Verifier (Attendre { Test-Path "$traces/essai.txt" }) 'Un scénario lance son script'
+    Verifier (Attendre { $cobaye.HasExited }) 'Un scénario ferme une appli proprement'
+
+    Valider 'risque'
+    Verifier (Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero }) 'Un script demande confirmation'
+    Photographier 'ecran-confirmation'
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Script refusé') -eq 1 }) 'Entrée répond non par défaut'
+    Verifier (-not (Test-Path "$traces/risque.txt")) 'Le script refusé n''a pas tourné'
+
+    Valider 'zorgl'
+    Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) 'Une appli du menu Démarrer se lance et passe devant'
+    Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Zorglub ouvert' | Stop-Process
+
+    Valider 'val'
+    Verifier (Attendre { Test-Path "$traces/riot.txt" }) 'Valorant passe par le raccourci officiel du menu Démarrer'
+
+    Verifier ($null -eq (DemarrageWindows)) 'Le démarrage avec Windows est désactivé d''origine'
+    [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
+    Verifier (Attendre { (DemarrageWindows) -like '*BlackOrbital.exe" --discret' } 3) 'Le menu active le démarrage avec Windows'
+    [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
+    Verifier (Attendre { $null -eq (DemarrageWindows) } 3) 'Le menu le désactive'
+    Verifier (Test-Path (Join-Path $env:LOCALAPPDATA 'Black Orbital Explorer/usage.json')) 'L''usage est enregistré'
+
+    Valider 'risque'
+    Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero } | Out-Null
+    $question = [Natif]::FindWindow('#32770', 'Black Orbital Explorer')
+    Verifier (OuvrirScene) 'La scène est ouverte quand le jeu démarre'
     $jeu = OuvrirFenetre $faux 'Faux jeu'
     Verifier (Attendre { (Compter 'Jeu détecté') -eq 1 }) 'Le jeu met le lanceur en veille'
     Verifier (-not [Natif]::IsWindowVisible($fenetre)) 'La scène ouverte se ferme'
     Verifier (Attendre { RaccourciLibre } 3) 'Alt + Espace est rendu pendant le jeu'
+    $ouvertures = Compter 'Ouverture '
+    Set-Clipboard 'pendant-le-jeu'
     Appuyer $alt, $espace
     Start-Sleep -Seconds 1
-    Verifier ((Compter 'Ouverture ') -eq 3) 'Alt + Espace n''ouvre rien pendant le jeu'
+    Verifier ((Compter 'Ouverture ') -eq $ouvertures) 'Alt + Espace n''ouvre rien pendant le jeu'
     Appuyer $echap
+    # Répond « Oui » sans clavier ni souris, par un message au bouton de la question.
+    [Natif]::PostMessage($question, 0x111, [IntPtr]6, [IntPtr]::Zero) | Out-Null
+    Verifier (Attendre { (Compter 'Script annulé') -eq 1 }) 'Un script accepté pendant un jeu ne part pas'
+    Verifier (-not (Test-Path "$traces/risque.txt")) 'Le script annulé n''a rien fait'
 
     $jeu.Kill(); $jeu.WaitForExit()
     $autre = OuvrirFenetre $powershell 'Autre fenêtre'
     Verifier (Attendre { (Compter 'réveil') -eq 1 }) 'Le lanceur se réveille après le jeu'
-    Verifier (-not (RaccourciLibre)) 'Le lanceur reprend Alt + Espace'
+    Verifier (Attendre { -not (RaccourciLibre) } 3) 'Le lanceur reprend Alt + Espace'
+    # Cette fenêtre prend le focus en s'ouvrant, ce qui fermerait la scène.
+    Attendre { (TitreDevant) -eq 'Autre fenêtre' } | Out-Null
+    Valider 'clip'
+    Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Rien n''a été écouté pendant le jeu'
 
     [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Verifier ($app.WaitForExit(5000)) 'Le lanceur s''arrête proprement'
     Verifier (RaccourciLibre) 'Alt + Espace est libre après l''arrêt'
 }
 finally {
-    foreach ($p in $app, $jeu, $autre) { if ($p -and -not $p.HasExited) { $p.Kill() } }
+    foreach ($p in $app, $jeu, $autre, $cobaye) { if ($p -and -not $p.HasExited) { $p.Kill() } }
     if (Test-Path $journal) {
         Copy-Item $journal (Join-Path $Sortie 'journal.txt')
         Write-Host '--- journal ---'
         Get-Content $journal -Encoding utf8
+        Verifier ((Compter 'mot-de-passe') + (Compter 'premier') -eq 0) 'Le journal ne contient aucun texte copié'
     }
 }
 exit [int]($script:echecs -gt 0)

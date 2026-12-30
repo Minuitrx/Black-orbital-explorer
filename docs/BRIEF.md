@@ -88,13 +88,13 @@ config/
 
 ## 7. V1
 
-- [ ] Raccourci global configurable, `Alt + Espace` par défaut
-- [ ] Icône près de l'horloge, démarrage avec Windows en option
-- [ ] Recherche floue des applis du menu Démarrer, triée par usage
-- [ ] Calculs sans `eval`
-- [ ] Historique du presse-papiers, en mémoire seulement. Ignore ce que les gestionnaires de mots de passe marquent comme exclu
-- [ ] Scénarios JSON : ouvrir, fermer, lancer un script
-- [ ] Scène Orbite, plongée, Horizon
+- [x] Raccourci global configurable, `Alt + Espace` par défaut
+- [x] Icône près de l'horloge, démarrage avec Windows en option
+- [x] Recherche floue des applis du menu Démarrer, triée par usage
+- [x] Calculs sans `eval`
+- [x] Historique du presse-papiers, en mémoire seulement. Ignore ce que les gestionnaires de mots de passe marquent comme exclu
+- [x] Scénarios JSON : ouvrir, fermer, lancer un script
+- [x] Scène Orbite, plongée, Horizon
 
 Plus tard : recherche de fichiers, module stockage, GitHub, IA locale, voix.
 
@@ -135,7 +135,7 @@ Autres règles : droits utilisateur par défaut, confirmation avant toute suppre
 - [x] `Launcher.App` : fenêtre, raccourci global, première image noire, mesures. La CI publie l'exécutable Native AOT en artefact
 - [x] Portage du shader GLSL du prototype en HLSL, branché sur `LauncherSession`
 - [x] Veille en jeu, avancée dans `Launcher.App` : aucun exécutable ne doit exister sans elle
-- [ ] `Launcher.Windows` : applis du menu Démarrer, scénarios, presse-papiers, icône près de l'horloge
+- [x] `Launcher.Windows` : applis du menu Démarrer, scénarios, presse-papiers, icône près de l'horloge
 - [ ] Mesures finales sur la tour, README avec captures, première version
 
 `LauncherSession` porte déjà l'état de la scène (fermé, orbite, horizon). L'interface le lit et dessine, elle ne redéfinit pas ces règles.

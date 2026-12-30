@@ -9,14 +9,14 @@ internal static class SceneText
     private static readonly Rgb Soft = Rgb.Parse("#B4B4B4"), Hint = Rgb.Parse("#C4C4C4"), Label = Rgb.Parse("#D0D0D0");
     private static readonly Rgb Idle = Rgb.Parse("#A6A6A6"), Border = Rgb.Parse("#5C5C5C");
 
-    public static void Draw(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, string? measures)
+    public static void Draw(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, string? notice)
     {
         DrawLabels(painter, session, scene);
         DrawSearch(painter, session, scene, width, height);
         DrawOrbit(painter, session, scene, width, height);
         DrawHorizon(painter, session, scene, width, height);
-        if (measures is not null)
-            painter.Write(measures, TextStyle.Regular, 13, new(16, height - 28, width - 32, 18), TextAlign.Left, Soft, 1);
+        if (notice is not null)
+            painter.Write(notice, TextStyle.Regular, 13, new(16, height - 28, width - 32, 18), TextAlign.Left, Soft, 1);
     }
 
     private static void DrawLabels(TextPainter painter, LauncherSession session, SceneAnimator scene)
@@ -24,7 +24,7 @@ internal static class SceneText
         var opacity = Math.Clamp(1 - scene.Dive * 3, 0, 1);
         foreach (var body in scene.Bodies)
         {
-            if (body.Index == SceneAnimator.CoreIndex || scene.Planets[body.Index] == session.Selected) continue;
+            if (body.Index == SceneAnimator.CoreIndex || scene.Planets[body.Index] == session.SelectedPlanet) continue;
             var top = body.LabelBelow ? body.Y + body.Radius + 5 : body.Y - body.Radius - 24;
             painter.Write(scene.Planets[body.Index].Key, TextStyle.Regular, 14, new(body.X - 80, top, 160, 19), TextAlign.Center, Label, opacity);
         }
@@ -85,39 +85,47 @@ internal static class SceneText
         {
             var size = SceneLayout.ResultSize(width);
             painter.Write(Calculator.Format(value), TextStyle.Title, size, new(20, pane.Y, width - 40, size * 1.15f), TextAlign.Center, White, opacity);
+            painter.Write("Entrée pour copier le résultat", TextStyle.Regular, 17, new(20, pane.Y + size * 1.15f + 12, width - 40, 24), TextAlign.Center, Soft, opacity);
+        }
+        else if (session.Rows.Count > 0)
+        {
+            for (var i = 0; i < session.Rows.Count; i++)
+                DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i), scene.RowHeat(i), opacity);
         }
         else if (session.Query.Trim().Length == 0 && session.Selected is { } inside)
         {
             var size = SceneLayout.InsideTitleSize(width);
             painter.Write(inside.Name, TextStyle.Title, size, new(pane.X, pane.Y, pane.Width, size * 1.2f), TextAlign.Left, White, opacity);
             painter.Write(inside.Description, TextStyle.Regular, 16, new(pane.X, pane.Y + size * 1.2f + 6, pane.Width, 22), TextAlign.Left, Soft, opacity);
-        }
-        else if (session.Results.Count == 0)
-        {
-            painter.Write("Rien à ce nom. Essaie dev, val ou 45*1.2.", TextStyle.Regular, 18, new(pane.X, pane.Y + 12, pane.Width, 26),
-                TextAlign.Center, Soft, opacity);
+            var y = pane.Y + size * 1.2f + 44;
+            foreach (var detail in inside.Details ?? [])
+            {
+                if (y + 28 > pane.Bottom) break;
+                painter.Write(detail, TextStyle.Medium, 18, new(pane.X, y, pane.Width, 26), TextAlign.Left, White, opacity);
+                y += 32;
+            }
         }
         else
         {
-            for (var i = 0; i < Math.Min(SceneLayout.MaxRows, session.Results.Count); i++)
-                DrawRow(painter, session.Results[i].Command, SceneLayout.Row(width, height, scene, i), scene.RowHeat(i), opacity);
+            painter.Write("Rien à ce nom. Essaie dev, val ou 45*1,2.", TextStyle.Regular, 18, new(pane.X, pane.Y + 12, pane.Width, 26),
+                TextAlign.Center, Soft, opacity);
         }
     }
 
-    private static void DrawRow(TextPainter painter, LauncherCommand command, RectF row, float heat, float opacity)
+    private static void DrawRow(TextPainter painter, SceneRow content, RectF row, float heat, float opacity)
     {
         const float pillWidth = 86, pillHeight = 38, descriptionHeight = 20;
         var size = SceneLayout.RowSmall + (SceneLayout.RowLarge - SceneLayout.RowSmall) * heat;
         float nameHeight = size * 1.2f, column = row.Width - (pillWidth + 16) * heat;
         var top = row.Y + (row.Height - nameHeight - (descriptionHeight + 3) * heat) / 2;
         var ink = new Rgb(Mix(Idle.R, 1, heat), Mix(Idle.G, 1, heat), Mix(Idle.B, 1, heat));
-        painter.Write(command.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, column, nameHeight), TextAlign.Left, ink, opacity,
-            size / SceneLayout.RowLarge);
-        painter.Write(command.Description, TextStyle.Regular, 15, new(row.X, top + nameHeight + 3, column, descriptionHeight), TextAlign.Left, Soft,
+        painter.Write(content.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, column, nameHeight), TextAlign.Left, ink, opacity,
+            size / SceneLayout.RowLarge, shorten: true);
+        painter.Write(content.Description, TextStyle.Regular, 15, new(row.X, top + nameHeight + 3, column, descriptionHeight), TextAlign.Left, Soft,
             opacity * heat);
         var pill = new RectF(row.Right - pillWidth, row.Y + (row.Height - pillHeight) / 2, pillWidth, pillHeight);
-        painter.FillPill(pill, Rgb.Parse(command.Color), opacity * heat);
-        painter.Write("Lancer", TextStyle.Bold, 15, pill, TextAlign.Center, Black, opacity * heat);
+        painter.FillPill(pill, Rgb.Parse(content.Color), opacity * heat);
+        painter.Write(content.Action, TextStyle.Bold, 15, pill, TextAlign.Center, Black, opacity * heat);
     }
 
     private static float Mix(float a, float b, float t) => a + (b - a) * t;

@@ -2,7 +2,13 @@
 
 Lanceur Windows personnel. `Alt + Espace` ouvre la scène, quelques lettres suffisent, `Entrée` lance.
 
-**État : la scène fonctionne, les lancements restent à écrire.** `Entrée` ferme la scène sans rien lancer pour l'instant.
+**État : toutes les fonctions de la V1 sont écrites et testées en CI. Reste l'essai sur un vrai PC de jeu.**
+
+![La scène en orbite](docs/captures/orbite.jpg)
+
+| Plongée | Presse-papiers |
+|---|---|
+| ![Plongée vers une planète](docs/captures/plongee.jpg) | ![Historique du presse-papiers](docs/captures/presse-papiers.jpg) |
 
 - [Brief complet](docs/BRIEF.md)
 - [Prototype de la scène](docs/prototype/Fusion.dc.html)
@@ -20,16 +26,53 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | Lettres | Cherche ou calcule |
 | Flèches | Change de planète ou de résultat |
 | `Tab` | Plonge dans la planète choisie |
-| `Entrée` | Valide |
+| `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |
 | `Échap` | Revient en orbite, puis ferme |
 | `F3` | Affiche les mesures |
 
-Pour arrêter le lanceur, relance l'exécutable : il propose de le fermer.
+L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les fichiers à modifier, le démarrage avec Windows (désactivé d'origine) et `Quitter`.
+
+## Ce qu'on peut taper
+
+- **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
+- **Un calcul**, comme `45*1,2`.
+- **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle.
+- **`val`** : Valorant, uniquement par son raccourci officiel Riot.
+- **`clean`** : les réglages de stockage de Windows. Le lanceur ne supprime rien lui-même.
+- **Un scénario**, par sa clé ou son nom.
+
+## Scénarios
+
+Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture de la scène. Exemple complet :
+
+```json
+[
+  {
+    "key": "build",
+    "name": "Build",
+    "description": "Ferme Discord, ouvre le terminal et compile",
+    "color": "#FF8A1F",
+    "glow": "#C21A4A",
+    "steps": [
+      { "action": "close", "process": "Discord" },
+      { "action": "open", "target": "wt" },
+      { "action": "script", "path": "build.ps1" }
+    ]
+  }
+]
+```
+
+- Les clés `meta`, `dev`, `build`, `clean` et `focus` remplissent les planètes. Une autre clé se trouve par la recherche. `val` et `clip` sont réservées.
+- `open` accepte une appli, un fichier, un dossier ou une adresse.
+- `close` demande à l'appli de se fermer, comme un clic sur la croix. Rien n'est tué. Une appli qui se réduit près de l'horloge peut donc rester ouverte.
+- `script` lance un fichier PowerShell après confirmation. `"confirm": false` retire la question. Un chemin relatif part du dossier de `scenarios.json`.
 
 ## Fichiers
 
 - Réglages (raccourci, autres jeux) : `%APPDATA%\Black Orbital Explorer\reglages.json`
-- Journal et mesures : `%LOCALAPPDATA%\Black Orbital Explorer\journal.txt`. Le texte tapé n'y est jamais écrit.
+- Scénarios : `%APPDATA%\Black Orbital Explorer\scenarios.json`
+- Compteur d'usage : `%LOCALAPPDATA%\Black Orbital Explorer\usage.json`
+- Journal et mesures : `%LOCALAPPDATA%\Black Orbital Explorer\journal.txt`. Ni le texte tapé ni le texte copié n'y sont écrits.
 
 ## Mesurer sur sa machine
 
@@ -43,7 +86,7 @@ La scène s'anime toute seule, puis `rapport\rapport.txt` donne les temps, la m�
 
 ## Jeux et Vanguard
 
-Dès qu'un jeu de la liste ouvre une fenêtre, le lanceur ferme la scène, rend `Alt + Espace` et dort. Il compare des noms de processus et n'ouvre jamais celui du jeu. Valorant est toujours dans la liste. Un test refuse tout appel Windows interdit par le brief.
+Dès qu'un jeu de la liste ouvre une fenêtre, le lanceur ferme la scène, rend `Alt + Espace`, n'écoute plus le presse-papiers et dort. Un scénario en cours s'arrête à l'étape suivante, et aucun scénario ne peut ouvrir ni fermer directement un jeu. Il compare des noms de processus et n'ouvre jamais celui du jeu. Valorant est toujours dans la liste. Un test refuse tout appel Windows interdit par le brief.
 
 ## Compiler
 

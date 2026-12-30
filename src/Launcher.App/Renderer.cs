@@ -1,13 +1,13 @@
-using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.Graphics.Direct2D;
-using Windows.Win32.Graphics.Direct2D.Common;
-using Windows.Win32.Graphics.Direct3D;
-using Windows.Win32.Graphics.Direct3D11;
-using Windows.Win32.Graphics.DirectComposition;
-using Windows.Win32.Graphics.Dxgi;
-using Windows.Win32.Graphics.Dxgi.Common;
-using Windows.Win32.System.Com;
+using global::Windows.Win32;
+using global::Windows.Win32.Foundation;
+using global::Windows.Win32.Graphics.Direct2D;
+using global::Windows.Win32.Graphics.Direct2D.Common;
+using global::Windows.Win32.Graphics.Direct3D;
+using global::Windows.Win32.Graphics.Direct3D11;
+using global::Windows.Win32.Graphics.DirectComposition;
+using global::Windows.Win32.Graphics.Dxgi;
+using global::Windows.Win32.Graphics.Dxgi.Common;
+using global::Windows.Win32.System.Com;
 
 namespace BlackOrbital.App;
 

@@ -1,5 +1,5 @@
-using Windows.Win32;
-using Windows.Win32.System.ProcessStatus;
+using global::Windows.Win32;
+using global::Windows.Win32.System.ProcessStatus;
 
 namespace BlackOrbital.App;
 

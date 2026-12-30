@@ -25,7 +25,7 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         Up = (0, 8.5 / length, -2.2 / length);
     }
 
-    private readonly LauncherCommand[] _planets = session.Commands.Take(MaxPlanets).ToArray();
+    private readonly LauncherCommand[] _planets = session.Planets.Take(MaxPlanets).ToArray();
     private readonly PlanetState[] _states = new PlanetState[MaxPlanets];
     private readonly double[] _rows = new double[SceneLayout.MaxRows];
     private readonly List<SceneBody> _bodies = new(MaxPlanets + 1);
@@ -110,8 +110,7 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         var length = session.Query.Length;
         Ease(ref _focusX, w / 2 + Math.Min(length * Math.Min(13, w * .02), w * .3), f, 60);
 
-        var activeRow = SelectedRow();
-        for (var i = 0; i < _rows.Length; i++) Ease(ref _rows[i], i == activeRow ? 1 : 0, f);
+        for (var i = 0; i < _rows.Length; i++) Ease(ref _rows[i], i == session.SelectedRow ? 1 : 0, f);
 
         Place(w, h, selected, f);
         return _gap > StillGap;
@@ -169,14 +168,8 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
 
     private int SelectedIndex()
     {
-        for (var i = 0; i < _planets.Length; i++) if (_planets[i] == session.Selected) return i;
+        for (var i = 0; i < _planets.Length; i++) if (_planets[i] == session.SelectedPlanet) return i;
         return 0;
-    }
-
-    private int SelectedRow()
-    {
-        for (var i = 0; i < session.Results.Count; i++) if (session.Results[i].Command == session.Selected) return i;
-        return -1;
     }
 
     private bool IsListed(int planet)

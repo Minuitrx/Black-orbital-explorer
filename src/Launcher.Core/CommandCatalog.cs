@@ -1,0 +1,88 @@
+namespace BlackOrbital.Core;
+
+/// <summary>Ce qu'une commande fait vraiment.</summary>
+public abstract record CommandAction
+{
+    /// <summary>Le raccourci officiel Riot du menu Démarrer, rien d'autre.</summary>
+    public sealed record Valorant : CommandAction;
+
+    /// <summary>Remet un texte de l'historique dans le presse-papiers. Aucune touche n'est simulée.</summary>
+    public sealed record CopyItem : CommandAction;
+
+    /// <summary>Ouvre une appli, un fichier ou une adresse.</summary>
+    public sealed record Open(string Target) : CommandAction;
+
+    public sealed record RunScenario(Scenario Scenario) : CommandAction;
+
+    /// <summary>La planète attend encore ses étapes dans le fichier de scénarios.</summary>
+    public sealed record NotConfigured : CommandAction;
+}
+
+/// <summary>
+/// Assemble les sept planètes d'origine et les scénarios du fichier. Un scénario qui porte la clé d'une planète la remplace,
+/// les autres se trouvent par la recherche.
+/// </summary>
+public sealed class CommandCatalog
+{
+    private const string StorageSettings = "ms-settings:storagesense";
+    private const string Missing = "À configurer : ajoute ses étapes dans scenarios.json";
+    private readonly Dictionary<string, CommandAction> _actions = new(StringComparer.Ordinal);
+
+    public CommandCatalog(IReadOnlyList<Scenario> scenarios)
+    {
+        var byKey = scenarios.ToDictionary(s => s.Key, StringComparer.OrdinalIgnoreCase);
+        var planets = new List<LauncherCommand>();
+        foreach (var planet in BuiltInCommands.All)
+        {
+            // Valorant et le presse-papiers ont un comportement fixe : aucun scénario ne peut les détourner.
+            CommandAction? fixedAction = planet.Key switch
+            {
+                "val" => new CommandAction.Valorant(),
+                "clip" => new CommandAction.CopyItem(),
+                _ => null
+            };
+            if (fixedAction is null && byKey.Remove(planet.Key, out var scenario))
+            {
+                planets.Add(Add(scenario));
+                continue;
+            }
+            byKey.Remove(planet.Key);
+            var command = planet.Key switch
+            {
+                "val" => planet with { Description = "Lance le jeu par son raccourci Riot", Details = ["Le lanceur s’endort dès que le jeu s’ouvre"] },
+                "clip" => planet with { Details = ["Rien de copié pour l’instant"] },
+                "clean" => planet with { Description = "Ouvre le stockage de Windows, rien n’est supprimé ici" },
+                _ => planet with { Description = Missing }
+            };
+            _actions[command.Id] = fixedAction ?? (planet.Key == "clean" ? new CommandAction.Open(StorageSettings) : new CommandAction.NotConfigured());
+            planets.Add(command);
+        }
+        Planets = planets;
+        Extras = scenarios.Where(s => byKey.ContainsKey(s.Key)).Select(Add).ToList();
+    }
+
+    public IReadOnlyList<LauncherCommand> Planets { get; }
+    public IReadOnlyList<LauncherCommand> Extras { get; }
+
+    public CommandAction ActionOf(LauncherCommand command)
+    {
+        if (command.IsApp) return new CommandAction.Open(command.Id[LauncherCommand.AppPrefix.Length..]);
+        return _actions.TryGetValue(command.Id, out var action) ? action : new CommandAction.NotConfigured();
+    }
+
+    private LauncherCommand Add(Scenario scenario)
+    {
+        var command = scenario.ToCommand() with { Details = scenario.Steps.Select(Describe).ToList() };
+        _actions[command.Id] = new CommandAction.RunScenario(scenario);
+        return command;
+    }
+
+    private static string Describe(ScenarioStep step) => step switch
+    {
+        OpenStep open => $"Ouvrir {open.Target}",
+        CloseStep close => $"Fermer {close.Process}",
+        ScriptStep { Confirm: true } script => $"Lancer {script.Path}, après confirmation",
+        ScriptStep script => $"Lancer {script.Path}",
+        _ => ""
+    };
+}
