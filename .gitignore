@@ -4,3 +4,5 @@ obj/
 *.user
 artifacts/
 config/scenarios.json
+publication/
+controle/

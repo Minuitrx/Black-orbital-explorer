@@ -1,0 +1,174 @@
+// Scène Black Orbital : orbite, plongée, horizon.
+// Portage du shader GLSL de docs/prototype/Fusion.dc.html. Les constantes viennent de SceneAnimator.
+// Différences volontaires avec le GLSL :
+//  - pow(x, 2) avec x négatif donne un pixel invalide en HLSL : remplacé par Square(x) ;
+//  - smoothstep aux bornes inversées : écrit 1 - smoothstep aux bornes normales, même résultat ;
+//  - SV_Position compte depuis le haut, gl_FragCoord depuis le bas : plus d'inversion verticale.
+
+cbuffer Scene : register(b0)
+{
+    float2 Resolution;   // pixels réels
+    float2 Center;       // pixels logiques
+    float SceneScale;
+    float PixelScale;    // pixels réels par pixel logique
+    float Light;
+    float Rotation;
+    float FieldOfView;
+    float Dive;          // 0 : orbite, 1 : horizon
+    float FocusX;        // la lumière suit le texte
+    float Unused;
+    float4 Eye;
+    float4 Forward;
+    float4 Up;
+    float4 Accent;
+    float4 Bodies[8];    // x, y, rayon, distance
+    float4 Colors[8];
+    float4 Seconds[8];
+    float4 States[8];    // choisie, visibilité, horizon, numéro
+};
+
+float4 VertexMain(uint id : SV_VertexID) : SV_Position
+{
+    // Un seul triangle qui couvre tout l'écran, dans le sens horaire : Direct3D élimine l'autre sens.
+    return float4(id == 2 ? 3.0 : -1.0, id == 1 ? 3.0 : -1.0, 0.0, 1.0);
+}
+
+float Square(float x) { return x * x; }
+
+float Hash(float3 p)
+{
+    p = frac(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return frac((p.x + p.y) * p.z);
+}
+
+float ValueNoise(float3 x)
+{
+    float3 i = floor(x), f = frac(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return lerp(
+        lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x), lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),
+        lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y),
+        f.z);
+}
+
+float Fractal(float3 p)
+{
+    return ValueNoise(p) * 0.5 + ValueNoise(p * 2.1) * 0.27 + ValueNoise(p * 4.3) * 0.15 + ValueNoise(p * 8.7) * 0.08;
+}
+
+float4 PixelMain(float4 position : SV_Position) : SV_Target
+{
+    float2 p = position.xy / PixelScale;
+    float width = Resolution.x / PixelScale;
+    float2 uv = (p - Center) / SceneScale;
+    uv.y = -uv.y;
+    float3 ray = normalize(float3(uv.x, 0.0, 0.0) + uv.y * Up.xyz + FieldOfView * Forward.xyz);
+    float3 color = 0.0;
+
+    // Anneau de l'orbite.
+    float travel = ray.y < 0.0 ? -Eye.y / ray.y : -1.0;
+    float ringDepth = 1e5, ringAmount = 0.0;
+    float3 ringColor = lerp(Accent.rgb, 1.0, 0.25);
+    if (travel > 0.0)
+    {
+        float3 ground = Eye.xyz + ray * travel;
+        float gap = abs(length(ground.xz) - 3.0);
+        float lineWidth = travel * 2.2 / (SceneScale * FieldOfView * PixelScale);
+        ringAmount = ((1.0 - smoothstep(0.0, lineWidth * 1.6, gap)) * 0.75 + exp(-gap / 0.10) * 0.16)
+            * lerp(0.18, 1.0, smoothstep(-3.6, 3.2, ground.z)) * (1.0 - smoothstep(0.0, 0.45, Dive));
+        ringDepth = travel * dot(ray, Forward.xyz);
+    }
+
+    bool ringDone = false;
+    float covered = 0.0;
+    float3 sun = normalize(float3(-0.62, 0.72, 0.60));
+    float x = p.x - FocusX;
+    float wide = exp(-Square(x / (width * 0.36)));
+    float narrow = exp(-Square(x / (width * 0.07 + 34.0)));
+
+    [loop]
+    for (int i = 0; i < 8; i++)
+    {
+        float radius = Bodies[i].z;
+        if (radius < 0.5) continue;
+        if (!ringDone && Bodies[i].w < ringDepth)
+        {
+            color = lerp(color, ringColor, ringAmount);
+            ringDone = true;
+        }
+
+        float3 main = Colors[i].rgb, second = Seconds[i].rgb;
+        float hot = States[i].x, dim = States[i].y, glow = States[i].z, seed = States[i].w;
+        float2 offset = p - Bodies[i].xy;
+        float edge = length(offset) - radius;
+        float away = max(edge, 0.0);
+        float outside = smoothstep(-0.6, 0.6, edge);
+
+        // Halo autour de la planète, puis lueur de l'horizon.
+        if (edge > -0.6 && dim > 0.0)
+        {
+            color += main * exp(-away / (radius * (0.17 + 0.10 * hot))) * (0.12 + 0.42 * hot) * dim * (1.0 - glow) * outside;
+            if (glow > 0.001)
+            {
+                float3 halo = second * exp(-away / 88.0) * 0.62 * wide
+                    + main * exp(-away / 26.0) * 0.85 * wide
+                    + lerp(main, 1.0, 0.75) * exp(-away / 6.0) * 0.75 * narrow;
+                color += halo * glow * outside * (1.0 - 0.9 * covered);
+            }
+        }
+
+        // Surface.
+        float alpha = saturate(-edge * PixelScale + 0.5);
+        if (alpha > 0.0)
+        {
+            float3 surface = 0.0;
+            if (glow < 0.999)
+            {
+                float2 xy = float2(offset.x, -offset.y) / radius;
+                float3 normal = float3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
+                float facing = dot(normal, sun);
+                float lit = smoothstep(-0.22, 0.95, facing);
+                float rim = pow(saturate(1.0 - normal.z), 3.2);
+                if (dim < 0.0)
+                {
+                    surface = Accent.rgb * rim * (0.35 + 1.1 * smoothstep(-0.4, 0.9, facing)) * (1.0 - smoothstep(0.0, 0.5, Dive));
+                }
+                else
+                {
+                    float turn = Rotation * 0.8 + seed * 1.7, c = cos(turn), s = sin(turn);
+                    float3 q = float3(normal.x * c - normal.z * s, normal.y * 0.94 + normal.x * 0.3, normal.x * s + normal.z * c);
+                    float wave = Fractal(q * 2.4 + 7.3 * second);
+                    float band = smoothstep(0.28, 0.70, Fractal(float3(q.x * 1.1, q.y * 5.2 + wave * 2.6, q.z * 1.1) + main * 9.0));
+                    float3 ground = lerp(second * 0.8, main, band);
+                    ground = lerp(ground, 1.0, smoothstep(0.78, 1.0, band) * 0.35);
+                    float shine = pow(max(dot(reflect(float3(0.0, 0.0, -1.0), normal), sun), 0.0), 26.0);
+                    surface = (ground * lit * 1.25 + main * rim * (0.25 + 0.9 * lit) + shine * 0.32) * dim;
+                }
+            }
+            if (glow > 0.001)
+            {
+                float depth = max(-edge, 0.0);
+                float3 inner = main * exp(-depth / 9.0) * 0.24 * wide;
+                if (depth < 130.0)
+                {
+                    float veil = smoothstep(0.36, 0.72, Fractal(float3(x * 0.012 + seed * 9.0, sqrt(depth) * 0.62, seed * 3.0 + Rotation * 0.5)));
+                    inner += lerp(second, main, veil) * veil * exp(-depth / 30.0) * 0.62 * wide;
+                }
+                surface = lerp(surface, inner, glow);
+            }
+            color = lerp(color, surface, alpha);
+            if (dim > 0.0) covered = lerp(max(covered, alpha * (1.0 - glow)), 0.0, alpha * glow);
+        }
+
+        // Trait lumineux de l'horizon.
+        if (glow > 0.001)
+            color += lerp(main, 1.0, narrow * 0.95) * exp(-abs(edge) / 1.2) * (0.14 + 0.55 * wide + 0.9 * narrow) * glow;
+    }
+    if (!ringDone) color = lerp(color, ringColor, ringAmount);
+
+    // Le seuil ramène les halos à zéro : le fond reste #000000 exact, et le grain ne touche jamais le noir.
+    color = max(color * Light - 0.012, 0.0);
+    color += (Hash(float3(position.xy, 1.0)) - 0.5) / 170.0 * step(0.004, max(color.r, max(color.g, color.b)));
+    return float4(saturate(color), 1.0);
+}

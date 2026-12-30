@@ -9,6 +9,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage)
 {
     private bool _visible, _inside;
 
+    public IReadOnlyList<LauncherCommand> Commands => engine.Commands;
     public string Query { get; private set; } = "";
     public IReadOnlyList<SearchResult> Results { get; private set; } = [];
     public LauncherCommand? Selected { get; private set; } = engine.Commands.FirstOrDefault();
@@ -42,6 +43,16 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage)
     }
 
     public void Enter() => _inside = _visible && Selected is not null;
+
+    /// <summary>Choisit une commande précise, comme un clic. Garde la saisie et le mode en cours.</summary>
+    public void Select(LauncherCommand command) => Selected = command;
+
+    /// <summary>Ferme tout de suite, quel que soit le mode : perte de focus ou jeu qui démarre.</summary>
+    public void Hide()
+    {
+        _visible = false;
+        Reset();
+    }
 
     /// <summary>Horizon vers orbite, puis orbite vers fermé.</summary>
     public void Escape()
