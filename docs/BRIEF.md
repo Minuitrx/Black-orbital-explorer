@@ -98,7 +98,7 @@ config/
 - [x] Scénarios JSON : ouvrir, fermer, lancer un script
 - [x] Scène Orbite, plongée, Horizon
 
-Ajoutés ensuite : recherche de fichiers, passage à une fenêtre ouverte, module stockage, actions de Windows, recherche web, outils réseau, mots de passe, aide intégrée.
+Ajoutés ensuite : recherche de fichiers, passage à une fenêtre ouverte, module stockage, actions de Windows, recherche web, outils réseau, mots de passe, commandes dans un terminal, codes d'erreur Windows, outils de texte, consoles d'administration, aide intégrée.
 
 Plus tard : GitHub, IA locale, voix.
 
