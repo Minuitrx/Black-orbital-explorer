@@ -133,6 +133,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <summary>Contrôle automatique : anime même si Windows coupe les animations, pour mesurer la vraie scène.</summary>
     public bool ForceAnimations { get; set; }
 
+    public bool NoFit { get; set; } // TEMPORAIRE
     public (int Width, int Height) PixelSize => (_pixelWidth, _pixelHeight);
     public float PixelScale => _scale;
 
@@ -626,7 +627,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
         uint dpiX = 96, dpiY = 96;
         if (ForcedSize is null) PInvoke.GetDpiForMonitor(monitor, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, &dpiX, &dpiY).ThrowOnFailure();
         (_pixelWidth, _pixelHeight) = ForcedSize ?? (bounds.right - bounds.left, bounds.bottom - bounds.top);
-        _scale = ForcedSize is null ? dpiX / 96f : ForcedScale;
+        var windows = ForcedSize is null ? dpiX / 96f : ForcedScale;
+        _scale = windows * (NoFit ? 1 : SceneLayout.Fit(_pixelWidth / windows, _pixelHeight / windows));
         return new(bounds.left, bounds.top, _pixelWidth, _pixelHeight);
     }
 
