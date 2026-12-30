@@ -84,6 +84,11 @@ function Valider([string] $texte) {
     Appuyer $entree
     Start-Sleep -Milliseconds 300
 }
+function DemarrageWindows {
+    # La clé n'existe pas toujours sur un Windows neuf : le lanceur la crée.
+    $cle = Get-Item 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run' -ErrorAction SilentlyContinue
+    if ($cle) { return $cle.GetValue('Black Orbital Explorer') }
+}
 function TitreDevant {
     $t = [System.Text.StringBuilder]::new(256)
     [Natif]::GetWindowText([Natif]::GetForegroundWindow(), $t, 256) | Out-Null
@@ -191,14 +196,16 @@ try {
     Valider 'val'
     Verifier (Attendre { Test-Path "$traces/riot.txt" }) 'Valorant passe par le raccourci officiel du menu Démarrer'
 
-    $cle = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'
-    Verifier ($null -eq (Get-ItemProperty $cle).'Black Orbital Explorer') 'Le démarrage avec Windows est désactivé d''origine'
+    Verifier ($null -eq (DemarrageWindows)) 'Le démarrage avec Windows est désactivé d''origine'
     [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
-    Verifier (Attendre { (Get-ItemProperty $cle).'Black Orbital Explorer' -like '*BlackOrbital.exe" --discret' } 3) 'Le menu active le démarrage avec Windows'
+    Verifier (Attendre { (DemarrageWindows) -like '*BlackOrbital.exe" --discret' } 3) 'Le menu active le démarrage avec Windows'
     [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
-    Verifier (Attendre { $null -eq (Get-ItemProperty $cle).'Black Orbital Explorer' } 3) 'Le menu le désactive'
+    Verifier (Attendre { $null -eq (DemarrageWindows) } 3) 'Le menu le désactive'
     Verifier (Test-Path (Join-Path $env:LOCALAPPDATA 'Black Orbital Explorer/usage.json')) 'L''usage est enregistré'
 
+    Valider 'risque'
+    Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero } | Out-Null
+    $question = [Natif]::FindWindow('#32770', 'Black Orbital Explorer')
     Verifier (OuvrirScene) 'La scène est ouverte quand le jeu démarre'
     $jeu = OuvrirFenetre $faux 'Faux jeu'
     Verifier (Attendre { (Compter 'Jeu détecté') -eq 1 }) 'Le jeu met le lanceur en veille'
@@ -210,6 +217,10 @@ try {
     Start-Sleep -Seconds 1
     Verifier ((Compter 'Ouverture ') -eq $ouvertures) 'Alt + Espace n''ouvre rien pendant le jeu'
     Appuyer $echap
+    # Répond « Oui » sans clavier ni souris, par un message au bouton de la question.
+    [Natif]::PostMessage($question, 0x111, [IntPtr]6, [IntPtr]::Zero) | Out-Null
+    Verifier (Attendre { (Compter 'Script annulé') -eq 1 }) 'Un script accepté pendant un jeu ne part pas'
+    Verifier (-not (Test-Path "$traces/risque.txt")) 'Le script annulé n''a rien fait'
 
     $jeu.Kill(); $jeu.WaitForExit()
     $autre = OuvrirFenetre $powershell 'Autre fenêtre'
