@@ -16,7 +16,7 @@ public class CatalogTests
         var catalog = new CommandCatalog([]);
         Assert.Equal(SystemCommands.All.Count, catalog.Extras.Count);
         Assert.Distinct(catalog.Extras.Concat(catalog.Planets).Select(c => c.Key));
-        Assert.All(catalog.Extras, c => Assert.True(c.IsLeaf && catalog.ActionOf(c) is CommandAction.Open or CommandAction.Power));
+        Assert.All(catalog.Extras, c => Assert.True(c.IsLeaf && catalog.ActionOf(c) is CommandAction.Open or CommandAction.Power or CommandAction.Edit));
         var search = new SearchEngine(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras);
         Assert.Equal("Éteindre", search.Search("eteindre")[0].Command.Name);
         Assert.Equal("Redémarrer", search.Search("reboot")[0].Command.Name);
@@ -277,6 +277,31 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void Pese_chaque_programme_sauf_ceux_de_Riot_et_de_Windows()
+    {
+        Put("Program Files/Outil/a.exe", 30);
+        Put("Program Files/Riot Vanguard/x.sys", 99);
+        Put("Program Files (x86)/Steam/steamapps/common/Jeu A/data.pak", 500);
+        Put("Program Files (x86)/Steam/steamapps/common/Jeu B/data.pak", 200);
+        Put("Riot Games/VALORANT/x.pak", 999);
+        Put("Windows/System32/a.dll", 999);
+        Put("Perso/x.bin", 40);
+        Put("Leger/x.bin", 5);
+        var steps = StorageScan.Weigh(ProgramFolders.Find(_root).Append(Path.Combine(_root, "disparu")), 10, TimeSpan.FromMilliseconds(20), default).ToList();
+        Assert.True(steps[^1].Complete);
+        Assert.All(steps.SkipLast(1), s => Assert.False(s.Complete));
+        Assert.Equal([("Jeu A", 500L), ("Jeu B", 200L), ("Perso", 40L), ("Outil", 30L)], steps[^1].Found.Select(p => (Path.GetFileName(p.Path), p.Bytes)));
+    }
+
+    [Fact]
+    public void Peser_s_arrete_quand_on_le_demande()
+    {
+        Put("Perso/x.bin", 40);
+        Assert.Throws<OperationCanceledException>(() =>
+            StorageScan.Weigh(ProgramFolders.Find(_root), 1, TimeSpan.FromMilliseconds(20), new CancellationToken(true)).ToList());
+    }
+
+    [Fact]
     public void S_arrete_quand_on_le_demande()
     {
         Put("a/b.txt", 1);
@@ -295,10 +320,11 @@ public sealed class StorageTests : IDisposable
     {
         const long go = 1024L * 1024 * 1024;
         var scan = new StorageScan([new("/u/Downloads", 40 * go), new("/u/vide", 10)], [new("/u/Videos/film.mkv", 12 * go), new("/u/x.txt", 5)]);
-        var items = new StorageReport("C:", 9 * go, 900 * go, 3 * go, scan).ToItems();
-        Assert.Equal(["C: 9,0 Go libres sur 900 Go", "3,0 Go · Corbeille", "12 Go · film.mkv", "40 Go · Téléchargements"], items.Select(i => i.Name));
-        Assert.Equal(StorageReport.EmptyTrash, items[1].Value);
-        Assert.Equal(3, new StorageReport("C:", 9 * go, 900 * go, 0, scan).ToItems().Count);
+        var items = new StorageReport("C:", 9 * go, 900 * go, 3 * go, scan, [new("/p/Gros Jeu", 60 * go), new("/p/Petit outil", go / 2)]).ToItems();
+        Assert.Equal(["C: 9,0 Go libres sur 900 Go", "3,0 Go · Corbeille", "60 Go · Gros Jeu", "40 Go · Téléchargements", "12 Go · film.mkv"], items.Select(i => i.Name));
+        Assert.Equal("", new StorageReport("C:", go, go, 0, scan, [], Complete: false).ToItems()[1].Value);
+        Assert.Equal((StorageReport.EmptyTrash, StorageReport.InstalledApps, "/u/Videos/film.mkv"), (items[1].Value, items[2].Value, items[4].Value));
+        Assert.Equal(3, new StorageReport("C:", 9 * go, 900 * go, 0, scan, []).ToItems().Count);
     }
 
     [Fact]
@@ -315,6 +341,10 @@ public sealed class StorageTests : IDisposable
         content = [new("a", "", "Ouvrir", "x"), new("b", "", "Ouvrir", "y")];
         session.Refresh();
         Assert.Equal(["a", "b"], session.Rows.Select(r => r.Name));
+        session.Move(1);
+        content = [new("a", "", "Ouvrir", "x"), new("nouveau", "", "Ouvrir", "n"), new("b", "", "Ouvrir", "y")];
+        session.Refresh();
+        Assert.Equal("b", session.SelectedItem!.Name);
         Assert.Equal("clean", session.Launch()!.Key);
     }
 }
@@ -356,7 +386,53 @@ public class QuickAnswersTests
     [InlineData("255 en binaire")]
     public void Change_de_base(string query) => Assert.Equal(["255", "0xFF", "0b11111111"], Names(query));
 
+    [Fact]
+    public void Decoupe_un_reseau_en_sous_reseaux()
+    {
+        Assert.Equal(["192.168.1.0/26", "192.168.1.64/26", "192.168.1.128/26", "192.168.1.192/26"], Names("192.168.1.10/24 en /26"));
+        Assert.Equal("192.168.1.65 - 192.168.1.126", QuickAnswers.For("192.168.1.0/24 en 26")[1].Description);
+        Assert.Equal(["10.0.0.0/32", "10.0.0.1/32"], Names("10.0.0.0/31 en /32"));
+        Assert.Equal("255.192.0.0/10", Names("0.0.0.0/0 en /10")[^1]);
+    }
+
     [Theory]
+    [InlineData("port 3389", "3389 · RDP, bureau à distance")]
+    [InlineData("Port ldaps", "636 · LDAPS, Active Directory chiffré")]
+    [InlineData("port telephonie", "5060 · SIP, téléphonie")]
+    public void Retrouve_un_port(string query, string expected) => Assert.Equal(expected, Assert.Single(Names(query)));
+
+    [Theory]
+    [InlineData("chmod 754")]
+    [InlineData("chmod rwxr-xr--")]
+    public void Traduit_des_droits(string query)
+    {
+        var items = QuickAnswers.For(query);
+        Assert.Equal(["754", "rwxr-xr--", "Propriétaire rwx", "Groupe r-x", "Autres r--"], items.Select(i => i.Name));
+        Assert.Equal("lire, exécuter", items[3].Description);
+    }
+
+    [Theory]
+    [InlineData("date 3/1/2027", "dimanche 3 janvier 2027", "Dans 4 jours", "Semaine 53")]
+    [InlineData("date 2026-12-30", "mercredi 30 décembre 2026", "Aujourd'hui", "Semaine 53")]
+    [InlineData("dans 2 semaines", "mercredi 13 janvier 2027", "Dans 14 jours", "Semaine 2")]
+    [InlineData("dans 2 mois", "dimanche 28 février 2027", "Dans 60 jours", "Semaine 8")]
+    [InlineData("il y a 1 an", "mardi 30 décembre 2025", "Il y a 365 jours", "Semaine 1")]
+    public void Calcule_une_date(string query, string day, string gap, string week)
+    {
+        var items = QuickAnswers.Date(query, new DateOnly(2026, 12, 30))!;
+        Assert.Equal((day, gap, week), (items[0].Name, items[0].Description, items[3].Name));
+    }
+
+    [Theory]
+    [InlineData("port 4")]
+    [InlineData("port forza")]
+    [InlineData("chmod 888")]
+    [InlineData("date 31/2/2027")]
+    [InlineData("dans 9999 ans")]
+    [InlineData("il y a 9999 années")]
+    [InlineData("dans 45 minutes")]
+    [InlineData("10.0.0.0/8 en /24")]
+    [InlineData("10.0.0.0/24 en /24")]
     [InlineData("")]
     [InlineData("dev")]
     [InlineData("300.1.1.1/24")]
@@ -507,9 +583,9 @@ public class HelpTests
     public void Les_traits_comparent_les_tailles()
     {
         const long go = 1024L * 1024 * 1024;
-        var items = new StorageReport("C:", 25 * go, 100 * go, 10 * go, new([new("/u/Downloads", 40 * go)], [new("/u/film.mkv", 20 * go)])).ToItems();
-        Assert.Equal([.75f, .25f, .5f, 1f], items.Select(i => i.Share));
-        Assert.Equal(0, new StorageReport("C:", 0, 0, 0, new([], [])).ToItems()[0].Share);
+        var items = new StorageReport("C:", 25 * go, 100 * go, 10 * go, new([new("/u/Downloads", 40 * go)], [new("/u/film.mkv", 20 * go)]), []).ToItems();
+        Assert.Equal([.75f, .25f, 1f, .5f], items.Select(i => i.Share));
+        Assert.Equal(0, new StorageReport("C:", 0, 0, 0, new([], []), []).ToItems()[0].Share);
     }
 }
 
@@ -696,6 +772,8 @@ public class ClipboardSearchTests
     [Theory]
     [InlineData("--launch-product=valorant --launch-patchline=live", true)]
     [InlineData("/c \"C:\\Riot Games\\VALORANT.exe\"", true)]
+    [InlineData("&{valorant}", true)]
+    [InlineData("a|VALORANT-Win64-Shipping.exe", true)]
     [InlineData("C:\\Projets\\Metacraft", false)]
     [InlineData("", false)]
     public void Des_arguments_ne_lancent_pas_un_jeu(string arguments, bool refused) =>
@@ -731,5 +809,43 @@ public class FirstLaunchTests
         var later = UsageTracker.FromJson(json, clock).ToJson();
         Assert.DoesNotContain("vieux", later);
         Assert.Contains("val", later);
+    }
+}
+
+public class TerminalTests
+{
+    [Fact]
+    public void Une_ligne_de_commande_part_telle_quelle_et_ne_laisse_pas_de_trace()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var session = new LauncherSession(new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate)), usage);
+        session.Show();
+        session.Type("> net user Bob \"S3cret été\" ");
+        var row = Assert.Single(session.Rows);
+        Assert.Equal(("net user Bob \"S3cret été\"", "Exécuter"), (row.Name, row.Action));
+        Assert.Equal(new CommandAction.Terminal("net user Bob \"S3cret été\""), catalog.ActionOf(session.Launch()!));
+        Assert.True(usage.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(">")]
+    [InlineData(">  ")]
+    [InlineData("a > b")]
+    public void Sinon_c_est_une_recherche(string query) => Assert.Null(LauncherCommand.ForTerminal(query));
+}
+
+public class OwnFileTests
+{
+    [Theory]
+    [InlineData("scénarios", OwnFile.Scenarios)]
+    [InlineData("reglages", OwnFile.Settings)]
+    [InlineData("journal", OwnFile.Journal)]
+    public void Les_fichiers_du_lanceur_s_ouvrent_en_les_tapant(string query, OwnFile file)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var first = new SearchEngine(catalog.Planets, usage, catalog.Extras).Search(query)[0].Command;
+        Assert.Equal(new CommandAction.Edit(file), catalog.ActionOf(first));
     }
 }

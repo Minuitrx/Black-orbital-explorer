@@ -19,7 +19,12 @@ Lanceur Windows personnel. `Alt + Espace` ouvre la scène, quelques lettres suff
 
 ## Télécharger
 
-Onglet **Actions**, dernière compilation verte, artefact **BlackOrbital**. Un seul fichier, rien à installer.
+Un seul fichier, `BlackOrbital.exe`, rien à installer.
+
+- **Version publiée** : page **Releases**, avec son empreinte SHA-256. Pour la vérifier : `(Get-FileHash .\BlackOrbital.exe).Hash`.
+- **Dernière compilation** : onglet **Actions**, dernière compilation verte de `main`, artefact **BlackOrbital**.
+
+La version et le commit d'origine sont dans le menu de l'icône et dans le journal. Pour publier une version, pousse un tag `v` suivi du numéro, comme `v1.0.0` : la CI compile, teste, puis publie seulement si tout est vert.
 L'exécutable n'est pas signé : Windows peut afficher un avertissement au premier lancement.
 
 ## Touches
@@ -47,15 +52,21 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
+- **Un réseau à découper**, comme `192.168.1.0/24 en /26` : chaque sous-réseau avec sa plage.
+- **`port 3389`** ou **`port ldap`** : les ports connus, dans les deux sens.
+- **`chmod 754`** ou **`chmod rwxr-xr--`** : des droits Linux, dans les deux sens.
+- **`dans 45 jours`**, **`il y a 2 mois`** ou **`date 3/1/2027`** : la date, l'écart et le numéro de semaine.
 - **`ip`** : adresse, passerelle, DNS et MAC de ce PC, sans rien envoyer sur le réseau.
 - **`mdp`** ou **`mdp 20`** : un mot de passe aléatoire. Ni l'historique de Windows ni celui du lanceur ne le gardent.
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
+- **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
 - **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`… Éteindre, redémarrer et se déconnecter demandent confirmation.
 - **Une adresse ou une recherche web**, toujours en dernière ligne. Rien ne part avant `Entrée`, et la saisie n'est écrite nulle part.
 - **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle. `clip facture` cherche dans ces textes.
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
-- **`clean`** : l'espace libre, la corbeille, tes plus gros fichiers et tes dossiers les plus lourds. `Entrée` montre le fichier dans l'explorateur ou vide la corbeille, avec la confirmation de Windows. Le lanceur ne supprime aucun fichier lui-même. La mesure couvre ton dossier utilisateur et s'arrête dès que la scène se ferme.
+- **`clean`** : l'espace libre, la corbeille, tes plus gros fichiers et tes dossiers les plus lourds. `Entrée` montre le fichier dans l'explorateur ou vide la corbeille, avec la confirmation de Windows. Le lanceur ne supprime aucun fichier lui-même. La mesure couvre ton dossier utilisateur, les applis et les jeux du même disque, sauf les dossiers de Riot et de Windows. Pour une appli ou un jeu, `Entrée` ouvre la désinstallation de Windows. Tout s'arrête dès que la scène se ferme.
 - **Un scénario**, par sa clé ou son nom.
+- **`scenarios`**, **`reglages`** ou **`journal`** : les fichiers du lanceur, dans le Bloc-notes.
 
 ## Scénarios
 

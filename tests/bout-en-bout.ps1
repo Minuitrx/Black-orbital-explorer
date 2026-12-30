@@ -96,6 +96,14 @@ function TitreDevant {
     [Natif]::GetWindowText([Natif]::GetForegroundWindow(), $t, 256) | Out-Null
     return $t.ToString()
 }
+# Attend que la fenêtre du Bloc-notes existe avant de la fermer : le lanceur la retrouverait plus tard par son titre.
+function FermerBlocNotes([string] $titre) {
+    $cherche = { @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like "*$titre*") }
+    $vue = Attendre { (& $cherche).Count -ge 1 }
+    & $cherche | Stop-Process -Force
+    Attendre { (& $cherche).Count -eq 0 } 5 | Out-Null
+    return $vue
+}
 function CreerRaccourci([string] $chemin, [string] $cible, [string] $arguments) {
     New-Item -ItemType Directory -Force (Split-Path $chemin) | Out-Null
     $r = (New-Object -ComObject WScript.Shell).CreateShortcut($chemin)
@@ -221,9 +229,30 @@ try {
     Valider 'clip deuxi'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'La recherche dans les copies retrouve un texte'
 
+    Verifier ((Compter 'Prêt · version *.*.* (') -ge 1) 'La version et le commit sont dans le journal'
+
+    Set-Clipboard "> Set-Content '$traces/terminal.txt' `"qzxmot du terminal`"; exit"; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { (Test-Path "$traces/terminal.txt") -and (Get-Content "$traces/terminal.txt" -Raw).Trim() -eq 'qzxmot du terminal' }) 'Une commande tapée se lance, guillemets compris'
+    # Remet ce texte en tête de l'historique : le contrôle « rien n'a été écouté pendant le jeu » le cherche plus bas.
+    Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
+
     Valider 'argu'
     Verifier (Attendre { Test-Path "$traces/args.txt" }) 'Un scénario donne des arguments à une appli'
     Verifier (Attendre { (Compter 'Ouverture refusée') -eq 1 } 5) 'Un argument qui nomme un jeu est refusé'
+
+    # AltGr relâche son Ctrl avant son Alt. Le lanceur ne doit pas croire Ctrl encore enfoncé.
+    OuvrirScene | Out-Null
+    Saisir 'zyglon'
+    foreach ($geste in @(@(0x11, 0), @($alt, 0), @(0x11, 2), @($alt, 2))) { [Natif]::keybd_event($geste[0], 0, $geste[1], [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 }
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Action terminée : zyglonote') -eq 1 }) "Après AltGr, Entrée ouvre le fichier et pas son dossier"
+    Verifier (FermerBlocNotes 'zyglonote') 'Le fichier est bien affiché'
+
+    Valider 'journal'
+    Verifier (FermerBlocNotes 'journal') 'Taper « journal » ouvre le journal du lanceur'
 
     $dossierOuvert = { [Natif]::FindWindow('CabinetWClass', [NullString]::Value) -ne [IntPtr]::Zero }
     OuvrirScene | Out-Null
@@ -264,10 +293,13 @@ try {
 
     [IO.File]::WriteAllBytes((Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin'), [byte[]]::new(300MB))
     Valider 'clean'
-    Verifier (Attendre { (Compter 'Disque mesuré') -eq 1 } 60) 'La planète clean mesure le disque'
+    Verifier (Attendre { (Compter 'Dossier personnel mesuré') -eq 1 } 30) 'La planète clean mesure le dossier personnel'
+    # Le disque du runner contient des centaines de milliers de petits fichiers : la fin peut prendre plusieurs minutes.
+    Verifier (Attendre { (Compter 'Gros programmes pesés') -ge 1 -or (Compter 'Disque mesuré') -eq 1 } 60) 'Elle montre ensuite les applis et les jeux au fur et à mesure'
     Start-Sleep -Milliseconds 600
     Photographier 'ecran-stockage'
     Appuyer $echap; Appuyer $echap
+    Verifier (Attendre { (Compter 'Mesure du disque arrêtée') + (Compter 'Disque mesuré') -ge 1 } 5) 'Fermer la scène arrête la mesure'
     Verifier (Test-Path (Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin')) 'Mesurer ne supprime rien'
 
     Valider 'zorgl'

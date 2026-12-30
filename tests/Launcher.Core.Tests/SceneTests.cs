@@ -74,6 +74,27 @@ public class SceneTests
         }
     }
 
+    [Theory]
+    [InlineData(1000.0 / 480)]
+    [InlineData(1000.0 / 60)]
+    public void Les_deux_textes_ne_se_superposent_jamais(double frameMs)
+    {
+        Settle();
+        foreach (var query in new[] { "dev", "" })
+        {
+            _session.Type(query);
+            double elapsed = 0;
+            for (var moving = true; moving; elapsed += frameMs)
+            {
+                moving = _scene.Advance(Width, Height, frameMs, false);
+                Assert.True(Math.Min(_scene.OrbitTextOpacity, _scene.HorizonTextOpacity) < .3f);
+                // Le nouveau texte doit rester aussi rapide qu'avant : lisible en un quart de seconde.
+                if (elapsed > 250) Assert.Equal(1, query.Length > 0 ? _scene.HorizonTextOpacity : _scene.OrbitTextOpacity);
+            }
+            Assert.Equal(0, Math.Min(_scene.OrbitTextOpacity, _scene.HorizonTextOpacity));
+        }
+    }
+
     [Fact]
     public void Sans_animation_tout_arrive_en_une_image()
     {

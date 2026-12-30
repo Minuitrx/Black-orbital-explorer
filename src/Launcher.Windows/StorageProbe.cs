@@ -9,16 +9,25 @@ namespace BlackOrbital.Windows;
 public static unsafe class StorageProbe
 {
     private const int BiggestFiles = 12;
+    private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(500);
 
-    public static StorageReport Measure(CancellationToken stop)
+    /// <summary>Donne d'abord le dossier de l'utilisateur, puis les programmes au fur et à mesure : les peser tous peut prendre des minutes.</summary>
+    public static IEnumerable<StorageReport> Measure(CancellationToken stop)
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var drive = new DriveInfo(Path.GetPathRoot(profile)!);
+        var report = new StorageReport(drive.Name.TrimEnd('\\'), drive.AvailableFreeSpace, drive.TotalSize, TrashSize(),
+            StorageScan.Run(profile, BiggestFiles, stop), [], Complete: false);
+        yield return report;
+        foreach (var (found, complete) in StorageScan.Weigh(ProgramFolders.Find(drive.Name), StorageReport.HeavyProgram, s_patience, stop))
+            yield return report with { Programs = found, Complete = complete };
+    }
+
+    private static long TrashSize()
+    {
         SHQUERYRBINFO trash = default;
         trash.cbSize = (uint)sizeof(SHQUERYRBINFO);
-        var known = PInvoke.SHQueryRecycleBin(default(PCWSTR), &trash).Succeeded;
-        return new(drive.Name.TrimEnd('\\'), drive.AvailableFreeSpace, drive.TotalSize, known ? trash.i64Size : 0,
-            StorageScan.Run(profile, BiggestFiles, stop));
+        return PInvoke.SHQueryRecycleBin(default(PCWSTR), &trash).Succeeded ? trash.i64Size : 0;
     }
 
     /// <summary>Vide la corbeille. Windows demande lui-même confirmation.</summary>

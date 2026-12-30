@@ -13,7 +13,7 @@ public sealed record LauncherCommand(
     string Glow = "#4A22E0",
     IReadOnlyList<string>? Details = null)
 {
-    public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:";
+    public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:", TerminalPrefix = "run:";
 
     /// <summary>Vrai pour une appli du menu Démarrer.</summary>
     public bool IsApp => Id.StartsWith(AppPrefix, StringComparison.Ordinal);
@@ -27,8 +27,20 @@ public sealed record LauncherCommand(
     /// <summary>Vrai pour une fenêtre déjà ouverte.</summary>
     public bool IsWindow => Id.StartsWith(WindowPrefix, StringComparison.Ordinal);
 
+    /// <summary>Vrai pour une ligne à lancer dans un terminal.</summary>
+    public bool IsTerminal => Id.StartsWith(TerminalPrefix, StringComparison.Ordinal);
+
     /// <summary>Vrai si la commande contient la saisie ou un titre de fenêtre : ne jamais l'écrire sur le disque.</summary>
-    public bool IsPrivate => IsWeb || IsWindow;
+    public bool IsPrivate => IsWeb || IsWindow || IsTerminal;
+
+    /// <summary>« > ipconfig /all ». Null si la saisie n'est pas une ligne de commande.</summary>
+    public static LauncherCommand? ForTerminal(string query)
+    {
+        query = query.Trim();
+        if (query.Length < 2 || query[0] != '>') return null;
+        var line = query[1..].Trim();
+        return line.Length == 0 ? null : new(TerminalPrefix + line, "", line, "Dans un terminal PowerShell, avec tes droits habituels");
+    }
 
     public static LauncherCommand ForWindow(nint window, string title, string process) =>
         new($"{WindowPrefix}{window}", "", title, $"Fenêtre ouverte · {process}");

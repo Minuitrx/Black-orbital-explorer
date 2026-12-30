@@ -53,9 +53,12 @@ float ValueNoise(float3 x)
         f.z);
 }
 
+// Chaque échelle est tournée : sans cela, les grilles du bruit s'alignent et dessinent des marches d'escalier.
 float Fractal(float3 p)
 {
-    return ValueNoise(p) * 0.5 + ValueNoise(p * 2.1) * 0.27 + ValueNoise(p * 4.3) * 0.15 + ValueNoise(p * 8.7) * 0.08;
+    static const float3x3 Turn = { 0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64 };
+    float3 second = mul(Turn, p) * 2.1, third = mul(Turn, second) * 2.05, fourth = mul(Turn, third) * 2.02;
+    return ValueNoise(p) * 0.5 + ValueNoise(second) * 0.27 + ValueNoise(third) * 0.15 + ValueNoise(fourth) * 0.08;
 }
 
 // Filaments : 1 sur une ligne de crête, 0 ailleurs.
@@ -215,6 +218,13 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
                     float white = smoothstep(0.78, 1.0, band) * 0.35, ember = 0.0, gloss = 0.32;
                     if (kind == 1) { low = second * (0.16 + 0.62 * detail); white = 0.0; ember = band * 0.55; gloss = 0.14; }
                     if (kind == 2) { low = second * 0.75; white = smoothstep(0.52, 0.74, detail) * 0.62; gloss = 0.55 * (1.0 - band); }
+                    // Villes allumées sur les terres, côté nuit. Trop petites pour se voir sur une planète lointaine.
+                    [branch] if (kind == 2 && radius > 64.0)
+                    {
+                        float3 street = OnPlanet(normal, turn);
+                        ember = smoothstep(0.55, 1.0, ValueNoise(street * 40.0)) * smoothstep(0.50, 0.78, ValueNoise(street * 6.0 + 2.6)) * band * 1.7
+                            * (1.0 - smoothstep(0.0, 0.35, lit));
+                    }
                     if (kind == 3) { low = second * 0.55; high = lerp(main, float3(1.0, 0.86, 0.55), band * band * 0.55); white = 0.0; ember = band * 0.22; gloss = 0.08; }
                     if (kind == 4) { low = lerp(second, main, 0.25) * 0.6; white = smoothstep(0.86, 1.0, band) * 0.3; }
                     if (kind == 6) { low = second * 0.9; high = lerp(main, 1.0, 0.45); white = 0.0; gloss = 0.7; }

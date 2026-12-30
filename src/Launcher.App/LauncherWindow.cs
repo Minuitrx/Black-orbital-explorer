@@ -22,7 +22,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public const string ClassName = "BlackOrbitalExplorer";
     public const uint QuitMessage = PInvoke.WM_APP + 1;
     private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3, StorageReadyMessage = PInvoke.WM_APP + 4;
-    private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6;
+    private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6, MenuVersion = 7;
     private const uint AnyProcess = uint.MaxValue; // ASFW_ANY
     private const int HotkeyId = 1;
     private static readonly TimeSpan AppsLifetime = TimeSpan.FromMinutes(10);
@@ -60,6 +60,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private string? _notice, _settingsNotice;
     private CancellationTokenSource? _storageScan;
     private volatile IReadOnlyList<PlanetItem>? _storage;
+    private readonly Lock _storageGate = new();
 
     private Renderer? _renderer;
     private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
@@ -512,11 +513,19 @@ internal sealed unsafe class LauncherWindow : IDisposable
             var start = Stopwatch.GetTimestamp();
             try
             {
-                var items = StorageProbe.Measure(scan.Token).ToItems();
-                scan.Token.ThrowIfCancellationRequested();
-                _storage = items;
-                AppFiles.Log($"Disque mesuré en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
-                PInvoke.PostMessage(window, StorageReadyMessage, default, default);
+                foreach (var report in StorageProbe.Measure(scan.Token))
+                {
+                    var items = report.ToItems();
+                    lock (_storageGate)
+                    {
+                        // Sous le même verrou que l'oubli : un résultat ne peut pas arriver après la fermeture.
+                        scan.Token.ThrowIfCancellationRequested();
+                        _storage = items;
+                    }
+                    var step = report.Complete ? "Disque mesuré" : report.Programs.Count == 0 ? "Dossier personnel mesuré" : $"Gros programmes pesés : {report.Programs.Count}";
+                    AppFiles.Log($"{step} en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+                    PInvoke.PostMessage(window, StorageReadyMessage, default, default);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -527,8 +536,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void ForgetStorage()
     {
-        _storageScan?.Cancel();
-        (_storageScan, _storage) = (null, null);
+        lock (_storageGate)
+        {
+            _storageScan?.Cancel();
+            (_storageScan, _storage) = (null, null);
+        }
     }
 
     /// <summary>Relit le menu Démarrer en arrière-plan, au plus toutes les dix minutes et seulement quand la scène s'ouvre.</summary>
@@ -631,6 +643,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
         // L'appli lancée pourra passer devant, même si la scène est déjà cachée.
         PInvoke.AllowSetForegroundWindow(AnyProcess);
         Close();
+        if (!_isolated && control && shift && _catalog.ActionOf(command) is CommandAction.Terminal elevated)
+        {
+            _runner.Terminal(elevated.Line, admin: true);
+            return;
+        }
         if (!_isolated && control && _catalog.ActionOf(command) is CommandAction.Open open)
         {
             if (command.IsFile)
@@ -665,11 +682,22 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case CommandAction.Open open:
                 _runner.Open(command.Name, open.Target);
                 break;
+            case CommandAction.Terminal terminal:
+                _runner.Terminal(terminal.Line, admin: false);
+                break;
             case CommandAction.SwitchTo other:
                 _runner.SwitchTo(other.Window);
                 break;
             case CommandAction.Browse web:
                 _runner.Browse(web.Address);
+                break;
+            case CommandAction.Edit edit:
+                _runner.Edit(edit.File switch
+                {
+                    OwnFile.Scenarios => AppFiles.ScenariosPath,
+                    OwnFile.Settings => AppFiles.SettingsPath,
+                    _ => AppFiles.JournalPath
+                });
                 break;
             case CommandAction.Power power:
                 _runner.Power(command.Name, power.Action);
@@ -745,6 +773,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 new(MenuStartup, "Démarrer avec Windows", Checked: StartupSetting.IsEnabled),
                 new(MenuClearClipboard, "Effacer l'historique du presse-papiers", Enabled: _history.Items.Count > 0),
                 MenuEntry.Separator,
+                new(MenuVersion, $"Version {AppVersion.Label}", Enabled: false),
                 new(MenuQuit, "Quitter")
             ]);
     }
@@ -939,6 +968,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 KeyDown((VIRTUAL_KEY)wParam);
                 return true;
             case PInvoke.WM_KEYUP:
+            case PInvoke.WM_SYSKEYUP: // AltGr, sur un clavier français, est un Ctrl et un Alt : le Ctrl peut être relâché sous cette forme
                 // Suivies par les messages de notre fenêtre : l'état du clavier n'est jamais demandé à Windows.
                 if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_CONTROL) _control = false;
                 if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_SHIFT) _shift = false;

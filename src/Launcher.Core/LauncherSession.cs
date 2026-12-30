@@ -127,7 +127,11 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     public void Refresh()
     {
         if (!IsInside || Selected is null) return;
+        var chosen = SelectedItem;
         _items = contents?.Invoke(Selected) ?? [];
+        // La ligne choisie reste choisie, même si de nouvelles lignes arrivent avant elle.
+        for (var i = 0; i < _items.Count; i++)
+            if (chosen is { Value.Length: > 0 } && _items[i].Value == chosen.Value && _items[i].Name == chosen.Name) _itemIndex = i;
         _itemIndex = Math.Clamp(_itemIndex, 0, Math.Max(0, _items.Count - 1));
         UpdateRows();
     }
@@ -251,9 +255,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         }
         Rows = Results.Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
-                r.Command.IsWindow ? "Afficher" : r.Command.IsLeaf && !r.Command.IsApp ? "Ouvrir" : "Lancer",
+                r.Command.IsWindow ? "Afficher" : r.Command.IsTerminal ? "Exécuter" : r.Command.IsLeaf && !r.Command.IsApp ? "Ouvrir" : "Lancer",
                 Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : "",
-                Match: r.Command.IsWeb ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
+                Match: r.Command.IsWeb || r.Command.IsTerminal ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
             .ToList();
         SelectedRow = -1;
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;

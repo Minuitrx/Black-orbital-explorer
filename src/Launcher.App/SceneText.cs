@@ -9,6 +9,8 @@ internal static class SceneText
     private static readonly Rgb Soft = Rgb.Parse("#B4B4B4"), Hint = Rgb.Parse("#C4C4C4"), Label = Rgb.Parse("#D0D0D0");
     private static readonly Rgb Idle = Rgb.Parse("#A6A6A6"), Border = Rgb.Parse("#5C5C5C");
 
+    private const float RowRise = 14;
+
     public static void Draw(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, string? notice)
     {
         DrawLabels(painter, session, scene);
@@ -91,8 +93,10 @@ internal static class SceneText
         }
         else if (session.Rows.Count > 0)
         {
+            // Les lignes montent de quelques pixels en apparaissant, puis ne bougent plus.
+            var rise = RowRise * (1 - opacity) * (1 - opacity);
             for (var i = 0; i < session.Rows.Count; i++)
-                DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i), scene.RowHeat(i), scene.HoverHeat(HitKind.Row, i), opacity);
+                DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i).Down(rise), scene.RowHeat(i), scene.HoverHeat(HitKind.Row, i), opacity);
             var last = SceneLayout.Row(width, height, scene, session.Rows.Count - 1);
             if (session.Position is { } position && last.Bottom + 28 <= height)
                 painter.Write(position, TextStyle.Regular, 14, new(pane.X, last.Bottom + 8, pane.Width, 20), TextAlign.Right, Soft, opacity);
