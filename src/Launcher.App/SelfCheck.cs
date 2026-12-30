@@ -81,6 +81,14 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Type("45*1,2");
         Settle(window, "calcul");
         Capture(window, "5-calcul");
+        window.Type("192.168.1.10/26");
+        Settle(window, "sous-réseau");
+        Capture(window, "5-reseau");
+        window.Type("?");
+        Settle(window, "aide");
+        Capture(window, "5-aide");
+        window.Validate();
+        Check(window.Session.Query == "dev", "Entrée essaie l'exemple choisi dans l'aide");
 
         window.History.Add("https://github.com/Minuitrx/Black-orbital-explorer");
         window.History.Add("Un texte copié sur\nplusieurs lignes 🚀, assez long pour dépasser largement la largeur de la colonne des résultats");

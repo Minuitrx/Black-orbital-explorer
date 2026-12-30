@@ -591,6 +591,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         if (_session.Answer is { } answer)
         {
+            if (_session.IsExample)
+            {
+                Type(answer);
+                return;
+            }
             Copy(answer);
             Close();
             return;

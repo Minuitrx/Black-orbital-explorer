@@ -18,19 +18,25 @@ public sealed record StorageReport(string Drive, long Free, long Total, long Tra
 
     public IReadOnlyList<PlanetItem> ToItems()
     {
+        var files = Scan.Files.Where(f => f.Bytes >= Noteworthy).ToList();
+        var folders = Scan.Folders.Where(f => f.Bytes >= Noteworthy).ToList();
+        // Le trait compare les lignes entre elles : la plus lourde va jusqu'au bout.
+        var heaviest = files.Concat(folders).Select(e => e.Bytes).Append(Trash).Append(1).Max();
         // La taille d'abord : un nom de fichier très long est coupé à droite.
         var items = new List<PlanetItem>
         {
-            new($"{Drive} {StorageScan.Format(Free)} libres sur {StorageScan.Format(Total)}", "Ouvre le nettoyage de Windows", "Ouvrir", WindowsSettings)
+            new($"{Drive} {StorageScan.Format(Free)} libres sur {StorageScan.Format(Total)}", "Ouvre le nettoyage de Windows", "Ouvrir", WindowsSettings, Total > 0 ? (float)(Total - Free) / Total : 0)
         };
-        if (Trash > 0) items.Add(new($"{StorageScan.Format(Trash)} · Corbeille", "La vide, après confirmation de Windows", "Vider", EmptyTrash));
-        foreach (var file in Scan.Files.Where(f => f.Bytes >= Noteworthy))
-            items.Add(new($"{StorageScan.Format(file.Bytes)} · {Path.GetFileName(file.Path)}", Path.GetDirectoryName(file.Path) ?? "", "Montrer", file.Path));
-        foreach (var folder in Scan.Folders.Where(f => f.Bytes >= Noteworthy))
+        if (Trash > 0) items.Add(new($"{StorageScan.Format(Trash)} · Corbeille", "La vide, après confirmation de Windows", "Vider", EmptyTrash, Part(Trash)));
+        foreach (var file in files)
+            items.Add(new($"{StorageScan.Format(file.Bytes)} · {Path.GetFileName(file.Path)}", Path.GetDirectoryName(file.Path) ?? "", "Montrer", file.Path, Part(file.Bytes)));
+        foreach (var folder in folders)
         {
             var name = Path.GetFileName(folder.Path);
-            items.Add(new($"{StorageScan.Format(folder.Bytes)} · {s_names.GetValueOrDefault(name, name)}", "Dossier entier", "Ouvrir", folder.Path));
+            items.Add(new($"{StorageScan.Format(folder.Bytes)} · {s_names.GetValueOrDefault(name, name)}", "Dossier entier", "Ouvrir", folder.Path, Part(folder.Bytes)));
         }
         return items;
+
+        float Part(long bytes) => (float)bytes / heaviest;
     }
 }

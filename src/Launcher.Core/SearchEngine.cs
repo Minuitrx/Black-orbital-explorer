@@ -33,12 +33,14 @@ public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTr
     {
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
-        var found = new List<SearchResult>();
+        List<SearchResult> found = [], loose = [];
         foreach (var entry in _commands) Add(entry, 1);
         foreach (var entry in _apps) Add(entry, 1);
         foreach (var entry in _windows) Add(entry, WindowWeight);
         if (typed.Length >= MinFileQuery) foreach (var entry in _files) Add(entry, FileWeight);
 
+        // Des lettres éparpillées ne comptent que s'il n'y a rien de mieux : « mode » ne doit pas ramener tous les « module ».
+        if (found.Count == 0) found = loose;
         found.Sort(static (a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score)
             : string.Compare(a.Command.Name, b.Command.Name, StringComparison.OrdinalIgnoreCase));
         if (found.Count > limit) found.RemoveRange(limit, found.Count - limit);
@@ -48,18 +50,17 @@ public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTr
 
         void Add(Entry entry, double weight)
         {
-            var score = Rank(typed, entry) * weight;
-            if (score > 0) found.Add(new(entry.Command, score));
+            var (text, score) = Rank(typed, entry);
+            if (text > 0) (text < FuzzyMatcher.Contained ? loose : found).Add(new(entry.Command, score * weight));
         }
     }
 
-    private double Rank(string typed, Entry entry)
+    private (double Text, double Score) Rank(string typed, Entry entry)
     {
         // Le raccourci exact gagne toujours, même contre une appli très utilisée.
-        if (entry.Key.Length > 0 && typed == entry.Key) return 200;
+        if (entry.Key.Length > 0 && typed == entry.Key) return (200, 200);
         var text = Math.Max(FuzzyMatcher.ScoreNormalized(typed, entry.Key), FuzzyMatcher.ScoreNormalized(typed, entry.Name));
-        if (text <= 0) return 0;
-        return text + MaxUsageBonus * (1 - Math.Exp(-usage.WeightOf(entry.Command.Id) / 5));
+        return (text, text <= 0 ? 0 : text + MaxUsageBonus * (1 - Math.Exp(-usage.WeightOf(entry.Command.Id) / 5)));
     }
 
     private static Entry[] Prepare(IEnumerable<LauncherCommand> commands) =>
