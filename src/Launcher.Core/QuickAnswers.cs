@@ -28,6 +28,7 @@ public static partial class QuickAnswers
         Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
         Example("500 go en to", "Une taille, ou une base avec 0xff"),
         Example("> ipconfig /all", "Une commande, dans un terminal"),
+        Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »"),
         Example("verrouiller", "Une action ou un réglage de Windows"),
         Example("github.com", "Une adresse, ou une recherche web")
     ];

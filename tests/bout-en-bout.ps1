@@ -243,6 +243,10 @@ try {
     Verifier (Attendre { (Compter 'Action terminée : zyglonote') -eq 1 }) "Après AltGr, Entrée ouvre le fichier et pas son dossier"
     Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*zyglonote*' | Stop-Process -Force
 
+    Valider 'journal'
+    Verifier (Attendre { @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*journal*').Count -ge 1 }) 'Taper « journal » ouvre le journal du lanceur'
+    Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*journal*' | Stop-Process -Force
+
     $dossierOuvert = { [Natif]::FindWindow('CabinetWClass', [NullString]::Value) -ne [IntPtr]::Zero }
     OuvrirScene | Out-Null
     Saisir 'zyglon'

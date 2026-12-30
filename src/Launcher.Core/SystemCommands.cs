@@ -2,6 +2,9 @@ namespace BlackOrbital.Core;
 
 public enum PowerAction { Lock, Sleep, SignOut, Restart, ShutDown }
 
+/// <summary>Fichiers du lanceur que l'utilisateur peut modifier ou lire.</summary>
+public enum OwnFile { Scenarios, Settings, Journal }
+
 /// <summary>Actions de Windows et outils d'administration, trouvés par la recherche.</summary>
 public static class SystemCommands
 {
@@ -29,11 +32,18 @@ public static class SystemCommands
         Open("periph", "Gestionnaire de périphériques", "Pilotes et matériel", "devmgmt.msc"),
         Open("disques", "Gestion des disques", "Partitions et volumes", "diskmgmt.msc"),
         Open("cartes", "Connexions réseau", "Cartes et adresses IP", "ncpa.cpl"),
-        Open("regedit", "Éditeur du Registre", "À manier avec prudence", "regedit.exe")
+        Open("regedit", "Éditeur du Registre", "À manier avec prudence", "regedit.exe"),
+
+        Edit("scenarios", "Modifier les scénarios", "Ce que lancent tes planètes", OwnFile.Scenarios),
+        Edit("reglages", "Modifier les réglages du lanceur", "Raccourci, jeux, recherche web, fichiers", OwnFile.Settings),
+        Edit("journal", "Journal du lanceur", "Actions, mesures et erreurs", OwnFile.Journal)
     ];
 
     private static (LauncherCommand, CommandAction) Power(string key, string name, string description, PowerAction action) =>
         (new(LauncherCommand.SystemPrefix + key, key, name, description), new CommandAction.Power(action));
+
+    private static (LauncherCommand, CommandAction) Edit(string key, string name, string description, OwnFile file) =>
+        (new(LauncherCommand.SystemPrefix + key, key, name, description), new CommandAction.Edit(file));
 
     private static (LauncherCommand, CommandAction) Open(string key, string name, string description, string target) =>
         (new(LauncherCommand.SystemPrefix + key, key, name, description), new CommandAction.Open(target));

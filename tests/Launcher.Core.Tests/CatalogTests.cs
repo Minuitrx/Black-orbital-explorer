@@ -16,7 +16,7 @@ public class CatalogTests
         var catalog = new CommandCatalog([]);
         Assert.Equal(SystemCommands.All.Count, catalog.Extras.Count);
         Assert.Distinct(catalog.Extras.Concat(catalog.Planets).Select(c => c.Key));
-        Assert.All(catalog.Extras, c => Assert.True(c.IsLeaf && catalog.ActionOf(c) is CommandAction.Open or CommandAction.Power));
+        Assert.All(catalog.Extras, c => Assert.True(c.IsLeaf && catalog.ActionOf(c) is CommandAction.Open or CommandAction.Power or CommandAction.Edit));
         var search = new SearchEngine(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras);
         Assert.Equal("Éteindre", search.Search("eteindre")[0].Command.Name);
         Assert.Equal("Redémarrer", search.Search("reboot")[0].Command.Name);
@@ -833,4 +833,19 @@ public class TerminalTests
     [InlineData(">  ")]
     [InlineData("a > b")]
     public void Sinon_c_est_une_recherche(string query) => Assert.Null(LauncherCommand.ForTerminal(query));
+}
+
+public class OwnFileTests
+{
+    [Theory]
+    [InlineData("scénarios", OwnFile.Scenarios)]
+    [InlineData("reglages", OwnFile.Settings)]
+    [InlineData("journal", OwnFile.Journal)]
+    public void Les_fichiers_du_lanceur_s_ouvrent_en_les_tapant(string query, OwnFile file)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var first = new SearchEngine(catalog.Planets, usage, catalog.Extras).Search(query)[0].Command;
+        Assert.Equal(new CommandAction.Edit(file), catalog.ActionOf(first));
+    }
 }

@@ -25,6 +25,9 @@ public abstract record CommandAction
     /// <summary>Montre ce qui remplit le disque. Aucun fichier n'est supprimé par le lanceur.</summary>
     public sealed record Storage : CommandAction;
 
+    /// <summary>Ouvre un fichier du lanceur dans le Bloc-notes.</summary>
+    public sealed record Edit(OwnFile File) : CommandAction;
+
     public sealed record Power(PowerAction Action) : CommandAction;
 
     /// <summary>Ouvre une adresse dans le navigateur. Elle peut contenir la saisie : elle n'est jamais journalisée.</summary>

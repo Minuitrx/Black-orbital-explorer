@@ -691,6 +691,14 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case CommandAction.Browse web:
                 _runner.Browse(web.Address);
                 break;
+            case CommandAction.Edit edit:
+                _runner.Edit(edit.File switch
+                {
+                    OwnFile.Scenarios => AppFiles.ScenariosPath,
+                    OwnFile.Settings => AppFiles.SettingsPath,
+                    _ => AppFiles.JournalPath
+                });
+                break;
             case CommandAction.Power power:
                 _runner.Power(command.Name, power.Action);
                 break;
