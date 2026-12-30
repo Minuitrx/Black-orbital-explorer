@@ -46,6 +46,8 @@ Règles :
 - Titres en Krona One, le reste en Hanken Grotesk.
 - Animations environ 150 ms de constante de temps, amorties. Respecte le réglage Windows qui désactive les animations.
 - Rien ne s'anime au repos : la scène se fige, donc aucun rendu inutile.
+- Chaque planète a sa propre surface, en plus de sa couleur : courants, lave, continents, braise, tempêtes, bandes gazeuses, glace. Le prototype n'en avait qu'une.
+- Dans les listes, blanc et gris seulement : les lettres tapées et la ligne choisie sont blanches, le reste est gris. Seuls le bouton et les traits de taille prennent la couleur de la planète.
 
 | Clé | Nom | Couleur | Seconde couleur |
 |---|---|---|---|
@@ -96,7 +98,7 @@ config/
 - [x] Scénarios JSON : ouvrir, fermer, lancer un script
 - [x] Scène Orbite, plongée, Horizon
 
-Ajoutés ensuite : recherche de fichiers, passage à une fenêtre ouverte, module stockage, actions de Windows, recherche web, outils réseau.
+Ajoutés ensuite : recherche de fichiers, passage à une fenêtre ouverte, module stockage, actions de Windows, recherche web, outils réseau, mots de passe, aide intégrée.
 
 Plus tard : GitHub, IA locale, voix.
 
