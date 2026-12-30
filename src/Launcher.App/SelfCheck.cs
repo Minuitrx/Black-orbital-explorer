@@ -107,6 +107,34 @@ internal sealed class SelfCheck(string folder, bool software)
         times.Sort();
         if (times.Count > 0) Note($"Ouverture : médiane {times[times.Count / 2]:0.0} ms, pire {times[^1]:0.0} ms (objectif du brief : moins de 50 ms)");
         Note($"Mémoire privée une fois fermé : {memory:0.0} Mo (objectif du brief : moins de 40 Mo)");
+
+        if (!software) return;
+        CheckScale(window, 2560, 1440, 1.5f);
+        CheckScale(window, 3840, 2160, 2);
+    }
+
+    /// <summary>Grand écran agrandi par Windows : la scène doit rester entière, et les clics tomber au bon endroit.</summary>
+    private void CheckScale(LauncherWindow window, int width, int height, float scale)
+    {
+        var step = $"{width}x{height} à {scale * 100:0} %";
+        window.ForcedSize = (width, height);
+        window.ForcedScale = scale;
+        window.ForceAnimations = false; // sans carte graphique, animer en 4K prendrait des minutes
+        window.Open();
+        Check(window.IsOpen && window.PixelSize == (width, height), $"La scène s'ouvre en {step}");
+        if (!window.IsOpen) return;
+        Settle(window, step);
+        var pixels = Capture(window, $"7-orbite-{width}");
+        CheckVisible(pixels, window, step, window.Scene.Bodies[^1]);
+        CheckBlack(pixels, window, step, bottomToo: true);
+
+        var target = window.Scene.Bodies.First(b => window.Scene.Planets[b.Index] != window.Session.SelectedPlanet);
+        var planet = window.Scene.Planets[target.Index];
+        window.ClickAt((int)(target.X * scale), (int)(target.Y * scale));
+        Check(window.Session.SelectedPlanet == planet, $"Un clic choisit la planète visée, « {planet.Key} » ({step})");
+        Settle(window, $"clic, {step}");
+        window.Close();
+        CheckClosed(window, $"Tout est libéré ({step})");
     }
 
     private void Settle(LauncherWindow window, string step)
@@ -115,7 +143,10 @@ internal sealed class SelfCheck(string folder, bool software)
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         window.RunFor(SettleTimeoutMs, () => !window.IsMoving);
         var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
-        Check(window.IsOpen && !window.IsMoving, $"La scène s'immobilise : {step}, {window.FramesDrawn - before} images, {(window.FramesDrawn - before) / elapsed:0} images/s");
+        var frames = window.FramesDrawn - before;
+        // Une ou deux images ne mesurent aucune vitesse.
+        var rate = frames >= 10 ? $", {frames} images, {frames / elapsed:0} images/s" : "";
+        Check(window.IsOpen && !window.IsMoving, $"La scène s'immobilise : {step}{rate}");
     }
 
     /// <summary>Rien ne doit être dessiné, et le processeur doit rester au repos.</summary>

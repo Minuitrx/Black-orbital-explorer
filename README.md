@@ -64,7 +64,7 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 
 - Les clés `meta`, `dev`, `build`, `clean` et `focus` remplissent les planètes. Une autre clé se trouve par la recherche. `val` et `clip` sont réservées.
 - `open` accepte une appli, un fichier, un dossier ou une adresse.
-- `close` demande à l'appli de se fermer, comme un clic sur la croix. Rien n'est tué. Une appli qui se réduit près de l'horloge peut donc rester ouverte.
+- `close` demande à l'appli de se fermer, comme un clic sur la croix. Rien n'est tué. `explorer` ferme les dossiers ouverts, jamais le bureau. Une appli qui se réduit près de l'horloge peut donc rester ouverte.
 - `script` lance un fichier PowerShell après confirmation. `"confirm": false` retire la question. Un chemin relatif part du dossier de `scenarios.json`.
 
 ## Fichiers
