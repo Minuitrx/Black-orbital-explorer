@@ -30,6 +30,7 @@ public static class SceneConstants
             (position[0], position[1], position[2], position[3]) = (body.X, body.Y, body.Radius, body.Depth);
             Color(target[(BodyStart + (Slots + i) * 4)..], body.Color);
             Color(target[(BodyStart + (Slots * 2 + i) * 4)..], body.Second);
+            target[BodyStart + (Slots * 2 + i) * 4 + 3] = body.Hover;
             var state = target[(BodyStart + (Slots * 3 + i) * 4)..];
             (state[0], state[1], state[2], state[3]) = (body.Hot, body.Dim, body.Glow, body.Index);
         }

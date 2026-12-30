@@ -55,6 +55,15 @@ internal sealed class SelfCheck(string folder, bool software)
         CheckBlack(orbit, window, "orbite", bottomToo: true);
         CheckIdle(window, "orbite, scène ouverte");
 
+        var pointed = window.Scene.Bodies.First(b => b.Index != SceneAnimator.CoreIndex && b.Hot < .5f);
+        window.MoveMouse((int)(pointed.X * window.PixelScale), (int)(pointed.Y * window.PixelScale));
+        Settle(window, "survol");
+        Check(window.Scene.HoverHeat(HitKind.Planet, pointed.Index) > .99f, "La planète sous la souris s'éclaire");
+        Capture(window, "1-survol");
+        CheckIdle(window, "souris immobile sur une planète");
+        window.MoveMouse(0, 0);
+        Settle(window, "fin du survol");
+
         window.Type("dev");
         window.RunFor(SettleTimeoutMs, () => window.Scene.Dive > .35f);
         Capture(window, "2-plongee");
