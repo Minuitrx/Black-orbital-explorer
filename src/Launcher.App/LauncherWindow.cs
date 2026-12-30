@@ -54,7 +54,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private volatile SearchList? _freshApps, _freshFiles;
     private CancellationTokenSource _reading = new();
     private DateTime _scenariosDate;
-    private bool _commandsStale;
+    private bool _commandsStale, _environmentStale;
     private long _appsRead;
     private bool _readingApps, _windowsKnown, _control, _shift;
     private string? _notice, _settingsNotice;
@@ -213,6 +213,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _measures = _openMeasures = $"Ouverture {LastOpenMs:0.0} ms, dont {created:0.0} ms de création · {_pixelWidth} x {_pixelHeight} · {Adapter}";
             _slowestRate = double.PositiveInfinity;
             AppFiles.Log(_openMeasures);
+            RefreshEnvironment();
             RefreshApps();
         }
         catch (Exception e)
@@ -220,6 +221,15 @@ internal sealed unsafe class LauncherWindow : IDisposable
             AppFiles.Log($"Ouverture impossible : {e}");
             Close();
         }
+    }
+
+    /// <summary>Une installation a modifié les variables de Windows, comme PATH : les applis lancées d'ici doivent les recevoir.</summary>
+    private void RefreshEnvironment()
+    {
+        if (!_environmentStale) return;
+        _environmentStale = false;
+        var changed = UserEnvironment.Refresh();
+        AppFiles.Log(changed < 0 ? "Variables d'environnement illisibles." : $"Variables d'environnement relues : {changed} changées.");
     }
 
     /// <summary>
@@ -967,10 +977,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 (_freshApps, _freshFiles) = (null, null);
                 _engine.SetApps(_apps);
                 _engine.SetFiles(_files);
+                // Quelques lettres ont pu être tapées pendant la lecture : leurs résultats se complètent.
+                if (_session.Refresh()) StartMotion();
                 return true;
             case StorageReadyMessage:
-                _session.Refresh();
-                StartMotion();
+                if (_session.Refresh()) StartMotion();
                 return true;
             case TrayMessage:
                 TrayClick((uint)lParam & 0xFFFF);
@@ -994,6 +1005,10 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case PInvoke.WM_ACTIVATE when (wParam & 0xFFFF) == 0:
             case PInvoke.WM_DISPLAYCHANGE:
                 Close();
+                return false;
+            case PInvoke.WM_SETTINGCHANGE:
+                // Relu à la prochaine ouverture, pas ici : rien ne doit travailler pendant un jeu.
+                if (lParam != 0 && new string((char*)lParam) == "Environment") _environmentStale = true;
                 return false;
             case PInvoke.WM_DPICHANGED: // taille et échelle sont déjà choisies à l'ouverture
                 return true;

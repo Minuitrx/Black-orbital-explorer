@@ -255,6 +255,15 @@ try {
     Appuyer 0x11, 0x56
     Appuyer $entree
     Verifier (Attendre { (Test-Path "$traces/terminal.txt") -and (Get-Content "$traces/terminal.txt" -Raw).Trim() -eq 'qzxmot du terminal' }) 'Une commande tapée se lance, guillemets compris'
+    # Comme une installation qui ajoute un outil au PATH. Le lanceur tourne déjà : sans relecture, le terminal ne la verrait pas.
+    [Environment]::SetEnvironmentVariable('BOE_ESSAI', 'neuve', 'User')
+    Set-Clipboard "> Set-Content '$traces/variable.txt' `"`$env:BOE_ESSAI`"; exit"; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Verifier (Attendre { (Compter 'environnement relues') -eq 1 } 3) 'Une variable d''environnement modifiée est relue'
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { (Test-Path "$traces/variable.txt") -and (Get-Content "$traces/variable.txt" -Raw).Trim() -eq 'neuve' }) 'Un terminal ouvert ensuite la reçoit'
+    [Environment]::SetEnvironmentVariable('BOE_ESSAI', $null, 'User')
     # Remet ce texte en tête de l'historique : le contrôle « rien n'a été écouté pendant le jeu » le cherche plus bas.
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
 
