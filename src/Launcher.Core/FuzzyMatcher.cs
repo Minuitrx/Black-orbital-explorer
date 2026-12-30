@@ -1,0 +1,55 @@
+using System.Globalization;
+using System.Text;
+
+namespace BlackOrbital.Core;
+
+/// <summary>Note la ressemblance entre une saisie et un nom, sans tenir compte des accents ni de la casse.</summary>
+public static class FuzzyMatcher
+{
+    public static string Normalize(string text)
+    {
+        var result = new StringBuilder(text.Length);
+        foreach (var c in text.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                result.Append(char.ToLowerInvariant(c));
+        }
+        return result.ToString().Trim();
+    }
+
+    /// <summary>Retourne 0 si rien ne correspond, 100 pour une égalité parfaite.</summary>
+    public static double Score(string query, string target)
+    {
+        var q = Normalize(query);
+        var t = Normalize(target);
+        if (q.Length == 0 || t.Length == 0) return 0;
+        if (q == t) return 100;
+
+        var coverage = Math.Min(1.0, (double)q.Length / t.Length);
+        if (t.StartsWith(q, StringComparison.Ordinal)) return 80 + 10 * coverage;
+
+        var words = t.Split([' ', '-', '_', '.', '\'', '’'], StringSplitOptions.RemoveEmptyEntries);
+        if (words.Any(w => w.StartsWith(q, StringComparison.Ordinal))) return 65 + 10 * coverage;
+
+        var initials = string.Concat(words.Select(w => w[0]));
+        if (q.Length > 1 && initials.StartsWith(q, StringComparison.Ordinal)) return 60;
+
+        if (t.Contains(q, StringComparison.Ordinal)) return 45 + 10 * coverage;
+        return q.Length < 3 ? 0 : Subsequence(q, t);
+    }
+
+    private static double Subsequence(string q, string t)
+    {
+        int found = 0, first = -1, last = -1;
+        for (var i = 0; i < t.Length && found < q.Length; i++)
+        {
+            if (t[i] != q[found]) continue;
+            if (first < 0) first = i;
+            last = i;
+            found++;
+        }
+        if (found < q.Length) return 0;
+        var density = (double)q.Length / (last - first + 1);
+        return density < 0.5 ? 0 : 35 * density;
+    }
+}

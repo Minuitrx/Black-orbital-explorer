@@ -1,0 +1,25 @@
+[
+  {
+    "key": "dev",
+    "name": "Mode dev",
+    "description": "Éditeur, terminal et GitHub d'un coup",
+    "color": "#3D9BFF",
+    "glow": "#4A22E0",
+    "steps": [
+      { "action": "open", "target": "code" },
+      { "action": "open", "target": "wt" },
+      { "action": "open", "target": "https://github.com/Minuitrx" }
+    ]
+  },
+  {
+    "key": "focus",
+    "name": "Mode focus",
+    "description": "Discord fermé, musique lancée",
+    "color": "#1FF0FF",
+    "glow": "#0A55E0",
+    "steps": [
+      { "action": "close", "process": "Discord" },
+      { "action": "open", "target": "spotify:" }
+    ]
+  }
+]
