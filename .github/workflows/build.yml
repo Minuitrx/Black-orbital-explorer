@@ -35,7 +35,7 @@ jobs:
           $version = @()
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Tag refusé : $env:GITHUB_REF_NAME. Attendu : v1.0.0" }
-            $version = "-p:Version=$($env:GITHUB_REF_NAME.Substring(1))"
+            $version = @("-p:Version=$($env:GITHUB_REF_NAME.Substring(1))")
           }
           dotnet publish src/Launcher.App -c Release -o publication @version
       - name: Contrôle automatique en rendu logiciel
