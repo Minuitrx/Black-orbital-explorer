@@ -59,6 +59,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`dans 45 jours`**, **`il y a 2 mois`** ou **`date 3/1/2027`** : la date, l'écart et le numéro de semaine.
 - **`ip`** : adresse, passerelle, DNS et MAC de ce PC, sans rien envoyer sur le réseau.
 - **`mdp`** ou **`mdp 20`** : un mot de passe aléatoire. Ni l'historique de Windows ni celui du lanceur ne le gardent.
+- **`base64 texte`**, **`sha256 texte`**, **`url texte`**, **`uuid`** ou **`epoch 1735689600`** : les petits outils qu'on cherche d'habitude sur un site web. Ici, le texte ne quitte pas le PC. `base64` décode aussi, y compris une commande `powershell -EncodedCommand`.
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
 - **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
 - **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`… Éteindre, redémarrer et se déconnecter demandent confirmation.

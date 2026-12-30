@@ -3,8 +3,11 @@ using System.Globalization;
 namespace BlackOrbital.Core;
 
 /// <summary>Champ de recherche : on écrit et on efface à la fin du texte. Recolle les emojis que Windows envoie en deux moitiés.</summary>
-public sealed class QueryEditor(int maxLength = 128)
+public sealed class QueryEditor(int maxLength = QueryEditor.MaxLength)
 {
+    /// <summary>Plus longue saisie possible.</summary>
+    public const int MaxLength = 128;
+
     private char _pendingHalf;
 
     public string Text { get; private set; } = "";
