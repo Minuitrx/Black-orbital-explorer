@@ -68,7 +68,7 @@ internal static class SceneText
             TextAlign.Center, Soft, opacity);
         var launch = SceneLayout.Launch(width, height);
         painter.FillPill(launch, Mix(scene.Accent, White, .3f * scene.HoverHeat(HitKind.Launch)), opacity);
-        painter.Write("Lancer", TextStyle.Bold, 17, launch, TextAlign.Center, Black, opacity);
+        painter.Write(selected.Verb, TextStyle.Bold, 17, launch, TextAlign.Center, Black, opacity);
         var explore = SceneLayout.Explore(width, height);
         painter.FillPill(explore, Black, opacity);
         painter.StrokePill(explore, Mix(Border, White, scene.HoverHeat(HitKind.Explore)), opacity);
