@@ -142,6 +142,7 @@ internal sealed class SelfCheck(string folder, bool software)
         CheckEndurance(window);
 
         if (!software) return;
+        CheckScale(window, 2560, 1440, 1);
         CheckScale(window, 2560, 1440, 1.5f);
         CheckScale(window, 3840, 2160, 2);
     }
@@ -188,15 +189,19 @@ internal sealed class SelfCheck(string folder, bool software)
         Check(window.IsOpen && window.PixelSize == (width, height), $"La scène s'ouvre en {step}");
         if (!window.IsOpen) return;
         Settle(window, step);
-        var pixels = Capture(window, $"7-orbite-{width}");
+        var name = $"{width}-{scale * 100:0}";
+        var pixels = Capture(window, $"7-orbite-{name}");
         CheckVisible(pixels, window, step, window.Scene.Bodies[^1]);
         CheckBlack(pixels, window, step, bottomToo: true);
 
         var target = window.Scene.Bodies.First(b => window.Scene.Planets[b.Index] != window.Session.SelectedPlanet);
         var planet = window.Scene.Planets[target.Index];
-        window.ClickAt((int)(target.X * scale), (int)(target.Y * scale));
+        window.ClickAt((int)(target.X * window.PixelScale), (int)(target.Y * window.PixelScale));
         Check(window.Session.SelectedPlanet == planet, $"Un clic choisit la planète visée, « {planet.Key} » ({step})");
         Settle(window, $"clic, {step}");
+        window.Type("mode");
+        Settle(window, $"liste, {step}");
+        Capture(window, $"7-liste-{name}");
         window.Close();
         CheckClosed(window, $"Tout est libéré ({step})");
     }

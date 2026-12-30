@@ -11,7 +11,15 @@ public static class SceneLayout
     public const float RowSmall = 18, RowLarge = 26, DescriptionSize = 17, ButtonHeight = 48;
     private const float LaunchWidth = 112, ExploreWidth = 120, ButtonGap = 12, RowGap = 2, BackWidth = 190;
 
-    public static float HorizonY(float height) => Math.Max(170, Math.Min(height * .305f, 250));
+    /// <summary>
+    /// Agrandissement à ajouter à celui de Windows. Les textes ont une taille fixe jusqu'à 1920 x 1080 ; au-delà, un écran réglé sur 100 % les
+    /// rendrait minuscules à côté de la scène, qui le remplit. Tout grandit donc ensemble.
+    /// </summary>
+    /// <param name="width">Largeur de l'écran, une fois divisée par l'échelle de Windows.</param>
+    /// <param name="height">Hauteur, de même.</param>
+    public static float Fit(float width, float height) => Math.Clamp(Math.Min(width / 1920, height / 1080), 1, 3);
+
+    public static float HorizonY(float height) => Math.Clamp(height * .305f, 170, 330);
     public static float SearchSize(float width) => Math.Clamp(width * .04f, 30, 50);
     public static float TitleSize(float width) => Math.Clamp(width * .042f, 24, 52);
     public static float InsideTitleSize(float width) => Math.Clamp(width * .03f, 22, 34);
