@@ -33,6 +33,8 @@ GetCurrentProcess
 K32GetProcessMemoryInfo
 PROCESS_MEMORY_COUNTERS_EX
 GetProcessTimes
+GetProcessHandleCount
+GetGuiResources
 D3D11CreateDevice
 D2D1CreateFactory
 DWriteCreateFactory

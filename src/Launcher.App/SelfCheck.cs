@@ -126,9 +126,38 @@ internal sealed class SelfCheck(string folder, bool software)
         if (times.Count > 0) Note($"Ouverture : médiane {times[times.Count / 2]:0.0} ms, pire {times[^1]:0.0} ms (objectif du brief : moins de 50 ms)");
         Note($"Mémoire privée une fois fermé : {memory:0.0} Mo (objectif du brief : moins de 40 Mo)");
 
+        CheckEndurance(window);
+
         if (!software) return;
         CheckScale(window, 2560, 1440, 1.5f);
         CheckScale(window, 3840, 2160, 2);
+    }
+
+    /// <summary>Le lanceur reste ouvert des jours : rien ne doit s'accumuler. Une seule fuite par ouverture se verrait ici.</summary>
+    private void CheckEndurance(LauncherWindow window)
+    {
+        const int warmup = 20, cycles = 100, tolerated = 10;
+        const double toleratedMegabytes = 4;
+        string[] queries = ["", "dev", "?", "45*2", "192.168.1.0/24 en /26", "mode", "zzzz", "é ^ 🚀"];
+        (uint Handles, uint Gdi, uint User) before = default;
+        double memoryBefore = 0;
+        for (var i = 0; i < cycles; i++)
+        {
+            if (i == warmup) (before, memoryBefore) = (ProcessMeter.Handles(), ProcessMeter.PrivateMegabytes());
+            window.Open();
+            if (!window.IsOpen) break;
+            window.RunFor(5);
+            window.Type(queries[i % queries.Length]);
+            window.RunFor(10);
+            window.Close();
+        }
+        CheckClosed(window, $"Tout est libéré après {cycles} ouvertures avec saisie");
+        var after = ProcessMeter.Handles();
+        var memory = ProcessMeter.PrivateMegabytes();
+        var span = $"entre la {warmup}e et la {cycles}e ouverture";
+        Check(before.Handles > 0 && after.Handles <= before.Handles + tolerated && after.Gdi <= before.Gdi + tolerated && after.User <= before.User + tolerated,
+            $"Aucun objet Windows ne s'accumule {span} : {before.Handles} puis {after.Handles} descripteurs, {before.Gdi} puis {after.Gdi} GDI, {before.User} puis {after.User} USER");
+        Check(memory <= memoryBefore + toleratedMegabytes, $"La mémoire ne s'accumule pas {span} : {memoryBefore:0.0} puis {memory:0.0} Mo");
     }
 
     /// <summary>Grand écran agrandi par Windows : la scène doit rester entière, et les clics tomber au bon endroit.</summary>
