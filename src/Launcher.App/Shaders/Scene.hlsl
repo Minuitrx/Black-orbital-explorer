@@ -65,44 +65,50 @@ float Ridge(float3 p)
     return a * a * 0.65 + b * b * 0.35;
 }
 
-// Forme du terrain d'une planète, de 0 à 1. Le numéro choisit le genre : la couleur ne suffit pas à reconnaître une commande.
-float Terrain(float3 q, float seed, float3 salt)
+// Forme du terrain d'une planète, de 0 à 1, puis un détail pour colorer. Le numéro choisit le genre : la couleur ne suffit pas à
+// reconnaître une commande. Tous les genres partagent les mêmes bruits : un shader court se crée plus vite à l'ouverture.
+float2 Terrain(float3 q, float seed, float3 salt)
 {
-    float height;
-    if (seed < 0.5) // METACRAFT : courants
+    // 0 METACRAFT, courants. 1 Valorant, lave. 2 Mode dev, continents. 3 Compiler, braise.
+    // 4 Presse-papiers, tempêtes. 5 Libérer de l'espace, bandes gazeuses. 6 Mode focus, glace.
+    static const float WarpScale[8] = { 2.4, 3.0, 1.9, 5.0, 1.6, 2.2, 3.0, 1.0 };
+    int kind = (int)(seed + 0.5);
+    float warp = Fractal(q * WarpScale[kind] + (kind == 3 ? 0.0 : salt));
+
+    float3 spot = q * 6.0 + salt;
+    if (kind == 0) spot = float3(q.x * 1.1, q.y * 5.2 + warp * 2.6, q.z * 1.1) + 1.7 * salt;
+    if (kind == 2) spot = float3(q.x * 1.6, q.y * 4.2, q.z * 1.6) + 3.1;
+    if (kind == 4) spot = q * 3.2 + warp * 2.45;
+    if (kind == 5) spot = float3(q.x * 2.2, q.y * 7.0, q.z * 2.2) + salt;
+    float detail = Fractal(spot);
+
+    float cracks = 0.0;
+    [branch] if (kind == 1 || kind == 3 || kind == 6)
     {
-        height = smoothstep(0.28, 0.70, Fractal(float3(q.x * 1.1, q.y * 5.2 + Fractal(q * 2.4 + salt) * 2.6, q.z * 1.1) + 1.7 * salt));
+        float3 bent = kind == 3 ? q : q + (kind == 1 ? 0.26 : 0.12) * warp;
+        float size = kind == 1 ? 2.1 : kind == 3 ? 3.4 : 1.9;
+        [loop]
+        for (int k = 0; k < 2; k++)
+        {
+            float ridge = Ridge(bent * size + salt + (kind == 3 ? 0.35 * warp : 0.0));
+            cracks = max(cracks, kind == 3 ? 1.0 - ridge : smoothstep(0.58 + 0.06 * k, 1.0, ridge) * (1.0 - 0.42 * k));
+            if (kind == 3) break;
+            size *= 2.45;
+        }
     }
-    else if (seed < 1.5) // Valorant : failles de lave
+
+    float height = smoothstep(0.28, 0.70, detail);
+    if (kind == 1) height = cracks;
+    if (kind == 2) height = smoothstep(0.44, 0.60, warp);
+    if (kind == 3) height = smoothstep(0.22, 0.95, cracks);
+    if (kind == 4) height = 0.5 + 0.5 * sin(warp * 15.4 + q.y * 3.0 + detail * 4.0);
+    if (kind == 5)
     {
-        float3 bent = q + 0.26 * Fractal(q * 3.0 + salt);
-        height = max(smoothstep(0.55, 0.98, Ridge(bent * 2.1 + salt)), smoothstep(0.66, 1.0, Ridge(bent * 5.2 + salt)) * 0.55);
-    }
-    else if (seed < 2.5) // Mode dev : continents
-    {
-        height = smoothstep(0.44, 0.60, Fractal(q * 1.9 + salt));
-    }
-    else if (seed < 3.5) // Compiler : braise en cellules
-    {
-        height = smoothstep(0.22, 0.95, 1.0 - Ridge(q * 3.4 + salt + 0.35 * Fractal(q * 5.0)));
-    }
-    else if (seed < 4.5) // Presse-papiers : tempêtes enroulées
-    {
-        float swirl = Fractal(q * 1.6 + salt) * 7.0;
-        height = 0.5 + 0.5 * sin(swirl * 2.2 + q.y * 3.0 + Fractal(q * 3.2 + swirl * 0.35) * 4.0);
-    }
-    else if (seed < 5.5) // Libérer de l'espace : géante gazeuse à bandes
-    {
-        float flow = q.y * 9.0 + (Fractal(float3(q.x * 2.2, q.y * 7.0, q.z * 2.2) + salt) - 0.5) * 3.4;
+        float flow = q.y * 9.0 + (detail - 0.5) * 3.4;
         height = 0.5 + 0.32 * sin(flow) + 0.18 * sin(flow * 2.7 + 1.3);
     }
-    else // Mode focus : glace fendue
-    {
-        float3 bent = q + 0.12 * ValueNoise(q * 6.0);
-        float cracks = max(smoothstep(0.62, 1.0, Ridge(bent * 1.9 + salt)), smoothstep(0.62, 1.0, Ridge(bent * 4.6 + salt)) * 0.6);
-        height = saturate(1.05 - cracks * 0.9 - 0.42 * Fractal(q * 3.0 + salt));
-    }
-    return height;
+    if (kind == 6) height = saturate(1.05 - cracks * 0.9 - 0.42 * warp);
+    return float2(height, detail);
 }
 
 float3 OnPlanet(float3 normal, float turn)
@@ -174,59 +180,45 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
 
         // Surface.
         float alpha = saturate(-edge * PixelScale + 0.5);
-        if (alpha > 0.0)
+        [branch] if (alpha > 0.0)
         {
             float3 surface = 0.0;
-            if (glow < 0.999)
+            [branch] if (glow < 0.999)
             {
                 float2 xy = float2(offset.x, -offset.y) / radius;
                 float3 normal = float3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
                 float facing = dot(normal, sun);
                 float lit = smoothstep(-0.22, 0.95, facing);
                 float rim = pow(saturate(1.0 - normal.z), 3.2);
-                if (dim < 0.0)
+                [branch] if (dim < 0.0)
                 {
                     surface = Accent.rgb * rim * (0.35 + 1.1 * smoothstep(-0.4, 0.9, facing)) * (1.0 - smoothstep(0.0, 0.5, Dive));
                 }
                 else
                 {
                     float turn = Rotation * 0.8 + seed * 1.7;
-                    float3 salt = 7.3 * second, q = OnPlanet(normal, turn);
-                    float band = Terrain(q, seed, salt);
-                    // Relief : une pente qui monte vers le soleil s'éclaire, l'autre versant s'assombrit.
-                    float slope = band - Terrain(OnPlanet(normalize(normal + sun * 0.035), turn), seed, salt);
-                    float relief = clamp(1.0 + slope * 1.5, 0.45, 1.6);
-                    float3 ground = lerp(second * 0.8, main, band);
-                    ground = lerp(ground, 1.0, smoothstep(0.78, 1.0, band) * 0.35);
-                    float ember = 0.0, gloss = 0.32;
-                    if (seed > 0.5 && seed < 1.5)
+                    float3 salt = 7.3 * second;
+                    // Relief : une pente qui monte vers le soleil s'éclaire, l'autre versant s'assombrit. Invisible sur une petite planète.
+                    float band = 0.0, detail = 0.0, relief = 1.0;
+                    int samples = radius > 64.0 ? 2 : 1;
+                    [loop]
+                    for (int k = 0; k < samples; k++)
                     {
-                        ground = lerp(second * (0.16 + 0.62 * Fractal(q * 6.0 + salt)), main, band);
-                        ember = band * 0.55; // la lave éclaire aussi la nuit
-                        gloss = 0.14;
+                        float2 terrain = Terrain(OnPlanet(k == 0 ? normal : normalize(normal + sun * 0.035), turn), seed, salt);
+                        if (k == 0) { band = terrain.x; detail = terrain.y; }
+                        else relief = clamp(1.0 + (band - terrain.x) * 1.5, 0.45, 1.6);
                     }
-                    else if (seed > 1.5 && seed < 2.5)
-                    {
-                        float cloud = smoothstep(0.52, 0.74, Fractal(float3(q.x * 1.6, q.y * 4.2, q.z * 1.6) + 3.1));
-                        ground = lerp(lerp(second * 0.75, main, band), 1.0, cloud * 0.62);
-                        gloss = 0.55 * (1.0 - band);
-                    }
-                    else if (seed > 2.5 && seed < 3.5)
-                    {
-                        ground = lerp(second * 0.55, lerp(main, float3(1.0, 0.86, 0.55), band * band * 0.55), band);
-                        ember = band * 0.22;
-                        gloss = 0.08;
-                    }
-                    else if (seed > 3.5 && seed < 4.5)
-                    {
-                        ground = lerp(lerp(second, main, 0.25) * 0.6, main, band);
-                        ground = lerp(ground, 1.0, smoothstep(0.86, 1.0, band) * 0.3);
-                    }
-                    else if (seed > 5.5)
-                    {
-                        ground = lerp(second * 0.9, lerp(main, 1.0, 0.45), band);
-                        gloss = 0.7;
-                    }
+
+                    // Fond, sommets, lueur propre et brillance de chaque genre.
+                    int kind = (int)(seed + 0.5);
+                    float3 low = second * 0.8, high = main;
+                    float white = smoothstep(0.78, 1.0, band) * 0.35, ember = 0.0, gloss = 0.32;
+                    if (kind == 1) { low = second * (0.16 + 0.62 * detail); white = 0.0; ember = band * 0.55; gloss = 0.14; }
+                    if (kind == 2) { low = second * 0.75; white = smoothstep(0.52, 0.74, detail) * 0.62; gloss = 0.55 * (1.0 - band); }
+                    if (kind == 3) { low = second * 0.55; high = lerp(main, float3(1.0, 0.86, 0.55), band * band * 0.55); white = 0.0; ember = band * 0.22; gloss = 0.08; }
+                    if (kind == 4) { low = lerp(second, main, 0.25) * 0.6; white = smoothstep(0.86, 1.0, band) * 0.3; }
+                    if (kind == 6) { low = second * 0.9; high = lerp(main, 1.0, 0.45); white = 0.0; gloss = 0.7; }
+                    float3 ground = lerp(lerp(low, high, band), 1.0, white);
                     float shine = pow(max(dot(reflect(float3(0.0, 0.0, -1.0), normal), sun), 0.0), 26.0);
                     surface = (ground * lit * relief * 1.25 + main * ember * (1.0 - lit) + main * rim * (0.25 + 0.9 * lit + 0.5 * hover)
                         + shine * gloss) * dim * (1.0 + 0.18 * hover * (1.0 - hot));
