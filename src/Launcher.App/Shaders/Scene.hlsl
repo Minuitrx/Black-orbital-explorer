@@ -68,31 +68,41 @@ float Ridge(float3 p)
 // Forme du terrain d'une planète, de 0 à 1. Le numéro choisit le genre : la couleur ne suffit pas à reconnaître une commande.
 float Terrain(float3 q, float seed, float3 salt)
 {
+    float height;
     if (seed < 0.5) // METACRAFT : courants
-        return smoothstep(0.28, 0.70, Fractal(float3(q.x * 1.1, q.y * 5.2 + Fractal(q * 2.4 + salt) * 2.6, q.z * 1.1) + 1.7 * salt));
-    if (seed < 1.5) // Valorant : failles de lave
+    {
+        height = smoothstep(0.28, 0.70, Fractal(float3(q.x * 1.1, q.y * 5.2 + Fractal(q * 2.4 + salt) * 2.6, q.z * 1.1) + 1.7 * salt));
+    }
+    else if (seed < 1.5) // Valorant : failles de lave
     {
         float3 bent = q + 0.26 * Fractal(q * 3.0 + salt);
-        return max(smoothstep(0.55, 0.98, Ridge(bent * 2.1 + salt)), smoothstep(0.66, 1.0, Ridge(bent * 5.2 + salt)) * 0.55);
+        height = max(smoothstep(0.55, 0.98, Ridge(bent * 2.1 + salt)), smoothstep(0.66, 1.0, Ridge(bent * 5.2 + salt)) * 0.55);
     }
-    if (seed < 2.5) // Mode dev : continents
-        return smoothstep(0.44, 0.60, Fractal(q * 1.9 + salt));
-    if (seed < 3.5) // Compiler : braise en cellules
-        return smoothstep(0.22, 0.95, 1.0 - Ridge(q * 3.4 + salt + 0.35 * Fractal(q * 5.0)));
-    if (seed < 4.5) // Presse-papiers : tempêtes enroulées
+    else if (seed < 2.5) // Mode dev : continents
+    {
+        height = smoothstep(0.44, 0.60, Fractal(q * 1.9 + salt));
+    }
+    else if (seed < 3.5) // Compiler : braise en cellules
+    {
+        height = smoothstep(0.22, 0.95, 1.0 - Ridge(q * 3.4 + salt + 0.35 * Fractal(q * 5.0)));
+    }
+    else if (seed < 4.5) // Presse-papiers : tempêtes enroulées
     {
         float swirl = Fractal(q * 1.6 + salt) * 7.0;
-        return 0.5 + 0.5 * sin(swirl * 2.2 + q.y * 3.0 + Fractal(q * 3.2 + swirl * 0.35) * 4.0);
+        height = 0.5 + 0.5 * sin(swirl * 2.2 + q.y * 3.0 + Fractal(q * 3.2 + swirl * 0.35) * 4.0);
     }
-    if (seed < 5.5) // Libérer de l'espace : géante gazeuse à bandes
+    else if (seed < 5.5) // Libérer de l'espace : géante gazeuse à bandes
     {
         float flow = q.y * 9.0 + (Fractal(float3(q.x * 2.2, q.y * 7.0, q.z * 2.2) + salt) - 0.5) * 3.4;
-        return 0.5 + 0.32 * sin(flow) + 0.18 * sin(flow * 2.7 + 1.3);
+        height = 0.5 + 0.32 * sin(flow) + 0.18 * sin(flow * 2.7 + 1.3);
     }
-    // Mode focus : glace fendue
-    float3 bent = q + 0.12 * ValueNoise(q * 6.0);
-    float cracks = max(smoothstep(0.62, 1.0, Ridge(bent * 1.9 + salt)), smoothstep(0.62, 1.0, Ridge(bent * 4.6 + salt)) * 0.6);
-    return saturate(1.05 - cracks * 0.9 - 0.42 * Fractal(q * 3.0 + salt));
+    else // Mode focus : glace fendue
+    {
+        float3 bent = q + 0.12 * ValueNoise(q * 6.0);
+        float cracks = max(smoothstep(0.62, 1.0, Ridge(bent * 1.9 + salt)), smoothstep(0.62, 1.0, Ridge(bent * 4.6 + salt)) * 0.6);
+        height = saturate(1.05 - cracks * 0.9 - 0.42 * Fractal(q * 3.0 + salt));
+    }
+    return height;
 }
 
 float3 OnPlanet(float3 normal, float turn)
