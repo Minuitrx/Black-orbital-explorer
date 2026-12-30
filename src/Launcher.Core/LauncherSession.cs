@@ -5,7 +5,9 @@ public enum SceneMode { Hidden, Orbit, Horizon }
 /// <summary>Une ligne affichée à l'horizon : un résultat de recherche ou un texte copié.</summary>
 /// <param name="Share">Part montrée par un trait sous la ligne, de 0 à 1.</param>
 /// <param name="Aside">Repère affiché à droite tant que la ligne n'est pas choisie, comme « Masque ». Vide : rien.</param>
-public sealed record SceneRow(string Name, string Description, string Color, string Action, float Share = 0, string Aside = "");
+/// <param name="Match">Place des lettres tapées dans <paramref name="Name"/>, mises en blanc.</param>
+public sealed record SceneRow(string Name, string Description, string Color, string Action, float Share = 0, string Aside = "",
+    (int Start, int Length) Match = default);
 
 /// <summary>
 /// État de la scène, sans rien dessiner. Saisie vide : orbite. Saisie ou planète ouverte : horizon.
@@ -24,10 +26,10 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     public IReadOnlyList<LauncherCommand> Planets => engine.Planets;
     public string Query { get; private set; } = "";
     public IReadOnlyList<SearchResult> Results { get; private set; } = [];
-    public LauncherCommand? Selected { get; private set; } = engine.Planets.FirstOrDefault();
+    public LauncherCommand? Selected { get; private set; } = Favorite(engine, usage);
 
     /// <summary>Dernière planète choisie. C'est elle qui forme l'horizon, même quand une appli est sélectionnée.</summary>
-    public LauncherCommand? SelectedPlanet { get; private set; } = engine.Planets.FirstOrDefault();
+    public LauncherCommand? SelectedPlanet { get; private set; } = Favorite(engine, usage);
     public decimal? Calculation { get; private set; }
 
     /// <summary>Réponses à copier, comme un sous-réseau. Elles prennent la place des résultats.</summary>
@@ -78,7 +80,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Query = query;
         Leave();
         Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
-        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : QuickAnswers.For(query);
+        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : InClipboard(query) ?? QuickAnswers.For(query);
         _answerIndex = 0;
         Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
@@ -184,6 +186,22 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         return Selected;
     }
 
+    /// <summary>« clip facture » : les textes copiés qui contiennent tous ces mots. Null si ce n'est pas demandé, ou si rien n'y répond.</summary>
+    private List<PlanetItem>? InClipboard(string query)
+    {
+        const int searched = 2000; // le début d'un très long texte suffit, à chaque lettre tapée
+        const string key = CommandCatalog.ClipboardKey + " ";
+        if (!query.StartsWith(key, StringComparison.OrdinalIgnoreCase)) return null;
+        var words = FuzzyMatcher.Normalize(query[key.Length..]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0 || engine.Planets.FirstOrDefault(p => p.Key == CommandCatalog.ClipboardKey) is not { } planet) return null;
+        var found = (contents?.Invoke(planet) ?? []).Where(i =>
+        {
+            var text = FuzzyMatcher.Normalize(i.Value.Length > searched ? i.Value[..searched] : i.Value);
+            return words.All(w => text.Contains(w, StringComparison.Ordinal));
+        }).Select(i => i with { Description = "" }).ToList();
+        return found.Count > 0 ? found : null;
+    }
+
     private void Choose(LauncherCommand command)
     {
         Selected = command;
@@ -234,11 +252,15 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Rows = Results.Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.IsWindow ? "Afficher" : r.Command.IsLeaf && !r.Command.IsApp ? "Ouvrir" : "Lancer",
-                Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : ""))
+                Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : "",
+                Match: r.Command.IsWeb ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
             .ToList();
         SelectedRow = -1;
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
     }
+
+    /// <summary>Au démarrage, la planète la plus utilisée est devant. À égalité, la première.</summary>
+    private static LauncherCommand? Favorite(SearchEngine engine, UsageTracker usage) => engine.Planets.MaxBy(p => usage.WeightOf(p.Id));
 
     private static int Loop(int index, int count) => (index % count + count) % count;
 }

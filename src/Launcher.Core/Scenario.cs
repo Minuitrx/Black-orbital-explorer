@@ -10,7 +10,9 @@ namespace BlackOrbital.Core;
 public abstract record ScenarioStep;
 
 /// <summary>Ouvre une appli, un dossier, un fichier ou une adresse https.</summary>
-public sealed record OpenStep(string Target) : ScenarioStep;
+/// <param name="Target">Ce qu'il faut ouvrir.</param>
+/// <param name="Args">Arguments donnés à l'appli, comme un dossier pour l'éditeur.</param>
+public sealed record OpenStep(string Target, string? Args = null) : ScenarioStep;
 
 /// <summary>Demande à une appli de se fermer proprement, sans la tuer.</summary>
 public sealed record CloseStep(string Process) : ScenarioStep;

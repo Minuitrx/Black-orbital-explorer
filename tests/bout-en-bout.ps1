@@ -120,10 +120,14 @@ Set-Content (Join-Path $dossier 'scenarios.json') @"
 [
   { "key": "essai", "name": "Essai", "description": "", $couleurs, "steps": [
     { "action": "close", "process": "Cobaye" }, { "action": "script", "path": "essai.ps1", "confirm": false } ] },
+  { "key": "argu", "name": "Argu", "description": "", $couleurs, "steps": [
+    { "action": "open", "target": "powershell.exe", "args": "-NoProfile -WindowStyle Hidden -Command \"Set-Content '$($traces -replace '\\', '/')/args.txt' ok\"" },
+    { "action": "open", "target": "powershell.exe", "args": "-NoProfile -Command VALORANT.exe" } ] },
   { "key": "dossiers", "name": "Dossiers", "description": "", $couleurs, "steps": [ { "action": "close", "process": "explorer" } ] },
   { "key": "risque", "name": "Risque", "description": "", $couleurs, "steps": [ { "action": "script", "path": "risque.ps1" } ] }
 ]
 "@ -Encoding utf8
+Set-Content (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'zyglonote.txt') 'essai' -Encoding utf8
 $menu = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs'
 $fenetreTest = "-NoProfile -WindowStyle Hidden -Command `"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Zorglub ouvert'; [System.Windows.Forms.Application]::Run(`$f)`""
 CreerRaccourci (Join-Path $menu 'Zorglub Test.lnk') $powershell $fenetreTest
@@ -214,8 +218,23 @@ try {
     Verifier (Attendre { Test-Path "$traces/essai.txt" }) 'Un scénario lance son script'
     Verifier (Attendre { $cobaye.HasExited }) 'Un scénario ferme une appli proprement'
 
-    Start-Process explorer.exe $env:RUNNER_TEMP
+    Valider 'clip deuxi'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'La recherche dans les copies retrouve un texte'
+
+    Valider 'argu'
+    Verifier (Attendre { Test-Path "$traces/args.txt" }) 'Un scénario donne des arguments à une appli'
+    Verifier (Attendre { (Compter 'Ouverture refusée') -eq 1 } 5) 'Un argument qui nomme un jeu est refusé'
+
     $dossierOuvert = { [Natif]::FindWindow('CabinetWClass', [NullString]::Value) -ne [IntPtr]::Zero }
+    OuvrirScene | Out-Null
+    Saisir 'zyglon'
+    Appuyer 0x11, $entree
+    Verifier (Attendre $dossierOuvert) 'Ctrl + Entrée montre un fichier dans son dossier'
+    Start-Sleep -Seconds 1
+    Valider 'dossiers'
+    Attendre { -not (& $dossierOuvert) } | Out-Null
+
+    Start-Process explorer.exe $env:RUNNER_TEMP
     Verifier (Attendre $dossierOuvert) 'Un dossier est ouvert dans l''explorateur'
     Start-Sleep -Seconds 1
     Valider 'dossiers'
@@ -292,7 +311,7 @@ try {
     Attendre { (TitreDevant) -eq 'Autre fenêtre' } | Out-Null
     Valider 'clip'
     Appuyer $entree
-    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Rien n''a été écouté pendant le jeu'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'Rien n''a été écouté pendant le jeu'
 
     # Réglages modifiés pendant que le lanceur tourne. Une fenêtre qui s'ouvre suffit pour qu'il les relise.
     function Regler([string] $json) {

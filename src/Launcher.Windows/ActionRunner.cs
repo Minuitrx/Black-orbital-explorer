@@ -26,6 +26,17 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         else Run(name, () => Start(target));
     }
 
+    /// <summary>Lance une appli en administrateur. Windows demande lui-même l'accord. Jamais pour un jeu.</summary>
+    public void OpenAsAdmin(string name, string target)
+    {
+        if (IsGameFile(target) || games.IsGame(Path.GetFileNameWithoutExtension(target)))
+            log($"Lancement en administrateur refusé : {name} est un jeu, il passe par son raccourci officiel.");
+        else Run(name, () => Start(target, verb: "runas"));
+    }
+
+    /// <summary>Montre un fichier ou un dossier dans l'explorateur, sans l'ouvrir.</summary>
+    public void Reveal(string path) => Run("Explorateur", () => ShowInExplorer(path));
+
     public void OpenValorant() => Run("Valorant", () =>
     {
         if (StartMenu.FindValorant() is { } shortcut) Start(shortcut);
@@ -43,11 +54,11 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
             }
             switch (step)
             {
-                case OpenStep open when IsGameFile(open.Target):
+                case OpenStep open when IsGameFile(open.Target) || games.MentionsGame(open.Args ?? ""):
                     log($"Ouverture refusée : {open.Target} est un jeu, il passe par son raccourci officiel.");
                     break;
                 case OpenStep open:
-                    Start(open.Target);
+                    Start(open.Target, open.Args is null ? null : Environment.ExpandEnvironmentVariables(open.Args));
                     break;
                 case CloseStep close:
                     CloseWindows(close.Process);
@@ -78,7 +89,7 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
     public void OpenStorageItem(string target) => Run("Stockage", () =>
     {
         if (target == StorageReport.EmptyTrash) StorageProbe.EmptyTrash();
-        else if (File.Exists(target)) Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{target}\"");
+        else if (File.Exists(target)) ShowInExplorer(target);
         else Start(target);
     });
 
@@ -199,16 +210,20 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
             PInvoke.PostMessage((HWND)window, PInvoke.WM_CLOSE, default, default);
     }
 
-    private static void Start(string target, string? arguments = null, string? folder = null)
+    private static void ShowInExplorer(string path) =>
+        Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{path}\"");
+
+    private static void Start(string target, string? arguments = null, string? folder = null, string? verb = null)
     {
         target = Environment.ExpandEnvironmentVariables(target);
         // Un raccourci a déjà son propre dossier de démarrage : il ne faut pas l'écraser.
         if (!target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) folder ??= Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        fixed (char* file = target, parameters = arguments, directory = folder)
+        fixed (char* file = target, parameters = arguments, directory = folder, how = verb)
         {
             SHELLEXECUTEINFOW info = default;
             info.cbSize = (uint)sizeof(SHELLEXECUTEINFOW);
             info.fMask = NoAsync | NoErrorUi;
+            info.lpVerb = how;
             info.lpFile = file;
             info.lpParameters = parameters;
             info.lpDirectory = directory;

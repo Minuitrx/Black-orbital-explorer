@@ -10,6 +10,10 @@ Lanceur Windows personnel. `Alt + Espace` ouvre la scène, quelques lettres suff
 |---|---|
 | ![Plongée vers une planète](docs/captures/plongee.jpg) | ![Historique du presse-papiers](docs/captures/presse-papiers.jpg) |
 
+| Sous-réseau | Ce qui remplit le disque |
+|---|---|
+| ![Réponse à une adresse IP avec son masque](docs/captures/reseau.jpg) | ![Plus gros fichiers et dossiers](docs/captures/stockage.jpg) |
+
 - [Brief complet](docs/BRIEF.md)
 - [Prototype de la scène](docs/prototype/Fusion.dc.html)
 
@@ -28,6 +32,8 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | `Ctrl + V` | Colle dans la saisie, première ligne seulement |
 | `Tab` | Plonge dans la planète choisie |
 | `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |
+| `Ctrl + Entrée` | Sur un fichier : le montre dans son dossier |
+| `Ctrl + Maj + Entrée` | Sur une appli : la lance en administrateur, avec la demande de Windows |
 | `Échap` | Revient en orbite, puis ferme |
 | `F3` | Affiche les mesures |
 
@@ -38,7 +44,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
 - **`?`** : la liste de tout ce qui marche, avec un exemple à essayer.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
-- **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. `"fichiers": false` dans les réglages le coupe.
+- **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
 - **`ip`** : adresse, passerelle, DNS et MAC de ce PC, sans rien envoyer sur le réseau.
@@ -46,7 +52,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
 - **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`… Éteindre, redémarrer et se déconnecter demandent confirmation.
 - **Une adresse ou une recherche web**, toujours en dernière ligne. Rien ne part avant `Entrée`, et la saisie n'est écrite nulle part.
-- **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle.
+- **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle. `clip facture` cherche dans ces textes.
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
 - **`clean`** : l'espace libre, la corbeille, tes plus gros fichiers et tes dossiers les plus lourds. `Entrée` montre le fichier dans l'explorateur ou vide la corbeille, avec la confirmation de Windows. Le lanceur ne supprime aucun fichier lui-même. La mesure couvre ton dossier utilisateur et s'arrête dès que la scène se ferme.
 - **Un scénario**, par sa clé ou son nom.
@@ -73,7 +79,7 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 ```
 
 - Les clés `meta`, `dev`, `build`, `clean` et `focus` remplissent les planètes. Une autre clé se trouve par la recherche. `val` et `clip` sont réservées.
-- `open` accepte une appli, un fichier, un dossier ou une adresse.
+- `open` accepte une appli, un fichier, un dossier ou une adresse. `"args"` lui donne des arguments : `{ "action": "open", "target": "code", "args": "C:\\Projets\\Metacraft" }`. Un argument qui nomme un jeu est refusé.
 - `close` demande à l'appli de se fermer, comme un clic sur la croix. Rien n'est tué. `explorer` ferme les dossiers ouverts, jamais le bureau. Une appli qui se réduit près de l'horloge peut donc rester ouverte.
 - `script` lance un fichier PowerShell après confirmation. `"confirm": false` retire la question. Un chemin relatif part du dossier de `scenarios.json`.
 

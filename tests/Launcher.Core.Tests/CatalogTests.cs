@@ -641,3 +641,95 @@ public class PasteTests
         Assert.False(editor.Paste("z"));
     }
 }
+
+public class FindTests
+{
+    [Theory]
+    [InlineData("dev", "Mode dev", "dev")]
+    [InlineData("ete", "Été 2026", "Été")]
+    [InlineData("e 2", "Été 2026", "é 2")]
+    [InlineData("st", "Test Studio", "St")]
+    [InlineData("es", "Test", "es")]
+    [InlineData("foo", "Mode dev", "")]
+    [InlineData("", "Mode dev", "")]
+    [InlineData("mv", "Mode dev", "")]
+    [InlineData("vol", "🚀 Vol", "Vol")]
+    public void Retrouve_les_lettres_tapees(string query, string name, string expected)
+    {
+        var (start, length) = FuzzyMatcher.Find(query, name);
+        Assert.Equal(expected, name.Substring(start, length));
+    }
+}
+
+public class ClipboardSearchTests
+{
+    [Fact]
+    public void Cherche_dans_les_textes_copies()
+    {
+        string[] clips = ["Facture Été 2026", "mot de passe Wi-Fi", "facture hiver", new string('x', 5000)];
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage,
+            c => c.Key == CommandCatalog.ClipboardKey ? clips.Select(PlanetItem.FromClipboard).ToList() : null);
+        session.Show();
+        session.Type("clip facture");
+        Assert.Equal(["Facture Été 2026", "facture hiver"], session.Rows.Select(r => r.Name));
+        session.Type("CLIP ete fact");
+        Assert.Equal("Facture Été 2026", session.Answer);
+        session.Type("clip rien de tel");
+        Assert.Null(session.Answer);
+        session.Type("clip ");
+        Assert.Null(session.Answer);
+        Assert.Equal("clip", session.Selected!.Key);
+    }
+
+    [Fact]
+    public void Un_scenario_donne_des_arguments()
+    {
+        var loaded = ScenarioFile.Parse("""
+            [{ "key": "a", "name": "A", "color": "#19FF8C", "glow": "#0077B3", "steps": [
+              { "action": "open", "target": "code", "args": "C:\\Projets" }, { "action": "open", "target": "wt" } ] }]
+            """);
+        Assert.Empty(loaded.Errors);
+        Assert.Equal([new OpenStep("code", "C:\\Projets"), new OpenStep("wt")], loaded.Scenarios[0].Steps);
+    }
+
+    [Theory]
+    [InlineData("--launch-product=valorant --launch-patchline=live", true)]
+    [InlineData("/c \"C:\\Riot Games\\VALORANT.exe\"", true)]
+    [InlineData("C:\\Projets\\Metacraft", false)]
+    [InlineData("", false)]
+    public void Des_arguments_ne_lancent_pas_un_jeu(string arguments, bool refused) =>
+        Assert.Equal(refused, new GameGuard(GameGuard.Defaults).Mentions(arguments));
+}
+
+public class FirstLaunchTests
+{
+    [Fact]
+    public void La_planete_la_plus_utilisee_est_devant_au_demarrage()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var planets = new CommandCatalog([]).Planets;
+        Assert.True(usage.IsEmpty);
+        Assert.Equal(planets[0], new LauncherSession(new SearchEngine(planets, usage), usage).SelectedPlanet);
+        usage.Record("app:x.lnk");
+        usage.Record(planets[4].Id);
+        Assert.False(usage.IsEmpty);
+        var session = new LauncherSession(new SearchEngine(planets, usage), usage);
+        session.Show();
+        Assert.Equal((planets[4], planets[4]), (session.SelectedPlanet, session.Selected));
+    }
+
+    [Fact]
+    public void Un_usage_ancien_s_oublie()
+    {
+        var clock = new FakeClock();
+        var usage = new UsageTracker(clock);
+        usage.Record("file:/vieux.pdf");
+        for (var i = 0; i < 40; i++) usage.Record("val");
+        var json = usage.ToJson();
+        clock.Now += TimeSpan.FromDays(70);
+        var later = UsageTracker.FromJson(json, clock).ToJson();
+        Assert.DoesNotContain("vieux", later);
+        Assert.Contains("val", later);
+    }
+}
