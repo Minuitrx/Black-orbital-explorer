@@ -270,13 +270,17 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.Verb,
                 Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : "",
-                Match: r.Command is { IsPrivate: true, IsWindow: false } ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
+                Match: r.Command is { IsPrivate: true, IsWindow: false } ? default : Match(r.Command.Name)))
             .ToList();
         SelectedRow = -1;
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
     }
 
     /// <summary>Au démarrage, la planète la plus utilisée est devant. À égalité, la première.</summary>
+    /// <summary>Lettres à mettre en valeur dans un nom. Pour « lance spotify », ce sont celles de « spotify ».</summary>
+    private (int Start, int Length) Match(string name) =>
+        FuzzyMatcher.Find(Query, name) is { Length: > 0 } whole ? whole : SearchEngine.TargetOf(Query) is { } target ? FuzzyMatcher.Find(target, name) : default;
+
     private static LauncherCommand? Favorite(SearchEngine engine, UsageTracker usage) => engine.Planets.MaxBy(p => usage.WeightOf(p.Id));
 
     private static int Loop(int index, int count) => (index % count + count) % count;

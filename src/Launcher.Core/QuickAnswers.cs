@@ -15,7 +15,7 @@ public static partial class QuickAnswers
     private static readonly IReadOnlyList<PlanetItem> s_help =
     [
         Example("dev", "Une planète, par son raccourci ou son nom"),
-        Example("bloc", "Une appli, un fichier ou une fenêtre ouverte, par son nom"),
+        Example("bloc", "Une appli, un fichier ou une fenêtre. « lance bloc » marche aussi"),
         Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
         Example("clean", "Ce qui remplit le disque"),
         Example("150+20%", "Un calcul"),

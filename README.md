@@ -48,7 +48,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 
 ## Ce qu'on peut taper
 
-- **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
+- **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent. `lance spotify` ou `ouvre la calculatrice` marchent comme le nom seul.
 - **`?`** : la liste de tout ce qui marche, avec un exemple à essayer.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
