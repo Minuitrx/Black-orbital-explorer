@@ -35,7 +35,9 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 ## Ce qu'on peut taper
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
-- **Un calcul**, comme `45*1,2`.
+- **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
+- **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`… Éteindre, redémarrer et se déconnecter demandent confirmation.
+- **Une adresse ou une recherche web**, toujours en dernière ligne. Rien ne part avant `Entrée`, et la saisie n'est écrite nulle part.
 - **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle.
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
 - **`clean`** : les réglages de stockage de Windows. Le lanceur ne supprime rien lui-même.
@@ -69,7 +71,7 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 
 ## Fichiers
 
-- Réglages (raccourci, autres jeux) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
+- Réglages (raccourci, autres jeux, moteur de recherche) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
 - Scénarios : `%APPDATA%\Black Orbital Explorer\scenarios.json`
 - Compteur d'usage : `%LOCALAPPDATA%\Black Orbital Explorer\usage.json`
 - Journal et mesures : `%LOCALAPPDATA%\Black Orbital Explorer\journal.txt`. Ni le texte tapé ni le texte copié n'y sont écrits.

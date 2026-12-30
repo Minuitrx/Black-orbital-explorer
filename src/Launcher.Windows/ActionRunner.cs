@@ -55,6 +55,51 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         }
     });
 
+    /// <summary>Ouvre une adresse. Elle peut contenir la saisie : rien n'en est écrit dans le journal, même en cas d'erreur.</summary>
+    public void Browse(string address) => OnShellThread(() =>
+    {
+        try
+        {
+            Start(address);
+            log("Page web ouverte.");
+        }
+        catch (Win32Exception)
+        {
+            log("Aucun navigateur n'a pu ouvrir la page.");
+            Tell("Aucun navigateur n'a pu s'ouvrir.");
+        }
+    }, log);
+
+    public void Power(string name, PowerAction action) => Run(name, () =>
+    {
+        // Verrouiller et mettre en veille ne perdent rien. Le reste ferme des applis : il faut un accord.
+        if (action is not (PowerAction.Lock or PowerAction.Sleep) && !Ask($"{name} maintenant ?\n\nWindows demandera aux applis ouvertes de se fermer."))
+        {
+            log($"{name} : refusé par l'utilisateur.");
+            return;
+        }
+        var shutdown = Path.Combine(Environment.SystemDirectory, "shutdown.exe");
+        switch (action)
+        {
+            case PowerAction.Lock:
+                if (!PInvoke.LockWorkStation()) throw new Win32Exception(Marshal.GetLastPInvokeError());
+                break;
+            case PowerAction.Sleep:
+                if (!PInvoke.SetSuspendState(false, false, false)) throw new Win32Exception(Marshal.GetLastPInvokeError());
+                break;
+            // Sans délai ni /f : une appli qui a un travail non enregistré peut encore arrêter Windows.
+            case PowerAction.SignOut:
+                Start(shutdown, "/l");
+                break;
+            case PowerAction.Restart:
+                Start(shutdown, "/r /t 0");
+                break;
+            case PowerAction.ShutDown:
+                Start(shutdown, "/s /t 0");
+                break;
+        }
+    });
+
     /// <summary>Ouvre un fichier de réglages dans le Bloc-notes.</summary>
     public void Edit(string path) => Run("Bloc-notes", () => Start(Path.Combine(Environment.SystemDirectory, "notepad.exe"), $"\"{path}\""));
 

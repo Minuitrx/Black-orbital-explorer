@@ -14,6 +14,11 @@ public abstract record CommandAction
 
     public sealed record RunScenario(Scenario Scenario) : CommandAction;
 
+    public sealed record Power(PowerAction Action) : CommandAction;
+
+    /// <summary>Ouvre une adresse dans le navigateur. Elle peut contenir la saisie : elle n'est jamais journalisée.</summary>
+    public sealed record Browse(string Address) : CommandAction;
+
     /// <summary>La planète attend encore ses étapes dans le fichier de scénarios.</summary>
     public sealed record NotConfigured : CommandAction;
 }
@@ -58,7 +63,15 @@ public sealed class CommandCatalog
             planets.Add(command);
         }
         Planets = planets;
-        Extras = scenarios.Where(s => byKey.ContainsKey(s.Key)).Select(Add).ToList();
+        var extras = scenarios.Where(s => byKey.ContainsKey(s.Key)).Select(Add).ToList();
+        foreach (var (command, action) in SystemCommands.All)
+        {
+            // Un scénario personnel qui porte la même clé passe avant.
+            if (byKey.ContainsKey(command.Key)) continue;
+            _actions[command.Id] = action;
+            extras.Add(command);
+        }
+        Extras = extras;
     }
 
     public IReadOnlyList<LauncherCommand> Planets { get; }
@@ -67,6 +80,7 @@ public sealed class CommandCatalog
     public CommandAction ActionOf(LauncherCommand command)
     {
         if (command.IsApp) return new CommandAction.Open(command.Id[LauncherCommand.AppPrefix.Length..]);
+        if (command.IsWeb) return new CommandAction.Browse(command.Id[LauncherCommand.WebPrefix.Length..]);
         return _actions.TryGetValue(command.Id, out var action) ? action : new CommandAction.NotConfigured();
     }
 

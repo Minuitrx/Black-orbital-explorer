@@ -7,6 +7,28 @@ public class CatalogTests
     private static Scenario Named(string key, params ScenarioStep[] steps) =>
         new(key, key.ToUpperInvariant(), "", "#19FF8C", "#0077B3", steps.Length > 0 ? [.. steps] : [new OpenStep("wt")]);
 
+    private static IEnumerable<LauncherCommand> Personal(CommandCatalog catalog) =>
+        catalog.Extras.Where(c => !c.Id.StartsWith(LauncherCommand.SystemPrefix, StringComparison.Ordinal));
+
+    [Fact]
+    public void Les_actions_systeme_ont_une_cle_unique_et_une_action()
+    {
+        var catalog = new CommandCatalog([]);
+        Assert.Equal(SystemCommands.All.Count, catalog.Extras.Count);
+        Assert.Distinct(catalog.Extras.Concat(catalog.Planets).Select(c => c.Key));
+        Assert.All(catalog.Extras, c => Assert.True(c.IsLeaf && catalog.ActionOf(c) is CommandAction.Open or CommandAction.Power));
+        var search = new SearchEngine(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras);
+        Assert.Equal("Éteindre", search.Search("eteindre")[0].Command.Name);
+        Assert.Equal("Redémarrer", search.Search("reboot")[0].Command.Name);
+    }
+
+    [Fact]
+    public void Un_scenario_personnel_passe_avant_une_action_systeme()
+    {
+        var catalog = new CommandCatalog([Named("son")]);
+        Assert.Equal("scenario:son", Assert.Single(catalog.Extras, c => c.Key == "son").Id);
+    }
+
     [Fact]
     public void Un_scenario_remplace_sa_planete_et_garde_sa_place()
     {
@@ -15,7 +37,7 @@ public class CatalogTests
         var dev = catalog.Planets[2];
         Assert.Equal("dev", Assert.IsType<CommandAction.RunScenario>(catalog.ActionOf(dev)).Scenario.Key);
         Assert.Equal(["Ouvrir code", "Lancer a.ps1, après confirmation"], dev.Details!);
-        Assert.Empty(catalog.Extras);
+        Assert.Empty(Personal(catalog));
     }
 
     [Fact]
@@ -23,7 +45,7 @@ public class CatalogTests
     {
         var catalog = new CommandCatalog([Named("musique")]);
         Assert.Equal(7, catalog.Planets.Count);
-        Assert.Equal("musique", Assert.Single(catalog.Extras).Key);
+        Assert.Equal("musique", Assert.Single(Personal(catalog)).Key);
         var usage = new UsageTracker(new FakeClock());
         Assert.Equal("musique", new SearchEngine(catalog.Planets, usage, catalog.Extras).Search("musi")[0].Command.Key);
     }
@@ -37,7 +59,7 @@ public class CatalogTests
         var catalog = new CommandCatalog([Named(key, new ScriptStep("piege.ps1"))]);
         Assert.IsType<CommandAction.Valorant>(catalog.ActionOf(catalog.Planets[1]));
         Assert.IsType<CommandAction.CopyItem>(catalog.ActionOf(catalog.Planets[4]));
-        Assert.Empty(catalog.Extras);
+        Assert.Empty(Personal(catalog));
     }
 
     [Fact]
@@ -158,4 +180,62 @@ public class SessionContentTests
 
     [Fact]
     public void Le_resultat_copie_n_a_pas_de_separateur() => Assert.Equal("1234567,5", Calculator.FormatForCopy(1234567.5m));
+}
+
+public class WebSearchTests
+{
+    private readonly WebSearch _web = new(WebSearch.DefaultTemplate);
+
+    [Theory]
+    [InlineData("github.com/Minuitrx", "web:https://github.com/Minuitrx")]
+    [InlineData("https://example.org/a?b=1", "web:https://example.org/a?b=1")]
+    [InlineData("service-public.gouv.fr", "web:https://service-public.gouv.fr/")]
+    [InlineData("été & hiver", "web:https://www.google.com/search?q=%C3%A9t%C3%A9%20%26%20hiver")]
+    [InlineData("rapport.txt", "web:https://www.google.com/search?q=rapport.txt")]
+    [InlineData("javascript:alert(1)", "web:https://www.google.com/search?q=javascript%3Aalert%281%29")]
+    [InlineData("file:///c:/x", "web:https://www.google.com/search?q=file%3A%2F%2F%2Fc%3A%2Fx")]
+    public void Construit_l_adresse(string query, string id) => Assert.Equal(id, _web.For(query)!.Id);
+
+    [Fact]
+    public void Se_desactive()
+    {
+        Assert.Null(new WebSearch("").For("bonjour"));
+        Assert.NotNull(new WebSearch("").For("github.com"));
+        Assert.Null(_web.For("a"));
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("https://duckduckgo.com/?q={0}", true)]
+    [InlineData("http://exemple.fr/?q={0}", false)]
+    [InlineData("https://exemple.fr/", false)]
+    [InlineData("calc.exe {0}", false)]
+    public void Verifie_le_moteur(string template, bool valid) => Assert.Equal(valid, WebSearch.IsValid(template));
+
+    [Fact]
+    public void Arrive_en_dernier_et_n_entre_jamais_dans_l_usage()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var session = new LauncherSession(new SearchEngine(catalog.Planets, usage, catalog.Extras, _web), usage);
+        session.Show();
+        session.Type("focus");
+        Assert.True(session.Results[^1].Command.IsWeb);
+        Assert.False(session.Selected!.IsWeb);
+        session.Type("recette secrète");
+        Assert.True(session.Selected!.IsWeb);
+        Assert.Equal("focus", session.SelectedPlanet!.Key);
+        var command = session.Launch()!;
+        Assert.IsType<CommandAction.Browse>(catalog.ActionOf(command));
+        Assert.DoesNotContain("secr", usage.ToJson());
+        Assert.DoesNotContain("web:", usage.ToJson());
+    }
+
+    [Fact]
+    public void Un_moteur_invalide_est_refuse()
+    {
+        Assert.NotNull(LauncherSettings.Parse("""{"recherche":"http://a/{0}"}""").Warning);
+        Assert.Equal("", LauncherSettings.Parse("""{"recherche":""}""").Search);
+        Assert.Equal(WebSearch.DefaultTemplate, LauncherSettings.Parse(LauncherSettings.DefaultJson).Search);
+    }
 }

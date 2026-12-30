@@ -200,6 +200,18 @@ try {
     Verifier (Attendre { (Compter 'Script refusé') -eq 1 }) 'Entrée répond non par défaut'
     Verifier (-not (Test-Path "$traces/risque.txt")) 'Le script refusé n''a pas tourné'
 
+    Valider 'eteindre'
+    Verifier (Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero }) 'Éteindre demande confirmation'
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'refusé par l''utilisateur') -eq 1 }) 'Entrée refuse par défaut d''éteindre'
+
+    Set-Content (Join-Path $dossier 'reglages.json') '{ "recherche": "https://localhost/{0}" }' -Encoding utf8
+    OuvrirScene | Out-Null; Appuyer $echap
+    Valider 'qzxmotsecret'
+    Verifier (Attendre { (Compter 'Page web ouverte') -eq 1 }) 'Une saisie inconnue ouvre la recherche web'
+    Start-Sleep -Seconds 2
+    Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
     Valider 'zorgl'
     Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) 'Une appli du menu Démarrer se lance et passe devant'
     Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Zorglub ouvert' | Stop-Process
@@ -278,7 +290,8 @@ finally {
         Copy-Item $journal (Join-Path $Sortie 'journal.txt')
         Write-Host '--- journal ---'
         Get-Content $journal -Encoding utf8
-        Verifier ((Compter 'mot-de-passe') + (Compter 'premier') -eq 0) 'Le journal ne contient aucun texte copié'
+        Verifier ((Compter 'mot-de-passe') + (Compter 'premier') + (Compter 'qzxmot') -eq 0) 'Le journal ne contient ni texte copié ni recherche'
+        Verifier (-not (Select-String -Path (Join-Path $env:LOCALAPPDATA 'Black Orbital Explorer/usage.json') -Pattern 'qzxmot' -Quiet)) 'Le compteur d''usage non plus'
     }
 }
 exit [int]($script:echecs -gt 0)
