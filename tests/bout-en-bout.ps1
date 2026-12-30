@@ -206,7 +206,7 @@ try {
     Valider 'eteindre'
     Verifier (Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero }) 'Éteindre demande confirmation'
     Appuyer $entree
-    Verifier (Attendre { (Compter 'refusé par l''utilisateur') -eq 1 }) 'Entrée refuse par défaut d''éteindre'
+    Verifier (Attendre { (Compter 'Éteindre : refusé') -eq 1 }) 'Entrée refuse par défaut d''éteindre'
 
     Set-Content (Join-Path $dossier 'reglages.json') '{ "recherche": "https://localhost/{0}" }' -Encoding utf8
     OuvrirScene | Out-Null; Appuyer $echap
