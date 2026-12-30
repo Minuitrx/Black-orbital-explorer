@@ -130,9 +130,11 @@ Autres règles : droits utilisateur par défaut, confirmation avant toute suppre
 
 ## 11. Ordre de travail
 
-1. Structure, CI, `CLAUDE.md`
-2. `Launcher.Core` avec ses tests
-3. Fenêtre, raccourci global, première image noire, mesures
-4. Portage du shader GLSL du prototype en HLSL
-5. Recherche d'applis, calcul, scénarios, presse-papiers
-6. Mesures finales, README, première version
+- [x] Structure, CI, `CLAUDE.md`
+- [x] `Launcher.Core` avec ses tests (PR 1, 52 tests, verts sous Linux et Windows)
+- [ ] `Launcher.App` : fenêtre, raccourci global, première image noire, mesures. La CI publie l'exécutable Native AOT en artefact
+- [ ] Portage du shader GLSL du prototype en HLSL, branché sur `LauncherSession`
+- [ ] `Launcher.Windows` : applis du menu Démarrer, scénarios, presse-papiers, veille en jeu
+- [ ] Mesures finales sur la tour, README avec captures, première version
+
+`LauncherSession` porte déjà l'état de la scène (fermé, orbite, horizon). L'interface le lit et dessine, elle ne redéfinit pas ces règles.
