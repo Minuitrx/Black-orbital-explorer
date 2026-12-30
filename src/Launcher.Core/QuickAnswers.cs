@@ -23,6 +23,7 @@ public static partial class QuickAnswers
         Example("192.168.1.0/24 en /26", "Un réseau découpé en sous-réseaux"),
         Example("port 3389", "Un port connu, par son numéro ou son service"),
         Example("chmod 754", "Des droits Linux, en chiffres ou en lettres"),
+        Example("erreur 0x80070005", "Un code d'erreur Windows en clair, ou « http 503 »"),
         Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
         Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
         Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
@@ -38,7 +39,7 @@ public static partial class QuickAnswers
         query = query.Trim();
         if (query == "?" || query.Equals("aide", StringComparison.OrdinalIgnoreCase)) return s_help;
         return query.Length is 0 or > 64 ? []
-            : Subnet(query) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Number(query) ?? [];
+            : Subnet(query) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Number(query) ?? [];
     }
 
     /// <summary>« 192.168.1.10/26 » ou « 192.168.1.10 255.255.255.192 ».</summary>

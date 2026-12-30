@@ -55,6 +55,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 - **Un réseau à découper**, comme `192.168.1.0/24 en /26` : chaque sous-réseau avec sa plage.
 - **`port 3389`** ou **`port ldap`** : les ports connus, dans les deux sens.
 - **`chmod 754`** ou **`chmod rwxr-xr--`** : des droits Linux, dans les deux sens.
+- **`erreur 5`**, **`erreur 0x80070005`** ou **`http 503`** : le code en clair, avec le message de Windows. Connaît aussi les échecs d'ouverture de session (événement 4625), Windows Update, DISM et les plantages. Un code complet comme `0xC000006A` marche sans le mot `erreur`.
 - **`dans 45 jours`**, **`il y a 2 mois`** ou **`date 3/1/2027`** : la date, l'écart et le numéro de semaine.
 - **`ip`** : adresse, passerelle, DNS et MAC de ce PC, sans rien envoyer sur le réseau.
 - **`mdp`** ou **`mdp 20`** : un mot de passe aléatoire. Ni l'historique de Windows ni celui du lanceur ne le gardent.
