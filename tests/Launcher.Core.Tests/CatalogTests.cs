@@ -423,6 +423,15 @@ public class QuickAnswersTests
     }
 
     [Fact]
+    public void Un_long_message_se_lit_sur_deux_lignes_et_se_copie_en_entier()
+    {
+        const string message = "Le processus ne peut pas accéder au fichier car ce fichier est utilisé par un autre processus.";
+        var row = QuickAnswers.Error("erreur 32", _ => message)![0];
+        Assert.Equal(("Le processus ne peut pas accéder au", "fichier car ce fichier est utilisé par un autre processus.", message), (row.Name, row.Description, row.Value));
+        Assert.Equal(new string('x', 60), QuickAnswers.Error("erreur 32", _ => new string('x', 60))![0].Name);
+    }
+
+    [Fact]
     public void Un_code_complet_garde_ses_deux_ecritures() =>
         Assert.Equal(["Erreur non spécifiée", "0x80004005", "-2147467259"], QuickAnswers.Error("0x80004005", FakeWindows)!.Select(r => r.Value));
 
@@ -432,7 +441,7 @@ public class QuickAnswersTests
     [InlineData("erreur -1073741819", "planté")]
     [InlineData("0x800F081F", "/Source")]
     public void Les_codes_que_Windows_n_explique_pas_sont_connus(string query, string expected) =>
-        Assert.Contains(expected, QuickAnswers.Error(query, FakeWindows)![0].Name);
+        Assert.Contains(expected, QuickAnswers.Error(query, FakeWindows)![0].Value);
 
     [Fact]
     public void Un_code_web_se_lit_seul_ou_avec_celui_de_Windows()
@@ -440,7 +449,7 @@ public class QuickAnswersTests
         Assert.Equal("503 · Service indisponible", Assert.Single(QuickAnswers.Error("http 503", FakeWindows)!).Name);
         Assert.Equal("404 · Page introuvable", Assert.Single(QuickAnswers.Error("erreur 404", FakeWindows)!).Name);
         Assert.Equal(["Le profil utilisateur ne peut pas être chargé.", "500", "0x800701F4", "500 · Erreur interne du serveur"],
-            QuickAnswers.Error("erreur 500", FakeWindows)!.Select(r => r.Name));
+            QuickAnswers.Error("erreur 500", FakeWindows)!.Select(r => r.Value));
     }
 
     [Theory]
@@ -462,7 +471,7 @@ public class QuickAnswersTests
         if (!OperatingSystem.IsWindows()) return;
         var rows = QuickAnswers.For("erreur 0x80070005");
         Assert.Equal(3, rows.Count);
-        Assert.Equal(System.Runtime.InteropServices.Marshal.GetPInvokeErrorMessage(5).Trim(), rows[0].Name);
+        Assert.Equal(System.Runtime.InteropServices.Marshal.GetPInvokeErrorMessage(5).Trim(), rows[0].Value);
         Assert.Null(QuickAnswers.Error("erreur 0x8FFFFFF1", System.Runtime.InteropServices.Marshal.GetPInvokeErrorMessage));
     }
 

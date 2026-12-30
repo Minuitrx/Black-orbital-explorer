@@ -123,7 +123,8 @@ internal static class SceneText
 
     private static void DrawRow(TextPainter painter, SceneRow content, RectF row, float heat, float hover, float opacity)
     {
-        const float pillWidth = 86, pillHeight = 38, descriptionHeight = 20;
+        const float pillHeight = 38, descriptionHeight = 20;
+        var pillWidth = Math.Max(86, painter.Measure(content.Action, TextStyle.Bold, 15) + 32);
         var size = SceneLayout.RowSmall + (SceneLayout.RowLarge - SceneLayout.RowSmall) * heat;
         float nameHeight = size * 1.2f, column = row.Width - (pillWidth + 16) * heat;
         var top = row.Y + (row.Height - nameHeight - (descriptionHeight + 3) * heat) / 2;
