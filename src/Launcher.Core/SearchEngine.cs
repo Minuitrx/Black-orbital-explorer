@@ -2,6 +2,26 @@ namespace BlackOrbital.Core;
 
 public sealed record SearchResult(LauncherCommand Command, double Score);
 
+/// <summary>Des commandes dont les noms sont déjà simplifiés pour la recherche. Une longue liste se prépare hors du fil d'affichage.</summary>
+public sealed class SearchList
+{
+    public static readonly SearchList Empty = From([]);
+
+    internal readonly record struct Entry(LauncherCommand Command, string Key, string Name, ulong Letters);
+
+    internal Entry[] Entries { get; private init; } = [];
+    public int Count => Entries.Length;
+
+    public static SearchList From(IEnumerable<LauncherCommand> commands) => new()
+    {
+        Entries = commands.Select(c =>
+        {
+            string key = FuzzyMatcher.Normalize(c.Key), name = FuzzyMatcher.Normalize(c.Name);
+            return new Entry(c, key, name, FuzzyMatcher.LettersOf(key) | FuzzyMatcher.LettersOf(name));
+        }).ToArray()
+    };
+}
+
 /// <summary>Cherche dans les planètes, les actions, les applis, les fenêtres ouvertes et les fichiers.</summary>
 public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTracker usage, IReadOnlyList<LauncherCommand>? extras = null,
     WebSearch? web = null)
@@ -12,58 +32,68 @@ public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTr
     private const double WindowWeight = .95, FileWeight = .78;
     private const int MinFileQuery = 3;
 
-    private readonly record struct Entry(LauncherCommand Command, string Key, string Name);
-
-    private readonly Entry[] _commands = Prepare(planets.Concat(extras ?? []));
-    private Entry[] _apps = [], _windows = [], _files = [];
+    private readonly SearchList _commands = SearchList.From(planets.Concat(extras ?? []));
+    private SearchList _apps = SearchList.Empty, _windows = SearchList.Empty, _files = SearchList.Empty;
 
     /// <summary>Commandes posées sur l'orbite.</summary>
     public IReadOnlyList<LauncherCommand> Planets => planets;
 
     /// <summary>Remplace la liste des applis, quand le menu Démarrer vient d'être relu.</summary>
-    public void SetApps(IReadOnlyList<LauncherCommand> apps) => _apps = Prepare(apps);
+    public void SetApps(SearchList apps) => _apps = apps;
 
     /// <summary>Remplace la liste des fenêtres ouvertes.</summary>
-    public void SetWindows(IReadOnlyList<LauncherCommand> windows) => _windows = Prepare(windows);
+    public void SetWindows(SearchList windows) => _windows = windows;
 
     /// <summary>Remplace la liste des fichiers personnels.</summary>
-    public void SetFiles(IReadOnlyList<LauncherCommand> files) => _files = Prepare(files);
+    public void SetFiles(SearchList files) => _files = files;
 
     public IReadOnlyList<SearchResult> Search(string query, int limit = 7)
     {
         if (LauncherCommand.ForTerminal(query) is { } line) return [new(line, 200)];
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
+        var letters = FuzzyMatcher.LettersOf(typed);
         List<SearchResult> found = [], loose = [];
-        foreach (var entry in _commands) Add(entry, 1);
-        foreach (var entry in _apps) Add(entry, 1);
-        foreach (var entry in _windows) Add(entry, WindowWeight);
-        if (typed.Length >= MinFileQuery) foreach (var entry in _files) Add(entry, FileWeight);
+        Add(_commands, 1);
+        Add(_apps, 1);
+        Add(_windows, WindowWeight);
+        if (typed.Length >= MinFileQuery) Add(_files, FileWeight);
 
         // Des lettres éparpillées ne comptent que s'il n'y a rien de mieux : « mode » ne doit pas ramener tous les « module ».
         if (found.Count == 0) found = loose;
-        found.Sort(static (a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score)
-            : string.Compare(a.Command.Name, b.Command.Name, StringComparison.OrdinalIgnoreCase));
-        if (found.Count > limit) found.RemoveRange(limit, found.Count - limit);
         // Toujours en dernier, et jamais à la place d'un vrai résultat.
         if (found.Count < limit && web?.For(query) is { } onWeb) found.Add(new(onWeb, 0));
         return found;
 
-        void Add(Entry entry, double weight)
+        void Add(SearchList list, double weight)
         {
-            var (text, score) = Rank(typed, entry);
-            if (text > 0) (text < FuzzyMatcher.Contained ? loose : found).Add(new(entry.Command, score * weight));
+            foreach (ref readonly var entry in list.Entries.AsSpan())
+            {
+                if (!FuzzyMatcher.MayMatch(typed, letters, entry.Letters)) continue;
+                var (text, score) = Rank(typed, entry);
+                if (text > 0) Keep(text < FuzzyMatcher.Contained ? loose : found, entry.Command, score * weight);
+            }
         }
+
+        // Seules les meilleures lignes sont gardées, déjà dans l'ordre : trier des milliers de fichiers pour en montrer sept se verrait à 480 Hz.
+        void Keep(List<SearchResult> best, LauncherCommand command, double score)
+        {
+            var place = best.Count;
+            while (place > 0 && Before(command, score, best[place - 1])) place--;
+            if (place >= limit) return;
+            if (best.Count == limit) best.RemoveAt(limit - 1);
+            best.Insert(place, new(command, score));
+        }
+
+        static bool Before(LauncherCommand command, double score, SearchResult other) => score != other.Score ? score > other.Score
+            : string.Compare(command.Name, other.Command.Name, StringComparison.OrdinalIgnoreCase) < 0;
     }
 
-    private (double Text, double Score) Rank(string typed, Entry entry)
+    private (double Text, double Score) Rank(string typed, in SearchList.Entry entry)
     {
         // Le raccourci exact gagne toujours, même contre une appli très utilisée.
         if (entry.Key.Length > 0 && typed == entry.Key) return (200, 200);
         var text = Math.Max(FuzzyMatcher.ScoreNormalized(typed, entry.Key), FuzzyMatcher.ScoreNormalized(typed, entry.Name));
         return (text, text <= 0 ? 0 : text + MaxUsageBonus * (1 - Math.Exp(-usage.WeightOf(entry.Command.Id) / 5)));
     }
-
-    private static Entry[] Prepare(IEnumerable<LauncherCommand> commands) =>
-        commands.Select(c => new Entry(c, FuzzyMatcher.Normalize(c.Key), FuzzyMatcher.Normalize(c.Name))).ToArray();
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 
 namespace BlackOrbital.Core;
@@ -24,6 +25,8 @@ public static class FuzzyMatcher
     /// <summary>En dessous de ce score, les lettres sont dans l'ordre mais éparpillées.</summary>
     public const double Contained = 45;
 
+    private const int ShortestTypo = 5;
+
     /// <summary>Retourne 0 si rien ne correspond, 100 pour une égalité parfaite.</summary>
     public static double Score(string query, string target) => ScoreNormalized(Normalize(query), Normalize(target));
 
@@ -34,23 +37,26 @@ public static class FuzzyMatcher
         if (q == t) return 100;
 
         var coverage = Math.Min(1.0, (double)q.Length / t.Length);
-        if (t.StartsWith(q, StringComparison.Ordinal)) return 80 + 10 * coverage;
-
-        bool wordStart = false, initials = q.Length > 1;
-        var words = 0;
-        for (var i = 0; i < t.Length; i++)
-        {
-            if (IsSeparator(t[i]) || i > 0 && !IsSeparator(t[i - 1])) continue;
-            wordStart |= t.AsSpan(i).StartsWith(q, StringComparison.Ordinal);
-            if (words < q.Length) initials &= t[i] == q[words];
-            words++;
-        }
-        if (wordStart) return 65 + 10 * coverage;
-        if (initials && words >= q.Length) return 60;
-
-        if (t.Contains(q, StringComparison.Ordinal)) return Contained + 10 * coverage;
+        var at = t.IndexOf(q, StringComparison.Ordinal);
+        if (at == 0) return 80 + 10 * coverage;
+        for (var i = at; i > 0; i = t.IndexOf(q, i + 1, StringComparison.Ordinal))
+            if (IsWordStart(t, i)) return 65 + 10 * coverage;
+        if (q.Length > 1 && AreInitials(q, t)) return 60;
+        if (at > 0) return Contained + 10 * coverage;
         return q.Length < 3 ? 0 : Math.Max(Subsequence(q, t), Typo(q, t));
     }
+
+    /// <summary>Lettres présentes dans un texte, une par bit. Deux lettres peuvent partager un bit : c'est un premier tri, pas une réponse.</summary>
+    public static ulong LettersOf(string normalized)
+    {
+        var letters = 0UL;
+        foreach (var c in normalized) letters |= 1UL << (c & 63);
+        return letters;
+    }
+
+    /// <summary>Faux si <see cref="ScoreNormalized"/> donnerait 0 à coup sûr : il manque la première lettre, une autre, ou deux quand une faute est permise.</summary>
+    public static bool MayMatch(string typed, ulong typedLetters, ulong targetLetters) =>
+        (targetLetters & 1UL << (typed[0] & 63)) != 0 && BitOperations.PopCount(typedLetters & ~targetLetters) <= (typed.Length >= ShortestTypo ? 1 : 0);
 
     /// <summary>Place des lettres tapées dans le nom affiché, accents compris. Longueur 0 si elles n'y sont pas d'un bloc.</summary>
     public static (int Start, int Length) Find(string query, string name)
@@ -71,16 +77,31 @@ public static class FuzzyMatcher
         return first;
     }
 
+    private static bool IsWordStart(string text, int i) => !IsSeparator(text[i]) && (i == 0 || IsSeparator(text[i - 1]));
+
+    /// <summary>Vrai si la saisie est faite des premières lettres des mots : « vsc » pour « visual studio code ».</summary>
+    private static bool AreInitials(string q, string t)
+    {
+        var words = 0;
+        for (var i = 0; i < t.Length && words < q.Length; i++)
+        {
+            if (!IsWordStart(t, i)) continue;
+            if (t[i] != q[words]) return false; // presque toujours dès le premier mot
+            words++;
+        }
+        return words == q.Length;
+    }
+
     private static bool IsSeparator(char c) => c is ' ' or '-' or '_' or '.' or '\'';
 
     /// <summary>Une seule faute de frappe au début d'un mot : lettre changée, oubliée, en trop, ou deux lettres inversées.</summary>
     private static double Typo(string q, string t)
     {
-        if (q.Length < 5) return 0; // plus court, une faute rapproche trop de mots
-        for (var i = 0; i < t.Length; i++)
+        if (q.Length < ShortestTypo) return 0; // plus court, une faute rapproche trop de mots
+        // La première lettre doit être juste : sinon presque tout se ressemble.
+        for (var i = t.IndexOf(q[0]); i >= 0; i = i + 1 < t.Length ? t.IndexOf(q[0], i + 1) : -1)
         {
-            // La première lettre doit être juste : sinon presque tout se ressemble.
-            if (t[i] != q[0] || i > 0 && !IsSeparator(t[i - 1])) continue;
+            if (i > 0 && !IsSeparator(t[i - 1])) continue;
             ReadOnlySpan<char> typed = q, word = t.AsSpan(i);
             var same = typed.CommonPrefixLength(word);
             typed = typed[same..];
