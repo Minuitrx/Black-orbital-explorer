@@ -27,7 +27,7 @@ public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games
         }
         catch (JsonException e)
         {
-            return new(Hotkey.Default, GameGuard.Defaults, $"Réglages illisibles : {e.Message}");
+            return new(Hotkey.Default, GameGuard.Defaults, $"Réglages illisibles : {JsonProblem.InFile(e)}.");
         }
 
         var games = GameGuard.Defaults.Concat((file?.Jeux ?? []).Where(g => !string.IsNullOrWhiteSpace(g)).Select(g => g!)).ToList();
