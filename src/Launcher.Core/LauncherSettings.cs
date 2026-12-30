@@ -12,7 +12,7 @@ public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games
           // Exemples : "Ctrl+Alt+Espace", "Alt+F2". Pris en compte dès que tu enregistres et changes de fenêtre.
           "raccourci": "Alt+Espace",
 
-          // Noms de processus des autres jeux qui doivent mettre le lanceur en veille. Valorant y est toujours.
+          // Autres jeux qui doivent mettre le lanceur en veille, par le nom de leur .exe, comme "cs2.exe". Valorant y est toujours.
           "jeux": [],
 
           // Moteur de recherche, {0} est remplacé par ce que tu tapes. "" pour ne jamais proposer le web.

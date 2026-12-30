@@ -7,6 +7,7 @@ namespace BlackOrbital.App;
 internal static class AppFiles
 {
     private const long MaxJournalBytes = 256 * 1024;
+    private static readonly Lock s_journal = new();
 
     public static string SettingsPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name, "reglages.json");
@@ -101,18 +102,22 @@ internal static class AppFiles
         }
     }
 
+    /// <summary>Ajoute une ligne au journal, depuis n'importe quel fil : deux écritures en même temps en perdraient une.</summary>
     public static void Log(string message)
     {
-        try
+        lock (s_journal)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(JournalPath)!);
-            var file = new FileInfo(JournalPath);
-            if (file.Exists && file.Length > MaxJournalBytes) file.Delete();
-            File.AppendAllText(JournalPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}  {message}{Environment.NewLine}");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Le journal est un confort : le lanceur continue sans lui.
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(JournalPath)!);
+                var file = new FileInfo(JournalPath);
+                if (file.Exists && file.Length > MaxJournalBytes) file.Delete();
+                File.AppendAllText(JournalPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}  {message}{Environment.NewLine}");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Le journal est un confort : le lanceur continue sans lui.
+            }
         }
     }
 }
