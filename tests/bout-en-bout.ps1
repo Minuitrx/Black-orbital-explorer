@@ -408,10 +408,28 @@ try {
     Verifier ($app.WaitForExit(5000)) 'Le lanceur s''arrête proprement'
     Verifier (RaccourciLibre) 'Alt + Espace est libre après l''arrêt'
 
+    # MESURE TEMPORAIRE
+    foreach ($essai in 1..5) {
+        foreach ($mode in '--froid', '--prepare') {
+            $lus = Compter 'Fichiers personnels lus'
+            $app = Start-Process $Executable -ArgumentList '--discret', $mode -PassThru
+            Attendre { (Compter 'Fichiers personnels lus') -eq $lus + 1 } | Out-Null
+            Start-Sleep -Seconds 3
+            OuvrirScene | Out-Null
+            Appuyer $echap; Start-Sleep -Milliseconds 300
+            OuvrirScene | Out-Null
+            Appuyer $echap
+            $temps = @(Get-Content $journal -Encoding utf8 | Where-Object { $_ -like '*Ouverture *création*' } | Select-Object -Last 2)
+            Write-Host "MESURE $mode $($temps[0]) ### $($temps[1])"
+            [Natif]::PostMessage([Natif]::FindWindow('BlackOrbitalExplorer', [NullString]::Value), 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+            $app.WaitForExit(5000) | Out-Null
+        }
+    }
+
     # Comme au démarrage de Windows : rien ne s'affiche, mais tout est prêt.
     $ouvertures = Compter 'Ouverture '
     $app = Start-Process $Executable -ArgumentList '--discret' -PassThru
-    Verifier (Attendre { (Compter 'répétition en') -eq 1 }) 'Lancé avec Windows, le lanceur se prépare'
+    Verifier (Attendre { (Compter 'répétition en') -eq 6 }) 'Lancé avec Windows, le lanceur se prépare'
     $fenetre = [Natif]::FindWindow('BlackOrbitalExplorer', [NullString]::Value)
     Verifier ((Compter 'Ouverture ') -eq $ouvertures -and -not [Natif]::IsWindowVisible($fenetre)) 'Il ne montre rien'
     Verifier (OuvrirScene) 'Le premier Alt + Espace ouvre la scène'
