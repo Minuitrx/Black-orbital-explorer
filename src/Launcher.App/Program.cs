@@ -44,7 +44,7 @@ try
         return 1;
     }
     AppFiles.Log($"Prêt · version {AppVersion.Label} · raccourci {settings.Hotkey.Label} · mémoire privée {ProcessMeter.PrivateMegabytes():0.0} Mo");
-    if (args.Contains(StartupSetting.QuietOption)) { if (!args.Contains("--froid")) window.Rehearse(); }
+    if (args.Contains(StartupSetting.QuietOption)) window.Rehearse();
     else window.Open();
     window.Run();
     AppFiles.Log("Arrêt demandé.");
