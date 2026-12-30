@@ -169,8 +169,9 @@ try {
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '10.20.28.0/22' } 3) 'Entrée copie le réseau d''une adresse IP'
 
     Valider 'ip'
-    $adresses = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces().GetIPProperties().UnicastAddresses.Address.IPAddressToString)
-    Verifier (Attendre { $adresses -contains (Get-Clipboard -Raw) } 3) 'Entrée copie l''adresse IP du PC'
+    $adresses = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | ForEach-Object { $_.GetIPProperties().UnicastAddresses } | ForEach-Object { $_.Address.ToString() })
+    $copiee = Attendre { $adresses -contains (Get-Clipboard -Raw) } 3
+    Verifier $copiee "Entrée copie l'adresse IP du PC : $(Get-Clipboard -Raw) parmi $($adresses -join ', ')"
 
     Set-Clipboard 'premier'; Start-Sleep -Milliseconds 300
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
