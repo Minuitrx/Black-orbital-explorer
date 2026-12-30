@@ -26,10 +26,10 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     public IReadOnlyList<LauncherCommand> Planets => engine.Planets;
     public string Query { get; private set; } = "";
     public IReadOnlyList<SearchResult> Results { get; private set; } = [];
-    public LauncherCommand? Selected { get; private set; } = engine.Planets.FirstOrDefault();
+    public LauncherCommand? Selected { get; private set; } = Favorite(engine, usage);
 
     /// <summary>Dernière planète choisie. C'est elle qui forme l'horizon, même quand une appli est sélectionnée.</summary>
-    public LauncherCommand? SelectedPlanet { get; private set; } = engine.Planets.FirstOrDefault();
+    public LauncherCommand? SelectedPlanet { get; private set; } = Favorite(engine, usage);
     public decimal? Calculation { get; private set; }
 
     /// <summary>Réponses à copier, comme un sous-réseau. Elles prennent la place des résultats.</summary>
@@ -258,6 +258,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         SelectedRow = -1;
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
     }
+
+    /// <summary>Au démarrage, la planète la plus utilisée est devant. À égalité, la première.</summary>
+    private static LauncherCommand? Favorite(SearchEngine engine, UsageTracker usage) => engine.Planets.MaxBy(p => usage.WeightOf(p.Id));
 
     private static int Loop(int index, int count) => (index % count + count) % count;
 }

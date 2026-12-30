@@ -701,3 +701,35 @@ public class ClipboardSearchTests
     public void Des_arguments_ne_lancent_pas_un_jeu(string arguments, bool refused) =>
         Assert.Equal(refused, new GameGuard(GameGuard.Defaults).Mentions(arguments));
 }
+
+public class FirstLaunchTests
+{
+    [Fact]
+    public void La_planete_la_plus_utilisee_est_devant_au_demarrage()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var planets = new CommandCatalog([]).Planets;
+        Assert.True(usage.IsEmpty);
+        Assert.Equal(planets[0], new LauncherSession(new SearchEngine(planets, usage), usage).SelectedPlanet);
+        usage.Record("app:x.lnk");
+        usage.Record(planets[4].Id);
+        Assert.False(usage.IsEmpty);
+        var session = new LauncherSession(new SearchEngine(planets, usage), usage);
+        session.Show();
+        Assert.Equal((planets[4], planets[4]), (session.SelectedPlanet, session.Selected));
+    }
+
+    [Fact]
+    public void Un_usage_ancien_s_oublie()
+    {
+        var clock = new FakeClock();
+        var usage = new UsageTracker(clock);
+        usage.Record("file:/vieux.pdf");
+        for (var i = 0; i < 40; i++) usage.Record("val");
+        var json = usage.ToJson();
+        clock.Now += TimeSpan.FromDays(70);
+        var later = UsageTracker.FromJson(json, clock).ToJson();
+        Assert.DoesNotContain("vieux", later);
+        Assert.Contains("val", later);
+    }
+}

@@ -9,7 +9,11 @@ public sealed record UsageEntry(double Weight, DateTimeOffset UpdatedAt);
 public sealed class UsageTracker(TimeProvider clock)
 {
     private static readonly TimeSpan HalfLife = TimeSpan.FromDays(14);
+    private const double Forgotten = 0.05; // un seul lancement, vieux de deux mois
     private readonly Dictionary<string, UsageEntry> _entries = new(StringComparer.Ordinal);
+
+    /// <summary>Vrai tant que rien n'a été lancé.</summary>
+    public bool IsEmpty => _entries.Count == 0;
 
     public void Record(string id) => _entries[id] = new UsageEntry(WeightOf(id) + 1, clock.GetUtcNow());
 
@@ -37,6 +41,8 @@ public sealed class UsageTracker(TimeProvider clock)
             {
                 if (entry is not null && double.IsFinite(entry.Weight) && entry.Weight > 0) tracker._entries[id] = entry;
             }
+            // Un fichier ouvert une fois l'an dernier n'a pas à rester noté.
+            foreach (var id in tracker._entries.Keys.Where(id => tracker.WeightOf(id) < Forgotten).ToList()) tracker._entries.Remove(id);
         }
         catch (JsonException)
         {

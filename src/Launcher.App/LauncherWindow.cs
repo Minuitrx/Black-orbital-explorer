@@ -335,7 +335,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
         renderer.Begin(_constants);
         _text.Attach(renderer.Drawing, renderer.Brush);
-        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : _settingsNotice ?? _notice);
+        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : _settingsNotice ?? _notice ?? Welcome());
         renderer.End(capture);
         FramesDrawn++;
         _motionFrames++;
@@ -345,6 +345,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _slowestRate = Math.Min(_slowestRate, rate);
         _measures = $"{_openMeasures} · dernière animation {rate:0} images/s";
     }
+
+    /// <summary>Indice affiché en orbite tant que rien n'a jamais été lancé.</summary>
+    private string? Welcome() => !_isolated && _usage.IsEmpty && _session.Mode == SceneMode.Orbit ? "Tape ? pour voir tout ce qui marche" : null;
 
     /// <summary>Relance l'affichage. La scène s'arrêtera d'elle-même une fois stable.</summary>
     private void StartMotion()
