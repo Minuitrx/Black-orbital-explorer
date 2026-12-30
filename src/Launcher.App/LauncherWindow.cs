@@ -119,6 +119,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <summary>Contrôle automatique : taille imposée, indépendante de l'écran.</summary>
     public (int Width, int Height)? ForcedSize { get; set; }
 
+    /// <summary>Contrôle automatique : échelle d'affichage utilisée avec <see cref="ForcedSize"/>, 1.5 pour 150 %.</summary>
+    public float ForcedScale { get; set; } = 1;
+
     /// <summary>Contrôle automatique : anime même si Windows coupe les animations, pour mesurer la vraie scène.</summary>
     public bool ForceAnimations { get; set; }
 
@@ -253,6 +256,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     /// <summary>Contrôle automatique : comme la touche Entrée.</summary>
     public void Validate() => Launch();
+
+    /// <summary>Contrôle automatique : comme un clic, en pixels de l'écran.</summary>
+    public void ClickAt(int x, int y) => Handle(PInvoke.WM_LBUTTONDOWN, 0, y << 16 | x & 0xFFFF);
 
     public void PressEscape()
     {
@@ -451,7 +457,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         uint dpiX = 96, dpiY = 96;
         if (ForcedSize is null) PInvoke.GetDpiForMonitor(monitor, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, &dpiX, &dpiY).ThrowOnFailure();
         (_pixelWidth, _pixelHeight) = ForcedSize ?? (bounds.right - bounds.left, bounds.bottom - bounds.top);
-        _scale = dpiX / 96f;
+        _scale = ForcedSize is null ? dpiX / 96f : ForcedScale;
         return new(bounds.left, bounds.top, _pixelWidth, _pixelHeight);
     }
 
