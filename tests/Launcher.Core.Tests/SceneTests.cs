@@ -33,6 +33,27 @@ public class SceneTests
         for (var i = 0; i < 100; i++) Assert.False(_scene.Advance(Width, Height, 2, false));
     }
 
+    [Theory]
+    [InlineData(1280, 800, 1)]
+    [InlineData(1920, 1080, 1)]
+    [InlineData(2560, 1440, 1.333f)] // 27 pouces réglé à 100 %
+    [InlineData(1707, 960, 1)] // le même réglé à 150 % : Windows a déjà agrandi
+    [InlineData(3440, 1440, 1.333f)]
+    [InlineData(1440, 2560, 1)]
+    [InlineData(3840, 2160, 2)]
+    public void L_interface_grandit_avec_un_ecran_peu_agrandi(float width, float height, float expected) =>
+        Assert.Equal(expected, SceneLayout.Fit(width, height), .001f);
+
+    [Fact]
+    public void Une_liste_pleine_tient_entre_l_horizon_et_le_bas()
+    {
+        _session.Type("?");
+        Assert.Equal(LauncherSession.MaxRows, _session.Rows.Count);
+        Settle();
+        for (float height = 720; height <= 1440; height += 40)
+            Assert.True(SceneLayout.Row(1920, height, _scene, LauncherSession.MaxRows - 1).Bottom <= SceneLayout.Back(1920, height).Y, $"Trop bas à {height}");
+    }
+
     [Fact]
     public void S_arrete_en_moins_de_deux_secondes_a_480_images()
     {

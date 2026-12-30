@@ -165,7 +165,9 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
     {
         float radius = Bodies[i].z;
         if (radius < 0.5) continue;
-        if (!ringDone && Bodies[i].w < ringDepth)
+        // Une planète cache l'anneau qui la traverse sur tout son disque. Sur les côtés, il vient droit vers l'œil : d'où cette marge.
+        float front = Bodies[i].w - (States[i].y < 0.0 ? 0.0 : 1.5);
+        if (!ringDone && front < ringDepth)
         {
             color = lerp(color, ringColor, ringAmount);
             ringDone = true;

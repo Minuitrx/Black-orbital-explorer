@@ -142,7 +142,6 @@ internal sealed class SelfCheck(string folder, bool software)
         CheckEndurance(window);
 
         if (!software) return;
-        window.NoFit = true; CheckScale(window, 2560, 1440, 1, "avant"); window.NoFit = false; // TEMPORAIRE
         CheckScale(window, 2560, 1440, 1);
         CheckScale(window, 2560, 1440, 1.5f);
         CheckScale(window, 3840, 2160, 2);
@@ -180,7 +179,7 @@ internal sealed class SelfCheck(string folder, bool software)
     }
 
     /// <summary>Grand écran agrandi par Windows : la scène doit rester entière, et les clics tomber au bon endroit.</summary>
-    private void CheckScale(LauncherWindow window, int width, int height, float scale, string suffix = "")
+    private void CheckScale(LauncherWindow window, int width, int height, float scale)
     {
         var step = $"{width}x{height} à {scale * 100:0} %";
         window.ForcedSize = (width, height);
@@ -190,7 +189,7 @@ internal sealed class SelfCheck(string folder, bool software)
         Check(window.IsOpen && window.PixelSize == (width, height), $"La scène s'ouvre en {step}");
         if (!window.IsOpen) return;
         Settle(window, step);
-        var name = $"{width}-{scale * 100:0}{suffix}";
+        var name = $"{width}-{scale * 100:0}";
         var pixels = Capture(window, $"7-orbite-{name}");
         CheckVisible(pixels, window, step, window.Scene.Bodies[^1]);
         CheckBlack(pixels, window, step, bottomToo: true);

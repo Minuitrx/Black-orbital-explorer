@@ -19,7 +19,7 @@ public static class SceneLayout
     /// <param name="height">Hauteur, de même.</param>
     public static float Fit(float width, float height) => Math.Clamp(Math.Min(width / 1920, height / 1080), 1, 3);
 
-    public static float HorizonY(float height) => Math.Max(170, Math.Min(height * .305f, 250));
+    public static float HorizonY(float height) => Math.Clamp(height * .305f, 170, 330);
     public static float SearchSize(float width) => Math.Clamp(width * .04f, 30, 50);
     public static float TitleSize(float width) => Math.Clamp(width * .042f, 24, 52);
     public static float InsideTitleSize(float width) => Math.Clamp(width * .03f, 22, 34);
