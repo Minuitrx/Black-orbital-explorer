@@ -15,6 +15,15 @@ public sealed record LauncherCommand(
 {
     public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:", TerminalPrefix = "run:";
 
+    private readonly string? _verb;
+
+    /// <summary>Ce que fait la touche Entrée, en un mot. C'est le texte du bouton.</summary>
+    public string Verb
+    {
+        get => _verb ?? (IsWindow ? "Afficher" : IsTerminal ? "Exécuter" : IsLeaf && !IsApp ? "Ouvrir" : "Lancer");
+        init => _verb = value;
+    }
+
     /// <summary>Vrai pour une appli du menu Démarrer.</summary>
     public bool IsApp => Id.StartsWith(AppPrefix, StringComparison.Ordinal);
 
