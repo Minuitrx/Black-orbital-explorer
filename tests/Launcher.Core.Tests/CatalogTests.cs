@@ -286,8 +286,19 @@ public sealed class StorageTests : IDisposable
         Put("Riot Games/VALORANT/x.pak", 999);
         Put("Windows/System32/a.dll", 999);
         Put("Perso/x.bin", 40);
-        var programs = StorageScan.Weigh(ProgramFolders.Find(_root), default);
-        Assert.Equal([("Jeu A", 500L), ("Jeu B", 200L), ("Perso", 40L), ("Outil", 30L)], programs.Select(p => (Path.GetFileName(p.Path), p.Bytes)));
+        Put("Leger/x.bin", 5);
+        var steps = StorageScan.Weigh(ProgramFolders.Find(_root).Append(Path.Combine(_root, "disparu")), 10, TimeSpan.FromMilliseconds(20), default).ToList();
+        Assert.True(steps[^1].Complete);
+        Assert.All(steps.SkipLast(1), s => Assert.False(s.Complete));
+        Assert.Equal([("Jeu A", 500L), ("Jeu B", 200L), ("Perso", 40L), ("Outil", 30L)], steps[^1].Found.Select(p => (Path.GetFileName(p.Path), p.Bytes)));
+    }
+
+    [Fact]
+    public void Peser_s_arrete_quand_on_le_demande()
+    {
+        Put("Perso/x.bin", 40);
+        Assert.Throws<OperationCanceledException>(() =>
+            StorageScan.Weigh(ProgramFolders.Find(_root), 1, TimeSpan.FromMilliseconds(20), new CancellationToken(true)).ToList());
     }
 
     [Fact]
@@ -311,7 +322,7 @@ public sealed class StorageTests : IDisposable
         var scan = new StorageScan([new("/u/Downloads", 40 * go), new("/u/vide", 10)], [new("/u/Videos/film.mkv", 12 * go), new("/u/x.txt", 5)]);
         var items = new StorageReport("C:", 9 * go, 900 * go, 3 * go, scan, [new("/p/Gros Jeu", 60 * go), new("/p/Petit outil", go / 2)]).ToItems();
         Assert.Equal(["C: 9,0 Go libres sur 900 Go", "3,0 Go · Corbeille", "60 Go · Gros Jeu", "40 Go · Téléchargements", "12 Go · film.mkv"], items.Select(i => i.Name));
-        Assert.Equal("", new StorageReport("C:", go, go, 0, scan, null).ToItems()[1].Value);
+        Assert.Equal("", new StorageReport("C:", go, go, 0, scan, [], Complete: false).ToItems()[1].Value);
         Assert.Equal((StorageReport.EmptyTrash, StorageReport.InstalledApps, "/u/Videos/film.mkv"), (items[1].Value, items[2].Value, items[4].Value));
         Assert.Equal(3, new StorageReport("C:", 9 * go, 900 * go, 0, scan, []).ToItems().Count);
     }

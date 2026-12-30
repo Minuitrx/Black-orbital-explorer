@@ -4,11 +4,13 @@ namespace BlackOrbital.Core;
 /// <param name="Drive">Nom du disque, comme « C: ».</param>
 /// <param name="Trash">Taille de la corbeille.</param>
 /// <param name="Scan">Dossiers et fichiers personnels.</param>
-/// <param name="Programs">Dossiers d'applis et de jeux. Null tant qu'ils ne sont pas pesés.</param>
-public sealed record StorageReport(string Drive, long Free, long Total, long Trash, StorageScan Scan, IReadOnlyList<SizedEntry>? Programs)
+/// <param name="Programs">Dossiers d'applis et de jeux déjà pesés.</param>
+/// <param name="Complete">Faux tant qu'il reste des programmes à peser.</param>
+public sealed record StorageReport(string Drive, long Free, long Total, long Trash, StorageScan Scan, IReadOnlyList<SizedEntry> Programs, bool Complete = true)
 {
     public const string WindowsSettings = "ms-settings:storagesense", InstalledApps = "ms-settings:appsfeatures", EmptyTrash = "corbeille:vider";
-    private const long Noteworthy = 50L * 1024 * 1024, HeavyProgram = 1024L * 1024 * 1024;
+    public const long HeavyProgram = 1024L * 1024 * 1024;
+    private const long Noteworthy = 50L * 1024 * 1024;
 
     public static readonly IReadOnlyList<PlanetItem> Pending = [new("Mesure en cours…", "Quelques secondes selon le nombre de fichiers", "", "")];
 
@@ -27,7 +29,7 @@ public sealed record StorageReport(string Drive, long Free, long Total, long Tra
             return (Entry: f, Name: s_names.GetValueOrDefault(name, name), Description: "Dossier entier", Action: "Ouvrir", Target: f.Path);
         });
         // Un programme se désinstalle : effacer son dossier à la main laisserait Windows avec des restes.
-        var programs = (Programs ?? []).Where(p => p.Bytes >= HeavyProgram).Select(p => (Entry: p, Name: Path.GetFileName(p.Path), Description: "Appli ou jeu, à désinstaller depuis Windows", Action: "Ouvrir", Target: InstalledApps));
+        var programs = Programs.Where(p => p.Bytes >= HeavyProgram).Select(p => (Entry: p, Name: Path.GetFileName(p.Path), Description: "Appli ou jeu, à désinstaller depuis Windows", Action: "Ouvrir", Target: InstalledApps));
         var all = files.Concat(folders).Concat(programs).OrderByDescending(e => e.Entry.Bytes).ToList();
 
         // Le trait compare les lignes entre elles : la plus lourde va jusqu'au bout.
@@ -40,7 +42,7 @@ public sealed record StorageReport(string Drive, long Free, long Total, long Tra
         if (Trash > 0) items.Add(new($"{StorageScan.Format(Trash)} · Corbeille", "La vide, après confirmation de Windows", "Vider", EmptyTrash, Part(Trash)));
         foreach (var (entry, name, description, action, target) in all)
             items.Add(new($"{StorageScan.Format(entry.Bytes)} · {name}", description, action, target, Part(entry.Bytes)));
-        if (Programs is null) items.Insert(1, new("Applis et jeux : mesure en cours…", "Le reste est déjà juste en dessous", "", ""));
+        if (!Complete) items.Insert(1, new("Applis et jeux : mesure en cours…", "Le reste est déjà juste en dessous", "", ""));
         return items;
 
         float Part(long bytes) => (float)bytes / heaviest;

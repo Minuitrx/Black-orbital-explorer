@@ -522,7 +522,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
                         scan.Token.ThrowIfCancellationRequested();
                         _storage = items;
                     }
-                    AppFiles.Log($"{(report.Programs is null ? "Dossier personnel mesuré" : "Disque mesuré")} en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+                    var step = report.Complete ? "Disque mesuré" : report.Programs.Count == 0 ? "Dossier personnel mesuré" : $"{report.Programs.Count} gros programmes pesés";
+                    AppFiles.Log($"{step} en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
                     PInvoke.PostMessage(window, StorageReadyMessage, default, default);
                 }
             }

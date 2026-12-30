@@ -9,16 +9,18 @@ namespace BlackOrbital.Windows;
 public static unsafe class StorageProbe
 {
     private const int BiggestFiles = 12;
+    private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>Donne d'abord le dossier de l'utilisateur, puis le rapport complet : peser tous les programmes est plus long.</summary>
+    /// <summary>Donne d'abord le dossier de l'utilisateur, puis les programmes au fur et à mesure : les peser tous peut prendre des minutes.</summary>
     public static IEnumerable<StorageReport> Measure(CancellationToken stop)
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var drive = new DriveInfo(Path.GetPathRoot(profile)!);
         var report = new StorageReport(drive.Name.TrimEnd('\\'), drive.AvailableFreeSpace, drive.TotalSize, TrashSize(),
-            StorageScan.Run(profile, BiggestFiles, stop), null);
+            StorageScan.Run(profile, BiggestFiles, stop), [], Complete: false);
         yield return report;
-        yield return report with { Programs = StorageScan.Weigh(ProgramFolders.Find(drive.Name), stop) };
+        foreach (var (found, complete) in StorageScan.Weigh(ProgramFolders.Find(drive.Name), StorageReport.HeavyProgram, s_patience, stop))
+            yield return report with { Programs = found, Complete = complete };
     }
 
     private static long TrashSize()

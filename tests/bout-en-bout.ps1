@@ -281,10 +281,12 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin'), [byte[]]::new(300MB))
     Valider 'clean'
     Verifier (Attendre { (Compter 'Dossier personnel mesuré') -eq 1 } 30) 'La planète clean mesure le dossier personnel'
-    Verifier (Attendre { (Compter 'Disque mesuré') -eq 1 } 240) 'Elle pèse ensuite les applis et les jeux'
+    # Le disque du runner contient des centaines de milliers de petits fichiers : la fin peut prendre plusieurs minutes.
+    Verifier (Attendre { (Compter 'gros programmes pesés') -ge 1 -or (Compter 'Disque mesuré') -eq 1 } 60) 'Elle montre ensuite les applis et les jeux au fur et à mesure'
     Start-Sleep -Milliseconds 600
     Photographier 'ecran-stockage'
     Appuyer $echap; Appuyer $echap
+    Verifier (Attendre { (Compter 'Mesure du disque arrêtée') + (Compter 'Disque mesuré') -ge 1 } 5) 'Fermer la scène arrête la mesure'
     Verifier (Test-Path (Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin')) 'Mesurer ne supprime rien'
 
     Valider 'zorgl'
