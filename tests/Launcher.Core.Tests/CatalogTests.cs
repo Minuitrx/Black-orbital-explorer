@@ -131,7 +131,7 @@ public class SessionContentTests
     public SessionContentTests()
     {
         _engine = new(new CommandCatalog([]).Planets, _usage);
-        _engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
+        _engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", "s.lnk")])));
         _session = new(_engine, _usage, c => c.Key == "clip" ? _clips.Select(PlanetItem.FromClipboard).ToList() : null);
         _session.Show();
     }
@@ -684,8 +684,8 @@ public sealed class FileIndexTests : IDisposable
     public void Une_appli_passe_avant_un_fichier_du_meme_nom()
     {
         var engine = new SearchEngine(new CommandCatalog([]).Planets, new UsageTracker(new FakeClock()));
-        engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
-        engine.SetFiles([new("file:/m/Spotify", "", "Spotify"), new("file:/m/rapport.pdf", "", "rapport.pdf")]);
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", "s.lnk")])));
+        engine.SetFiles(SearchList.From([new("file:/m/Spotify", "", "Spotify"), new("file:/m/rapport.pdf", "", "rapport.pdf")]));
         Assert.Equal(["app:s.lnk", "file:/m/Spotify"], engine.Search("spotify").Select(r => r.Command.Id));
         Assert.DoesNotContain(engine.Search("ra"), r => r.Command.IsFile);
         Assert.Single(engine.Search("rapport"));
@@ -707,8 +707,8 @@ public class WindowTests
         var usage = new UsageTracker(new FakeClock());
         var catalog = new CommandCatalog([]);
         var engine = new SearchEngine(catalog.Planets, usage);
-        engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
-        engine.SetWindows([LauncherCommand.ForWindow(-42, "Spotify", "Spotify"), LauncherCommand.ForWindow(7, "Devis Martin - Word", "WINWORD")]);
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", "s.lnk")])));
+        engine.SetWindows(SearchList.From([LauncherCommand.ForWindow(-42, "Spotify", "Spotify"), LauncherCommand.ForWindow(7, "Devis Martin - Word", "WINWORD")]));
         Assert.Equal(["app:s.lnk", "win:-42"], engine.Search("spotify").Select(r => r.Command.Id));
 
         var session = new LauncherSession(engine, usage);
@@ -720,7 +720,7 @@ public class WindowTests
         Assert.Equal(new CommandAction.SwitchTo(-42), catalog.ActionOf(LauncherCommand.ForWindow(-42, "x", "y")));
         Assert.DoesNotContain("win:", usage.ToJson());
 
-        engine.SetWindows([]);
+        engine.SetWindows(SearchList.From([]));
         Assert.DoesNotContain(engine.Search("devis"), r => r.Command.IsWindow);
     }
 }
@@ -772,7 +772,7 @@ public class LooseMatchTests
     public void Des_lettres_eparpillees_ne_servent_qu_en_dernier_recours()
     {
         var engine = new SearchEngine(new CommandCatalog([]).Planets, new UsageTracker(new FakeClock()));
-        engine.SetApps(AppCatalog.Build([new("Python Module Docs", "p.lnk"), new("Visual Studio", "v.lnk")]));
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Python Module Docs", "p.lnk"), new("Visual Studio", "v.lnk")])));
         Assert.DoesNotContain(engine.Search("mode"), r => r.Command.IsApp);
         Assert.Equal("app:v.lnk", engine.Search("vsual")[0].Command.Id);
     }
