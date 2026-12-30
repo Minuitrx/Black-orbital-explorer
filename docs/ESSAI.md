@@ -1,0 +1,54 @@
+# Essai sur la tour
+
+Une vingtaine de minutes, dans cet ordre. Garde cette page ouverte sur ton téléphone.
+
+La CI a déjà joué les étapes marquées « déjà vu en CI », mais sans carte graphique, sur un seul petit écran, en anglais et avec un faux Valorant. Tout le reste est neuf.
+
+## 1. Mesurer, sans aucun jeu ouvert
+
+- [ ] Télécharge l'artefact **BlackOrbital** de la dernière compilation verte de `main`, puis décompresse-le dans un dossier à toi, comme `C:\Outils`.
+- [ ] Au lancement, Windows peut prévenir que l'éditeur est inconnu : l'exécutable n'est pas signé.
+- [ ] Dans un terminal ouvert dans ce dossier :
+
+```powershell
+.\BlackOrbital.exe --controle rapport
+```
+
+La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : changer de fenêtre la ferme.
+
+- [ ] Garde `rapport\rapport.txt`. À regarder : `RÉSULTAT : CONFORME`, la carte graphique (`RX 6800`), l'ouverture (objectif : moins de 50 ms) et la mémoire fermée (objectif : moins de 40 Mo).
+
+## 2. L'écran
+
+- [ ] Lance `BlackOrbital.exe`. Le fond est vraiment noir : dans une pièce sombre, les pixels de l'OLED sont éteints hors des planètes.
+- [ ] `F3`, puis deux fois une flèche, en laissant la scène se poser entre les deux : la dernière animation affichée doit approcher de 480 images/s.
+- [ ] Fais défiler les planètes. Rien ne saccade et aucun texte ne se chevauche.
+- [ ] Si tu as deux écrans : la scène s'ouvre sur celui de la fenêtre active.
+
+## 3. L'usage
+
+- [ ] `Alt + Espace` ouvre et ferme (déjà vu en CI).
+- [ ] Tape le nom d'une appli à toi, puis d'une appli du Microsoft Store. Les deux se lancent.
+- [ ] `Ctrl + Maj + Entrée` sur une appli : Windows demande l'autorisation d'administrateur.
+- [ ] `lock`, `wifi` et `gpedit` font ce qu'ils disent. `gpedit` n'apparaît pas sur Windows Famille.
+- [ ] Copie un mot de passe depuis ton gestionnaire, puis tape `clip` : il ne doit pas y être.
+- [ ] `clean` : la mesure se remplit peu à peu, sans ralentir le PC.
+- [ ] `erreur 5` : le message est en français.
+- [ ] Clic droit sur l'icône, **Démarrer avec Windows**, puis redémarre. Rien ne s'affiche, et `Alt + Espace` marche.
+
+## 4. Valorant, en dernier
+
+À faire en partie personnalisée, pas en classé. Le lanceur ne touche jamais au jeu, mais je n'ai pas pu l'essayer avec le vrai Vanguard.
+
+- [ ] Ouvre la scène, tape `val`, `Entrée` : Valorant se lance par son raccourci Riot.
+- [ ] L'icône dit « En veille : un jeu tourne » dès que la fenêtre du jeu est là.
+- [ ] En jeu, `Alt + Espace` n'ouvre rien.
+- [ ] Quitte le jeu, puis change de fenêtre : `Alt + Espace` remarche.
+- [ ] Au moindre message de Vanguard, clic droit sur l'icône, **Quitter**, et envoie-moi le message exact.
+
+## 5. Ce que tu m'envoies
+
+- `rapport\rapport.txt`
+- Le journal : tape `journal` dans le lanceur. Il ne contient ni ce que tu tapes ni ce que tu copies, mais il cite les applis, fichiers et scénarios lancés : relis-le avant de l'envoyer.
+- Une phrase par case ratée.
+- Ce que doivent lancer Metacraft et Build : leurs planètes sont encore vides.

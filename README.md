@@ -15,6 +15,7 @@ Lanceur Windows personnel. `Alt + Espace` ouvre la scène, quelques lettres suff
 | ![Réponse à une adresse IP avec son masque](docs/captures/reseau.jpg) | ![Plus gros fichiers et dossiers](docs/captures/stockage.jpg) |
 
 - [Brief complet](docs/BRIEF.md)
+- [Fiche d'essai sur un vrai PC](docs/ESSAI.md)
 - [Prototype de la scène](docs/prototype/Fusion.dc.html)
 
 ## Télécharger
