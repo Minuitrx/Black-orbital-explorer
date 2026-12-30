@@ -228,6 +228,8 @@ try {
     Appuyer 0x11, 0x56
     Appuyer $entree
     Verifier (Attendre { (Test-Path "$traces/terminal.txt") -and (Get-Content "$traces/terminal.txt" -Raw).Trim() -eq 'qzxmot du terminal' }) 'Une commande tapée se lance, guillemets compris'
+    # Remet ce texte en tête de l'historique : le contrôle « rien n'a été écouté pendant le jeu » le cherche plus bas.
+    Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
 
     Valider 'argu'
     Verifier (Attendre { Test-Path "$traces/args.txt" }) 'Un scénario donne des arguments à une appli'
