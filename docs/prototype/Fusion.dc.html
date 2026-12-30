@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fusion, Orbite et Horizon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Krona+One&display=swap">
+<style>
+body{margin:0;background:#000}
+a{color:#fff}a:hover{color:#ccc}
+input::placeholder{color:#c4c4c4;opacity:1}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+</helmet>
+<div ref="{{ setRoot }}" style="position: relative; height: 100vh; min-height: 600px; box-sizing: border-box; overflow: hidden; background: #000; color: #fff; font-family: 'Hanken Grotesk', sans-serif">
+  <canvas ref="{{ setCv }}" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"></canvas>
+
+  <div style="position: absolute; inset: 0">
+    <sc-for list="{{ planets }}" as="r" hint-placeholder-count="7">
+      <button ref="{{ r.ref }}" onClick="{{ r.pick }}" aria-label="{{ r.name }}" aria-pressed="{{ r.on }}" style="position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #d0d0d0; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; cursor: pointer">
+        <span style="position: absolute; left: 50%; top: 0; white-space: nowrap">{{ r.key }}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div ref="{{ setBar }}" style="position: absolute; left: 0; top: 0; width: 100%; box-sizing: border-box; padding: 0 20px; display: flex; justify-content: center; pointer-events: none">
+    <input aria-label="Rechercher une commande" value="{{ q }}" onChange="{{ type }}" onKeyDown="{{ keys }}" placeholder="Que veux-tu faire ?" autocomplete="off" spellcheck="false" style="pointer-events: auto; width: 100%; max-width: 760px; text-align: center; background: transparent; border: 0; outline: 0; padding: 0; color: #fff; caret-color: #fff; font-family: 'Hanken Grotesk', sans-serif; font-weight: 300; font-size: clamp(30px, 4vw, 50px); letter-spacing: -0.02em; line-height: 1.25">
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 0 20px clamp(28px, 5.5vh, 46px); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; opacity: {{ orbOp }}; visibility: {{ orbVis }}; transition: opacity .2s">
+    <h1 style="margin: 0; font-family: 'Krona One', sans-serif; font-weight: 400; font-size: clamp(24px, 4.2vw, 52px); letter-spacing: -0.04em; line-height: 1.15; text-wrap: balance">{{ name }}</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 1.4; color: #b4b4b4">{{ desc }}</p>
+    <div style="display: flex; gap: 12px; margin-top: 10px">
+      <button onClick="{{ go }}" style="min-height: 48px; padding: 0 28px; border: 0; border-radius: 99px; background: {{ c }}; color: #000; font-family: 'Hanken Grotesk', sans-serif; font-size: 17px; font-weight: 600; cursor: pointer; transition: background .25s">{{ cta }}</button>
+      <button onClick="{{ dive }}" style="min-height: 48px; padding: 0 26px; border: 1px solid #5c5c5c; border-radius: 99px; background: #000; color: #fff; font-family: 'Hanken Grotesk', sans-serif; font-size: 17px; font-weight: 500; cursor: pointer">Explorer</button>
+    </div>
+  </div>
+
+  <main ref="{{ setPane }}" style="position: absolute; left: 0; right: 0; bottom: 0; top: 290px; display: flex; flex-direction: column; align-items: center; opacity: {{ horOp }}; visibility: {{ horVis }}; transition: opacity .28s; pointer-events: none">
+    <div style="pointer-events: auto; width: 100%; max-width: 600px; box-sizing: border-box; padding: 0 20px; display: flex; flex-direction: column; gap: 2px">
+      <sc-if value="{{ inside }}" hint-placeholder-val="{{ false }}">
+        <h2 style="margin: 0; font-family: 'Krona One', sans-serif; font-weight: 400; font-size: clamp(22px, 3vw, 34px); letter-spacing: -0.04em; line-height: 1.2">{{ name }}</h2>
+        <p style="margin: 6px 0 14px; font-size: 16px; line-height: 1.4; color: #b4b4b4">{{ desc }}</p>
+        <sc-for list="{{ subs }}" as="u" hint-placeholder-count="3">
+          <button onClick="{{ u.pick }}" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 54px; padding: 6px 0; border: 0; border-top: 1px solid #242424; background: transparent; color: #fff; text-align: left; font-family: 'Hanken Grotesk', sans-serif; font-size: 19px; font-weight: 500; cursor: pointer">
+            <span>{{ u.name }}</span><span style="flex: none; font-size: 15px; color: {{ c }}">{{ u.state }}</span>
+          </button>
+        </sc-for>
+      </sc-if>
+      <sc-if value="{{ calc }}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 0; text-align: center; font-family: 'Krona One', sans-serif; font-size: clamp(48px, 9vw, 104px); letter-spacing: -0.04em; line-height: 1.15; overflow-wrap: anywhere">{{ result }}</p>
+        <button onClick="{{ copy }}" style="align-self: center; min-height: 48px; padding: 0 20px; border: 0; background: transparent; color: #b4b4b4; font-family: 'Hanken Grotesk', sans-serif; font-size: 17px; cursor: pointer">{{ copyText }}</button>
+      </sc-if>
+      <sc-if value="{{ search }}" hint-placeholder-val="{{ false }}">
+        <sc-for list="{{ rows }}" as="r" hint-placeholder-count="3">
+          <button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="display: flex; align-items: center; gap: 16px; width: 100%; min-height: {{ r.h }}; padding: 6px 0; background: transparent; border: 0; text-align: left; color: {{ r.ink }}; font-family: 'Hanken Grotesk', sans-serif; cursor: pointer; transition: min-height .18s ease-out, color .18s">
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+              <span style="font-size: {{ r.size }}; font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; transition: font-size .18s ease-out">{{ r.name }}</span>
+              <sc-if value="{{ r.on }}" hint-placeholder-val="{{ false }}"><span style="font-size: 15px; line-height: 1.35; color: #b4b4b4">{{ r.desc }}</span></sc-if>
+            </span>
+            <sc-if value="{{ r.on }}" hint-placeholder-val="{{ false }}"><span style="flex: none; padding: 9px 16px; border-radius: 99px; background: {{ r.c }}; color: #000; font-size: 15px; font-weight: 600">{{ r.cta }}</span></sc-if>
+          </button>
+        </sc-for>
+      </sc-if>
+      <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 12px 0; font-size: 18px; color: #b4b4b4; text-align: center">Rien à ce nom. Essaie dev, val ou 45*1.2.</p>
+      </sc-if>
+    </div>
+    <button onClick="{{ back }}" style="pointer-events: auto; margin: auto 0 18px; min-height: 48px; padding: 0 22px; border: 0; background: transparent; color: #b4b4b4; font-family: 'Hanken Grotesk', sans-serif; font-size: 16px; cursor: pointer">Revenir en orbite</button>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+const FS = `precision highp float;
+uniform vec2 r; uniform vec2 ct; uniform float S; uniform float s; uniform float k; uniform float rot; uniform float F; uniform float m; uniform float fx;
+uniform vec3 ro; uniform vec3 fw; uniform vec3 up; uniform vec3 acc;
+uniform vec4 P[8]; uniform vec3 C[8]; uniform vec3 E[8]; uniform vec4 Q[8];
+float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+  mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){return vn(p)*.5+vn(p*2.1)*.27+vn(p*4.3)*.15+vn(p*8.7)*.08;}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,r.y-gl_FragCoord.y)/s; float W=r.x/s;
+  vec2 uv=(p-ct)/S; uv.y=-uv.y;
+  vec3 rd=normalize(vec3(uv.x,0.,0.)+uv.y*up+F*fw);
+  vec3 col=vec3(0.);
+  float tr=-ro.y/rd.y, zr=1e5, ra=0.; vec3 rc=mix(acc,vec3(1.),.25);
+  if(tr>0.){vec3 g=ro+rd*tr;float q=abs(length(g.xz)-3.);float wd=tr*2.2/(S*F*s);
+    ra=(smoothstep(wd*1.6,0.,q)*.75+exp(-q/.10)*.16)*mix(.18,1.,smoothstep(-3.6,3.2,g.z))*(1.-smoothstep(0.,.45,m));
+    zr=tr*dot(rd,fw);}
+  bool done=false; float cov=0.;
+  vec3 L=normalize(vec3(-.62,.72,.60));
+  float x=p.x-fx;
+  float a=exp(-pow(x/(W*.36),2.)), b=exp(-pow(x/(W*.07+34.),2.));
+  for(int i=0;i<8;i++){
+    float R=P[i].z; if(R<.5) continue;
+    if(!done&&P[i].w<zr){col=mix(col,rc,ra);done=true;}
+    vec2 o=(p-P[i].xy); float d=length(o)-R;
+    float hot=Q[i].x, dim=Q[i].y, gw=Q[i].z;
+    float u=max(d,0.);
+    float outside=smoothstep(-.6,.6,d);
+    if(d>-.6&&dim>0.){
+      col+=C[i]*exp(-u/(R*(.17+.10*hot)))*(.12+.42*hot)*dim*(1.-gw)*outside;
+      if(gw>.001){
+        vec3 g=E[i]*exp(-u/88.)*.62*a+C[i]*exp(-u/26.)*.85*a+mix(C[i],vec3(1.),.75)*exp(-u/6.)*.75*b;
+        col+=g*gw*outside*(1.-.9*cov);
+      }
+    }
+    float al=clamp(-d*s+.5,0.,1.);
+    if(al>0.){
+      vec3 cc=vec3(0.);
+      if(gw<.999){
+        vec2 xy=vec2(o.x,-o.y)/R; vec3 n=vec3(xy,sqrt(max(1.-dot(xy,xy),0.)));
+        float df=dot(n,L), lit=smoothstep(-.22,.95,df), fr=pow(1.-n.z,3.2);
+        if(dim<0.){ cc=acc*fr*(.35+1.1*smoothstep(-.4,.9,df))*(1.-smoothstep(0.,.5,m)); }
+        else{
+          float t=rot*.8+Q[i].w*1.7; vec3 q=vec3(n.x*cos(t)-n.z*sin(t),n.y*.94+n.x*.3,n.x*sin(t)+n.z*cos(t));
+          float wv=fb(q*2.4+7.3*E[i]); float bd=smoothstep(.28,.70,fb(vec3(q.x*1.1,q.y*5.2+wv*2.6,q.z*1.1)+C[i]*9.));
+          vec3 base=mix(E[i]*.8,C[i],bd); base=mix(base,vec3(1.),smoothstep(.78,1.,bd)*.35);
+          cc=(base*lit*1.25+C[i]*fr*(.25+.9*lit)+vec3(1.)*pow(max(dot(reflect(vec3(0.,0.,-1.),n),L),0.),26.)*.32)*dim;
+        }
+      }
+      if(gw>.001){
+        float dp=max(-d,0.);
+        vec3 z=C[i]*exp(-dp/9.)*.24*a;
+        if(dp<130.){ float tx=smoothstep(.36,.72,fb(vec3(x*.012+Q[i].w*9.,sqrt(dp)*.62,Q[i].w*3.+rot*.5)));
+          z+=mix(E[i],C[i],tx)*tx*exp(-dp/30.)*.62*a; }
+        cc=mix(cc,z,gw);
+      }
+      col=mix(col,cc,al); if(dim>0.) cov=mix(max(cov,al*(1.-gw)),0.,al*gw);
+    }
+    if(gw>.001) col+=mix(C[i],vec3(1.),b*.95)*exp(-abs(d)/1.2)*(.14+.55*a+.9*b)*gw;
+  }
+  if(!done) col=mix(col,rc,ra);
+  col*=k; col=max(col-.012,0.);
+  col+=(h31(vec3(gl_FragCoord.xy,1.))-.5)/170.*step(.004,max(col.r,max(col.g,col.b)));
+  gl_FragColor=vec4(col,1.);
+}`;
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t;
+const calcul = (src) => {
+  const t = src.replace(/,/g, '.').replace(/x/gi, '*').replace(/\s/g, '');
+  if (!/^[\d.+\-*/()]+$/.test(t) || !/\d[+\-*/]+\(?-?[\d.]/.test(t)) return null;
+  let i = 0;
+  const atom = () => {
+    if (t[i] === '-') { i++; return -atom(); }
+    if (t[i] === '(') { i++; const v = sum(); i++; return v; }
+    const n = /^[\d.]+/.exec(t.slice(i)); if (!n) return NaN;
+    i += n[0].length; return Number(n[0]);
+  };
+  const prod = () => { let v = atom(); while (t[i] === '*' || t[i] === '/') { const o = t[i++], w = atom(); v = o === '*' ? v * w : v / w; } return v; };
+  const sum = () => { let v = prod(); while (t[i] === '+' || t[i] === '-') { const o = t[i++], w = prod(); v = o === '+' ? v + w : v - w; } return v; };
+  const v = sum();
+  return i >= t.length && isFinite(v) ? Number(v.toPrecision(10)).toLocaleString('fr-FR', { maximumFractionDigits: 6 }) : null;
+};
+class Component extends DCLogic {
+  state = { q: '', sel: 'meta', ran: '', deep: false };
+  all = [
+    { key: 'meta', name: 'METACRAFT', desc: 'Ouvre ton launcher et le serveur', c: '#19ff8c', e: '#0077b3', z: .50, subs: ['Jouer', 'Ouvrir le dossier du mod', 'Voir l’état du serveur'] },
+    { key: 'val', name: 'Valorant', desc: 'Ferme le superflu, puis lance le jeu', c: '#ff3355', e: '#b0007d', z: .58, subs: ['Lancer le jeu', 'Passer l’écran à 480 Hz', 'Fermer les applis en fond'] },
+    { key: 'dev', name: 'Mode dev', desc: 'Éditeur, terminal et GitHub d’un coup', c: '#3d9bff', e: '#4a22e0', z: .55, subs: ['Ouvrir l’éditeur', 'Ouvrir le terminal', 'Voir mes dépôts GitHub'] },
+    { key: 'build', name: 'Compiler', desc: 'Lance le build, montre les erreurs ici', c: '#ff8a1f', e: '#d01545', z: .42, subs: ['Compiler le projet', 'Lancer les tests', 'Revoir les dernières erreurs'] },
+    { key: 'clip', name: 'Presse-papiers', desc: 'Tes derniers copiés, prêts à recoller', c: '#b47aff', e: '#c015a8', z: .46, subs: ['Recoller le dernier', 'Parcourir l’historique', 'Tout effacer'] },
+    { key: 'clean', name: 'Libérer de l’espace', desc: 'Montre ce qui pèse, supprime après ton accord', c: '#ffe224', e: '#e06000', z: .36, subs: ['Analyser le disque', 'Trouver les gros fichiers', 'Vider les caches'] },
+    { key: 'focus', name: 'Mode focus', desc: 'Discord fermé, musique lancée', c: '#1ff0ff', e: '#0a55e0', z: .40, subs: ['Fermer Discord', 'Lancer la musique', 'Couper les notifications'] }
+  ];
+  btn = {}; v = {}; rot = -1.4; k = 0; kGoal = 1; m = 0; acc = hex('#19ff8c'); fx = null;
+  setRoot = (el) => { this.root = el; };
+  setCv = (el) => { this.cv = el; };
+  setBar = (el) => { this.bar = el; };
+  setPane = (el) => { this.pane = el; };
+  refs = Object.fromEntries(this.all.map((r) => [r.key, (el) => { this.btn[r.key] = el; }]));
+  list(q) {
+    const t = q.trim().toLowerCase();
+    return this.all.filter((r) => !t || (r.key + ' ' + r.name).toLowerCase().includes(t));
+  }
+  isDeep() { return this.state.deep || this.state.q.trim() !== ''; }
+  componentDidMount() {
+    const gl = this.cv && this.cv.getContext('webgl', { preserveDrawingBuffer: true, antialias: false });
+    if (!gl) return;
+    this.gl = gl;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(p); gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(p, 'a');
+    gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    this.u = {};
+    ['r', 'ct', 'S', 's', 'k', 'rot', 'F', 'm', 'fx', 'ro', 'fw', 'up', 'acc', 'P', 'C', 'E', 'Q'].forEach((n) => { this.u[n] = gl.getUniformLocation(p, n); });
+    this.mq = matchMedia('(prefers-reduced-motion: reduce)');
+    this.obs = new ResizeObserver(() => this.kick());
+    this.obs.observe(this.root);
+    this.kick();
+  }
+  componentDidUpdate() { this.kick(); }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); clearTimeout(this.to); if (this.obs) this.obs.disconnect(); }
+  kick() { if (this.gl && !this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); } }
+  frame = (now) => {
+    this.raf = 0;
+    const dt = Math.min(50, now - this.last); this.last = now;
+    const still = this.mq.matches;
+    const f = still ? 1 : 1 - Math.exp(-dt / 150);
+    const W = this.root.clientWidth, H = this.root.clientHeight;
+    if (!W || !H) return;
+    const s = Math.min(window.devicePixelRatio || 1, W > 900 ? 1.5 : 2);
+    const pw = Math.round(W * s), ph = Math.round(H * s);
+    if (this.cv.width !== pw || this.cv.height !== ph) { this.cv.width = pw; this.cv.height = ph; }
+    let gap = 0;
+    const ease = (now, goal, unit) => { const v = now + (goal - now) * f; gap = Math.max(gap, Math.abs(goal - v) / (unit || 1)); return v; };
+    const n = this.all.length, idx = this.all.findIndex((r) => r.key === this.state.sel);
+    const turn = (((-idx * TAU / n - this.rot + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+    this.rot += turn * f; gap = Math.max(gap, Math.abs(turn));
+    this.m = ease(this.m, this.isDeep() ? 1 : 0); this.k = ease(this.k, this.kGoal);
+    const m = this.m;
+    const target = hex(this.all[idx].c);
+    for (let i = 0; i < 3; i++) this.acc[i] = ease(this.acc[i], target[i]);
+    const fx = W / 2 + Math.min(this.state.q.length * Math.min(13, W * .02), W * .3);
+    this.fx = ease(this.fx === null ? W / 2 : this.fx, fx, 60);
+    const hy = Math.max(170, Math.min(H * .305, 250)), BR = Math.max(W * 1.05, 560);
+    const barH = this.bar.offsetHeight;
+    this.bar.style.transform = 'translateY(' + mix(Math.max(26, H * .055), hy - barH - 34, m) + 'px)';
+    this.pane.style.top = hy + 48 + 'px';
+    const ro = [0, 2.1, 8.5], len = Math.hypot(2.2, 8.5), F = 1.9;
+    const fw = [0, -2.2 / len, -8.5 / len], up = [0, 8.5 / len, -2.2 / len];
+    const S = Math.min(W * .56, H * .54), cx = W / 2, cy = H * (W < 600 ? .43 : .385);
+    const ok = new Set(this.list(this.state.q).map((r) => r.key));
+    const moon = Math.max(9, Math.min(W * .013, 16));
+    const proj = (q, size) => {
+      const y = q[1] - ro[1], z = q[2] - ro[2], t = y * fw[1] + z * fw[2];
+      return { x: cx + S * F * q[0] / t, y: cy - S * F * (y * up[1] + z * up[2]) / t, rad: S * F * size / t, t };
+    };
+    const items = this.all.map((r, i) => {
+      const on = i === idx, st = this.v[r.key] || (this.v[r.key] = { size: on ? .9 : r.z, dim: 1, hot: on ? 1 : 0, slot: null });
+      const rel = (i - idx + n) % n, side = rel <= n / 2 ? rel : rel - n;
+      const slot = Math.sign(side) * (.13 + .108 * Math.abs(side));
+      st.size = ease(st.size, on ? .9 : Math.min(.64, r.z)); st.dim = ease(st.dim, ok.has(r.key) || !ok.size ? 1 : .18);
+      st.hot = ease(st.hot, on ? 1 : 0); st.slot = st.slot === null ? slot : ease(st.slot, slot);
+      const a = i * TAU / n + this.rot, o = proj([3 * Math.sin(a), 0, 3 * Math.cos(a)], st.size);
+      const sx = st.slot * W, mx = cx + sx, my = hy + BR - Math.sqrt(BR * BR - sx * sx) - moon * .45;
+      const gr = moon * Math.pow(BR / moon, st.hot), gx = mix(mx, cx, st.hot), gt = mix(my - moon, hy, st.hot);
+      const rad = Math.exp(mix(Math.log(o.rad), Math.log(gr), m));
+      const top = mix(o.y - o.rad, gt, m);
+      const near = Math.max(0, Math.min(1, (rad / o.rad - 1.4) / 2.6)) * m * st.hot;
+      const it = { r, i, on, hot: st.hot, dim: st.dim, gw: Math.min(1, near), x: mix(o.x, gx, m), y: top + rad, rad, t: o.t, dep: st.size };
+      it.ord = m < .25 ? -o.t : on ? 99 : -st.hot;
+      const b = this.btn[r.key];
+      if (b) {
+        const w = Math.max(44, Math.min(rad * 2, 400)), below = Math.cos(a) > 0;
+        b.style.width = b.style.height = w + 'px';
+        b.style.transform = 'translate(' + (it.x - w / 2) + 'px,' + (it.y - w / 2) + 'px)';
+        b.style.visibility = on && m > .3 ? 'hidden' : 'visible';
+        const l = b.firstElementChild;
+        l.style.opacity = on ? 0 : Math.max(0, 1 - m * 3);
+        l.style.transform = 'translate(-50%,' + (below ? w / 2 + rad + 5 : w / 2 - rad - 24) + 'px)';
+      }
+      return it;
+    });
+    const core = proj([0, 0, 0], .78);
+    items.push({ i: 7, hot: 0, dim: -1, gw: 0, x: core.x, y: core.y, rad: core.rad * (1 - m) , t: core.t, dep: 0, ord: m < .25 ? -core.t : -98 });
+    items.sort((a, b) => a.ord - b.ord);
+    const P = [], C = [], E = [], Q = [];
+    items.forEach((o) => { P.push(o.x, o.y, o.rad, o.t - o.dep); C.push(...(o.r ? hex(o.r.c) : [0, 0, 0])); E.push(...(o.r ? hex(o.r.e) : [0, 0, 0])); Q.push(o.hot, o.dim, o.gw, o.i); });
+    const gl = this.gl, u = this.u;
+    gl.viewport(0, 0, pw, ph);
+    gl.uniform2f(u.r, pw, ph); gl.uniform2f(u.ct, cx, cy);
+    [['S', S], ['s', s], ['k', this.k], ['rot', this.rot], ['F', F], ['m', m], ['fx', this.fx]].forEach(([a, b]) => gl.uniform1f(u[a], b));
+    gl.uniform3fv(u.ro, ro); gl.uniform3fv(u.fw, fw); gl.uniform3fv(u.up, up); gl.uniform3fv(u.acc, this.acc);
+    gl.uniform4fv(u.P, P); gl.uniform3fv(u.C, C); gl.uniform3fv(u.E, E); gl.uniform4fv(u.Q, Q);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (gap > .0015) this.raf = requestAnimationFrame(this.frame);
+  };
+  run(key, tag) {
+    const r = this.all.find((x) => x.key === key);
+    if (r) r.z = Math.min(.64, r.z + .04);
+    this.kGoal = 1.6; this.setState({ sel: key, ran: tag || key });
+    clearTimeout(this.to);
+    this.to = setTimeout(() => { this.kGoal = 1; this.setState({ ran: '' }); }, 1100);
+  }
+  copy = async () => {
+    let ran = 'copie';
+    try { await navigator.clipboard.writeText(calcul(this.state.q)); } catch (e) { ran = 'bloque'; }
+    this.setState({ ran }); clearTimeout(this.to);
+    this.to = setTimeout(() => this.setState({ ran: '' }), 1600);
+  };
+  back = () => this.setState({ q: '', deep: false });
+  keys = (ev) => {
+    const l = this.list(this.state.q), i = l.findIndex((r) => r.key === this.state.sel);
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+    if (step && !(this.state.q && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight'))) { ev.preventDefault(); if (l.length) this.setState({ sel: l[(i + step + l.length) % l.length].key });
+    } else if (ev.key === 'Enter' && calcul(this.state.q) !== null) { this.copy();
+    } else if (ev.key === 'Enter' && l.length) { this.run(this.state.sel);
+    } else if (ev.key === 'Escape') { if (this.isDeep()) this.back(); else { this.k = 0; this.setState({ sel: 'meta' }); } }
+  };
+  type = (ev) => {
+    const q = ev.target.value, l = this.list(q);
+    this.setState({ q, deep: false, sel: l.length && q.trim() ? l[0].key : this.state.sel });
+  };
+  renderVals() {
+    const { q, sel, ran } = this.state, deep = this.isDeep(), asked = q.trim() !== '';
+    const l = this.list(q), result = asked ? calcul(q) : null, calc = result !== null;
+    const cur = this.all.find((r) => r.key === sel);
+    return {
+      q, c: cur.c, name: cur.name, desc: cur.desc, cta: ran === sel ? 'Lancé' : 'Lancer', result: result || '',
+      orbOp: deep ? 0 : 1, orbVis: deep ? 'hidden' : 'visible', horOp: deep ? 1 : 0, horVis: deep ? 'visible' : 'hidden',
+      inside: deep && !asked, calc, search: asked && !calc && l.length > 0, empty: asked && !calc && !l.length,
+      planets: this.all.map((r) => ({ ...r, on: r.key === sel, ref: this.refs[r.key],
+        pick: () => (r.key === sel ? this.setState({ deep: true }) : this.setState({ sel: r.key, q: '', deep })) })),
+      subs: cur.subs.map((name, i) => ({ name, state: ran === sel + i ? 'Fait' : '', pick: () => this.run(sel, sel + i) })),
+      rows: l.map((r) => { const on = r.key === sel; return { ...r, on, h: on ? '76px' : '48px', size: on ? '26px' : '18px', ink: on ? '#ffffff' : '#a6a6a6',
+        cta: ran === r.key ? 'Lancé' : 'Lancer', pick: () => (on ? this.run(r.key) : this.setState({ sel: r.key })) }; }),
+      copy: this.copy, copyText: ran === 'copie' ? 'Résultat copié' : ran === 'bloque' ? 'Copie bloquée dans cet aperçu' : 'Entrée pour copier le résultat',
+      go: () => this.run(sel), dive: () => this.setState({ deep: true }), back: this.back, type: this.type, keys: this.keys,
+      setRoot: this.setRoot, setCv: this.setCv, setBar: this.setBar, setPane: this.setPane
+    };
+  }
+}
+</script>
+</body>
+</html>
