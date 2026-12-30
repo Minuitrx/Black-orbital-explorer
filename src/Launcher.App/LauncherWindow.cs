@@ -251,7 +251,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             SceneConstants.Write(_constants, _scene, _pixelWidth, _pixelHeight, _scale);
             renderer.Begin(_constants);
             _text.Attach(renderer.Drawing, renderer.Brush);
-            SceneText.Draw(_text, _session, _scene, width, height, null);
+            SceneText.Draw(_text, _session, _scene, width, height, 0, null);
             renderer.End(show: false);
             FinishFrame(renderer);
         }
@@ -306,6 +306,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _editor.Clear();
         foreach (var c in text) _editor.Append(c);
         QueryChanged();
+    }
+
+    /// <summary>Contrôle automatique : comme Ctrl + flèche gauche.</summary>
+    public void PreviousWord()
+    {
+        if (_editor.Move(right: false, word: true)) StartMotion();
     }
 
     /// <summary>Contrôle automatique : comme la touche Entrée.</summary>
@@ -380,7 +386,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
         renderer.Begin(_constants);
         _text.Attach(renderer.Drawing, renderer.Brush);
-        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : _settingsNotice ?? _notice ?? Welcome());
+        SceneText.Draw(_text, _session, _scene, width, height, _editor.Caret, _showMeasures ? _measures : _settingsNotice ?? _notice ?? Welcome());
         renderer.End(capture);
         FramesDrawn++;
         _motionFrames++;
@@ -894,6 +900,19 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case VIRTUAL_KEY.VK_LEFT when !typing:
                 _session.Move(-1);
                 StartMotion();
+                break;
+            case VIRTUAL_KEY.VK_LEFT:
+            case VIRTUAL_KEY.VK_RIGHT:
+                if (_editor.Move(key == VIRTUAL_KEY.VK_RIGHT, _control)) StartMotion();
+                break;
+            case VIRTUAL_KEY.VK_HOME:
+                if (_editor.MoveToStart()) StartMotion();
+                break;
+            case VIRTUAL_KEY.VK_END:
+                if (_editor.MoveToEnd()) StartMotion();
+                break;
+            case VIRTUAL_KEY.VK_DELETE:
+                if (_editor.Delete()) QueryChanged();
                 break;
             case VIRTUAL_KEY.VK_F3:
                 _showMeasures = !_showMeasures;

@@ -226,6 +226,8 @@ public class QueryEditorTests
     [InlineData("mode dev", "mode ")]
     [InlineData("mode dev ", "mode ")]
     [InlineData("dev", "")]
+    [InlineData(@"C:\Windows\Temp", @"C:\Windows\")]
+    [InlineData(@"C:\Windows\", @"C:\")]
     public void Efface_un_mot(string text, string expected)
     {
         var editor = Typed(text);
@@ -235,6 +237,71 @@ public class QueryEditorTests
 
     [Fact]
     public void La_longueur_est_limitee() => Assert.Equal(QueryEditor.MaxLength, Typed(new string('a', 5000)).Text.Length);
+
+    [Fact]
+    public void Le_curseur_permet_de_corriger_au_milieu()
+    {
+        var editor = Typed("45*2");
+        Assert.True(editor.Move(right: false, word: false));
+        editor.Append('1');
+        Assert.Equal(("45*12", 4), (editor.Text, editor.Caret));
+        Assert.True(editor.Backspace());
+        Assert.True(editor.Delete());
+        Assert.False(editor.Delete());
+        Assert.Equal(("45*", 3), (editor.Text, editor.Caret));
+        Assert.True(editor.MoveToStart());
+        Assert.False(editor.Move(right: false, word: true));
+        Assert.False(editor.Backspace());
+        editor.Paste("1+\r\nautre");
+        Assert.Equal(("1+45*", 2), (editor.Text, editor.Caret));
+        Assert.True(editor.MoveToEnd());
+        editor.Clear();
+        Assert.Equal(0, editor.Caret);
+    }
+
+    [Fact]
+    public void Le_curseur_saute_un_mot_un_dossier_ou_un_emoji_entier()
+    {
+        var editor = Typed(@"> cd C:\Jeux\cs");
+        int[] back = [13, 8, 5, 2, 0], forth = [2, 5, 8, 13, 15];
+        foreach (var place in back) { editor.Move(right: false, word: true); Assert.Equal(place, editor.Caret); }
+        foreach (var place in forth) { editor.Move(right: true, word: true); Assert.Equal(place, editor.Caret); }
+
+        editor = Typed("a👨‍👩‍👧e\u0301b");
+        int[] letters = [11, 9, 1, 0];
+        foreach (var place in letters) { editor.Move(right: false, word: false); Assert.Equal(place, editor.Caret); }
+        editor.Move(right: true, word: false);
+        Assert.True(editor.Delete());
+        Assert.Equal("ae\u0301b", editor.Text);
+    }
+
+    [Fact]
+    public void Au_hasard_le_curseur_ne_coupe_jamais_un_caractere()
+    {
+        string[] pieces = ["a", " ", "\\", "🚀", "é", "e\u0301", "👨‍👩‍👧", "/", "mot"];
+        var random = new Random(20270103);
+        for (var round = 0; round < 400; round++)
+        {
+            var editor = new QueryEditor(40);
+            for (var i = 0; i < 60; i++)
+            {
+                switch (random.Next(8))
+                {
+                    case 0: editor.Backspace(); break;
+                    case 1: editor.Delete(); break;
+                    case 2: editor.DeleteWord(); break;
+                    case 3: editor.Move(random.Next(2) == 0, random.Next(2) == 0); break;
+                    case 4: editor.MoveToStart(); break;
+                    case 5: editor.Paste(pieces[random.Next(pieces.Length)]); break;
+                    default: foreach (var c in pieces[random.Next(pieces.Length)]) editor.Append(c); break;
+                }
+                Assert.InRange(editor.Caret, 0, editor.Text.Length);
+                Assert.InRange(editor.Text.Length, 0, 40);
+                Assert.False(editor.Caret < editor.Text.Length && char.IsLowSurrogate(editor.Text[editor.Caret]), "Curseur au milieu d'un emoji");
+                Assert.Equal(editor.Text, string.Concat(editor.Text.EnumerateRunes())); // aucune moitié seule
+            }
+        }
+    }
 
     [Fact]
     public void Effacer_un_champ_vide_ne_change_rien() => Assert.False(new QueryEditor().Backspace());

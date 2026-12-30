@@ -11,10 +11,11 @@ internal static class SceneText
 
     private const float RowRise = 14;
 
-    public static void Draw(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, string? notice)
+    /// <param name="caret">Place du curseur dans la saisie.</param>
+    public static void Draw(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, int caret, string? notice)
     {
         DrawLabels(painter, session, scene);
-        DrawSearch(painter, session, scene, width, height);
+        DrawSearch(painter, session, scene, width, height, caret);
         DrawOrbit(painter, session, scene, width, height);
         DrawHorizon(painter, session, scene, width, height);
         if (notice is not null)
@@ -33,7 +34,7 @@ internal static class SceneText
         }
     }
 
-    private static void DrawSearch(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height)
+    private static void DrawSearch(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, int place)
     {
         var area = SceneLayout.Search(width, height, scene.Dive);
         var size = SceneLayout.SearchSize(width);
@@ -47,13 +48,15 @@ internal static class SceneText
         }
         else
         {
-            // Au-delà de la largeur du champ, la fin du texte reste visible.
+            // Au-delà de la largeur du champ, la fin du texte reste visible, ou l'endroit où l'on écrit.
             var length = painter.Measure(text, TextStyle.Search, size);
-            var x = length <= area.Width ? area.X + (area.Width - length) / 2 : area.Right - length;
+            var before = place >= text.Length ? length : painter.Measure(text[..place], TextStyle.Search, size);
+            var x = length <= area.Width ? area.X + (area.Width - length) / 2
+                : Math.Min(area.X, Math.Max(area.Right - length, area.X + area.Width * .2f - before));
             painter.Clip(new(area.X, area.Y - 8, area.Width, area.Height + 16));
             painter.Write(text, TextStyle.Search, size, new(x, area.Y, length, area.Height), TextAlign.Left, White, 1);
             painter.Unclip();
-            caret = x + length + 3;
+            caret = x + before + (place >= text.Length ? 3 : -1);
         }
         // Le curseur ne clignote pas : un clignotement obligerait à redessiner sans fin.
         painter.Fill(new(caret, area.Y + area.Height * .14f, 2, area.Height * .72f), White, 1);

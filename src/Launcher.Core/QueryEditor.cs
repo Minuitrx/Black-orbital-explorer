@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace BlackOrbital.Core;
 
-/// <summary>Champ de recherche : on écrit et on efface à la fin du texte. Recolle les emojis que Windows envoie en deux moitiés.</summary>
+/// <summary>Champ de recherche : on écrit et on efface à la place du curseur. Recolle les emojis que Windows envoie en deux moitiés.</summary>
 public sealed class QueryEditor(int maxLength = QueryEditor.MaxLength)
 {
     /// <summary>Plus longue saisie possible.</summary>
@@ -14,6 +14,9 @@ public sealed class QueryEditor(int maxLength = QueryEditor.MaxLength)
     private char _pendingHalf;
 
     public string Text { get; private set; } = "";
+
+    /// <summary>Place du curseur dans <see cref="Text"/>, jamais au milieu d'un emoji ou d'une lettre accentuée.</summary>
+    public int Caret { get; private set; }
 
     /// <summary>Ajoute un caractère reçu de Windows. Retourne vrai si le texte a changé.</summary>
     public bool Append(char c)
@@ -42,34 +45,73 @@ public sealed class QueryEditor(int maxLength = QueryEditor.MaxLength)
         return Text.Length != before;
     }
 
-    public bool Backspace()
-    {
-        _pendingHalf = '\0';
-        if (Text.Length == 0) return false;
-        var starts = StringInfo.ParseCombiningCharacters(Text);
-        Text = Text[..starts[^1]];
-        return true;
-    }
+    /// <summary>Efface la lettre avant le curseur.</summary>
+    public bool Backspace() => Remove(Before(), Caret);
 
-    /// <summary>Efface le dernier mot, comme Ctrl + Retour arrière.</summary>
-    public bool DeleteWord()
-    {
-        _pendingHalf = '\0';
-        if (Text.Length == 0) return false;
-        Text = Text[..(Text.TrimEnd().LastIndexOf(' ') + 1)];
-        return true;
-    }
+    /// <summary>Efface la lettre après le curseur, comme la touche Suppr.</summary>
+    public bool Delete() => Remove(Caret, After());
+
+    /// <summary>Efface le mot avant le curseur, comme Ctrl + Retour arrière. Dans un chemin, un dossier compte pour un mot.</summary>
+    public bool DeleteWord() => Remove(WordBefore(), Caret);
+
+    /// <summary>Déplace le curseur d'une lettre ou d'un mot. Retourne vrai s'il a bougé.</summary>
+    public bool Move(bool right, bool word) => MoveTo(right ? word ? WordAfter() : After() : word ? WordBefore() : Before());
+
+    public bool MoveToStart() => MoveTo(0);
+
+    public bool MoveToEnd() => MoveTo(Text.Length);
 
     public void Clear()
     {
         _pendingHalf = '\0';
         Text = "";
+        Caret = 0;
     }
+
+    private bool MoveTo(int place)
+    {
+        _pendingHalf = '\0';
+        var moved = place != Caret;
+        Caret = place;
+        return moved;
+    }
+
+    private bool Remove(int from, int to)
+    {
+        _pendingHalf = '\0';
+        if (from >= to) return false;
+        Text = Text.Remove(from, to - from);
+        Caret = from;
+        return true;
+    }
+
+    private int Before() => StringInfo.ParseCombiningCharacters(Text).LastOrDefault(start => start < Caret, 0);
+
+    private int After() => StringInfo.ParseCombiningCharacters(Text).FirstOrDefault(start => start > Caret, Text.Length);
+
+    private int WordBefore()
+    {
+        var place = Caret;
+        while (place > 0 && IsSeparator(Text[place - 1])) place--;
+        while (place > 0 && !IsSeparator(Text[place - 1])) place--;
+        return place;
+    }
+
+    private int WordAfter()
+    {
+        var place = Caret;
+        while (place < Text.Length && !IsSeparator(Text[place])) place++;
+        while (place < Text.Length && IsSeparator(Text[place])) place++;
+        return place;
+    }
+
+    private static bool IsSeparator(char c) => c is ' ' or '\\' or '/';
 
     private bool Add(string text)
     {
         if (Text.Length + text.Length > maxLength) return false;
-        Text += text;
+        Text = Text.Insert(Caret, text);
+        Caret += text.Length;
         return true;
     }
 }

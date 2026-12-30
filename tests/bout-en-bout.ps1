@@ -184,6 +184,13 @@ try {
     Valider '45*2.5'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '112,5' } 3) 'Entrée copie le résultat d''un calcul'
 
+    OuvrirScene | Out-Null
+    Saisir '45*2'
+    Appuyer 0x25
+    Saisir '1'
+    Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '540' } 3) 'La flèche gauche permet de corriger au milieu de la saisie'
+
     Valider '10.20.30.40/22'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '10.20.28.0/22' } 3) 'Entrée copie le réseau d''une adresse IP'
 

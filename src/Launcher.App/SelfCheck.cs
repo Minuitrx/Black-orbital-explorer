@@ -93,6 +93,14 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Type("erreur 32");
         Settle(window, "code d'erreur");
         Capture(window, "5-erreur");
+        window.Type(@"> Copy-Item C:\Users\moi\Documents\projet\rapport.docx \\srv01\partage\archives -Verbose");
+        for (var i = 0; i < 9; i++) window.PreviousWord();
+        Settle(window, "curseur au milieu d'une longue saisie");
+        Capture(window, "5-curseur");
+        window.Type(@"C:\Windows\Temp");
+        window.PreviousWord();
+        Settle(window, "curseur au milieu d'un chemin");
+        Capture(window, "5-chemin");
         window.Type("meta");
         Settle(window, "planète à configurer");
         Capture(window, "5-configurer");
