@@ -44,3 +44,7 @@ GetCursorPos
 MessageBox
 SHOW_WINDOW_CMD
 TRACK_POPUP_MENU_FLAGS
+GetShellWindow
+GetWindow
+GetWindowLong
+WINDOW_EX_STYLE

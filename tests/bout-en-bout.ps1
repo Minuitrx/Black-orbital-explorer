@@ -118,6 +118,7 @@ Set-Content (Join-Path $dossier 'scenarios.json') @"
 [
   { "key": "essai", "name": "Essai", "description": "", $couleurs, "steps": [
     { "action": "close", "process": "Cobaye" }, { "action": "script", "path": "essai.ps1", "confirm": false } ] },
+  { "key": "dossiers", "name": "Dossiers", "description": "", $couleurs, "steps": [ { "action": "close", "process": "explorer" } ] },
   { "key": "risque", "name": "Risque", "description": "", $couleurs, "steps": [ { "action": "script", "path": "risque.ps1" } ] }
 ]
 "@ -Encoding utf8
@@ -181,6 +182,16 @@ try {
     Valider 'essai'
     Verifier (Attendre { Test-Path "$traces/essai.txt" }) 'Un scénario lance son script'
     Verifier (Attendre { $cobaye.HasExited }) 'Un scénario ferme une appli proprement'
+
+    Start-Process explorer.exe $env:RUNNER_TEMP
+    $dossierOuvert = { [Natif]::FindWindow('CabinetWClass', [NullString]::Value) -ne [IntPtr]::Zero }
+    Verifier (Attendre $dossierOuvert) 'Un dossier est ouvert dans l''explorateur'
+    Start-Sleep -Seconds 1
+    Valider 'dossiers'
+    Verifier (Attendre { -not (& $dossierOuvert) }) 'Fermer l''explorateur ferme le dossier'
+    Start-Sleep -Seconds 1
+    Verifier ([Natif]::IsWindowVisible([Natif]::FindWindow('Shell_TrayWnd', [NullString]::Value))) 'La barre des tâches reste là'
+    Verifier ([Natif]::FindWindow('#32770', 'Shut Down Windows') -eq [IntPtr]::Zero) 'Windows ne propose pas de s''éteindre'
 
     Valider 'risque'
     Verifier (Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero }) 'Un script demande confirmation'
