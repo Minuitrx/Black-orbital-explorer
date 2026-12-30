@@ -126,6 +126,8 @@ internal sealed class SelfCheck(string folder, bool software)
         if (times.Count > 0) Note($"Ouverture : médiane {times[times.Count / 2]:0.0} ms, pire {times[^1]:0.0} ms (objectif du brief : moins de 50 ms)");
         Note($"Mémoire privée une fois fermé : {memory:0.0} Mo (objectif du brief : moins de 40 Mo)");
 
+        var denied = QuickAnswers.For("erreur 0x80070005");
+        Check(denied.Count == 3 && denied[1].Name == "5", $"Un code d'erreur est traduit par Windows : « {(denied.Count > 0 ? denied[0].Name : "")} »");
         CheckEndurance(window);
 
         if (!software) return;

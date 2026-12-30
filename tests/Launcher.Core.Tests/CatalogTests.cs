@@ -401,6 +401,71 @@ public class QuickAnswersTests
     [InlineData("port telephonie", "5060 · SIP, téléphonie")]
     public void Retrouve_un_port(string query, string expected) => Assert.Equal(expected, Assert.Single(Names(query)));
 
+    private static string FakeWindows(int code) => code switch
+    {
+        5 => "Accès refusé.\r\n",
+        unchecked((int)0x80004005) => "Erreur non spécifiée",
+        500 => "Le profil utilisateur ne peut pas être chargé.",
+        _ => $"Unknown error (0x{code:x})"
+    };
+
+    [Theory]
+    [InlineData("erreur 5")]
+    [InlineData("Erreur 0x5")]
+    [InlineData("err 0x80070005")]
+    [InlineData("0x80070005")]
+    [InlineData("code -2147024891")]
+    [InlineData("erreur 2147942405")]
+    public void Un_code_d_erreur_se_lit_sous_toutes_ses_formes(string query)
+    {
+        var rows = QuickAnswers.Error(query, FakeWindows)!;
+        Assert.Equal(["Accès refusé.", "5", "0x80070005"], rows.Select(r => r.Value));
+    }
+
+    [Fact]
+    public void Un_code_complet_garde_ses_deux_ecritures() =>
+        Assert.Equal(["Erreur non spécifiée", "0x80004005", "-2147467259"], QuickAnswers.Error("0x80004005", FakeWindows)!.Select(r => r.Value));
+
+    [Theory]
+    [InlineData("0xC000006A", "mauvais mot de passe")]
+    [InlineData("erreur 0xc0000234", "verrouillé")]
+    [InlineData("erreur -1073741819", "planté")]
+    [InlineData("0x800F081F", "/Source")]
+    public void Les_codes_que_Windows_n_explique_pas_sont_connus(string query, string expected) =>
+        Assert.Contains(expected, QuickAnswers.Error(query, FakeWindows)![0].Name);
+
+    [Fact]
+    public void Un_code_web_se_lit_seul_ou_avec_celui_de_Windows()
+    {
+        Assert.Equal("503 · Service indisponible", Assert.Single(QuickAnswers.Error("http 503", FakeWindows)!).Name);
+        Assert.Equal("404 · Page introuvable", Assert.Single(QuickAnswers.Error("erreur 404", FakeWindows)!).Name);
+        Assert.Equal(["Le profil utilisateur ne peut pas être chargé.", "500", "0x800701F4", "500 · Erreur interne du serveur"],
+            QuickAnswers.Error("erreur 500", FakeWindows)!.Select(r => r.Name));
+    }
+
+    [Theory]
+    [InlineData("erreur")]
+    [InlineData("erreur disque")]
+    [InlineData("erreur 99999")]
+    [InlineData("erreur 9999999999")]
+    [InlineData("erreur -9999999999")]
+    [InlineData("http 999")]
+    [InlineData("0xff")]
+    [InlineData("0x89999999")]
+    [InlineData("code")]
+    [InlineData("code 2024 projet")]
+    public void Un_code_inconnu_laisse_la_place_au_reste(string query) => Assert.Null(QuickAnswers.Error(query, FakeWindows));
+
+    [Fact]
+    public void Windows_donne_lui_meme_le_message()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var rows = QuickAnswers.For("erreur 0x80070005");
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(System.Runtime.InteropServices.Marshal.GetPInvokeErrorMessage(5).Trim(), rows[0].Name);
+        Assert.Null(QuickAnswers.Error("erreur 0x8FFFFFF1", System.Runtime.InteropServices.Marshal.GetPInvokeErrorMessage));
+    }
+
     [Theory]
     [InlineData("chmod 754")]
     [InlineData("chmod rwxr-xr--")]
