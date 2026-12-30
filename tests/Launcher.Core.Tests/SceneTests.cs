@@ -146,7 +146,7 @@ public class SceneTests
         var data = new float[SceneConstants.FloatCount];
         foreach (var (w, h) in new[] { (1280f, 800f), (2560f, 1440f), (3440f, 1440f), (800f, 600f), (500f, 900f) })
         {
-            foreach (var query in new[] { "", "dev", "zzzz", "45*2", new string('m', 128), "" })
+            foreach (var query in new[] { "", "dev", "zzzz", "45*2", new string('m', QueryEditor.MaxLength), "" })
             {
                 _session.Type(query);
                 for (var i = 0; i < 60; i++)
@@ -234,7 +234,7 @@ public class QueryEditorTests
     }
 
     [Fact]
-    public void La_longueur_est_limitee() => Assert.Equal(128, Typed(new string('a', 500)).Text.Length);
+    public void La_longueur_est_limitee() => Assert.Equal(QueryEditor.MaxLength, Typed(new string('a', 5000)).Text.Length);
 
     [Fact]
     public void Effacer_un_champ_vide_ne_change_rien() => Assert.False(new QueryEditor().Backspace());

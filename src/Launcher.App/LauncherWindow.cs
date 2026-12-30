@@ -730,6 +730,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case CommandAction.Terminal terminal:
                 _runner.Terminal(terminal.Line, admin: false);
                 break;
+            case CommandAction.OpenPath path:
+                _runner.OpenPath(path.Target);
+                break;
+            case CommandAction.RemoteDesktop remote:
+                _runner.RemoteDesktop(remote.Host);
+                break;
             case CommandAction.SwitchTo other:
                 _runner.SwitchTo(other.Window);
                 break;

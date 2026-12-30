@@ -6,7 +6,10 @@ namespace BlackOrbital.Core;
 public sealed class QueryEditor(int maxLength = QueryEditor.MaxLength)
 {
     /// <summary>Plus longue saisie possible.</summary>
-    public const int MaxLength = 128;
+    public const int MaxLength = 1024;
+
+    /// <summary>Vrai si une saisie a pu être coupée. Un emoji compte pour deux et peut laisser une place vide.</summary>
+    public static bool IsFull(string text) => text.Length >= MaxLength - 1;
 
     private char _pendingHalf;
 

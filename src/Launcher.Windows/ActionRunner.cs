@@ -85,6 +85,31 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         }
     }, log);
 
+    /// <summary>Ouvre un emplacement tapé, comme la fenêtre Exécuter de Windows. Il peut être privé : il n'entre pas dans le journal.</summary>
+    public void OpenPath(string target) => OnShellThread(() =>
+    {
+        if (IsGameFile(target))
+        {
+            log("Ouverture refusée : cet emplacement est un jeu, il passe par son raccourci officiel.");
+            Tell("Cet emplacement est un jeu de ta liste.\n\nLe lanceur n'agit jamais sur un jeu : il passe seulement par son raccourci officiel.");
+            return;
+        }
+        try
+        {
+            Start(target);
+            log("Emplacement ouvert.");
+        }
+        catch (Win32Exception e)
+        {
+            log("Emplacement introuvable ou refusé par Windows.");
+            Tell($"Cet emplacement n'a pas pu s'ouvrir.\n\n{e.Message}");
+        }
+    }, log);
+
+    /// <summary>Ouvre le Bureau à distance de Windows. Le nom de la machine n'entre pas dans le journal.</summary>
+    public void RemoteDesktop(string host) =>
+        Run("Bureau à distance", () => Start(Path.Combine(Environment.SystemDirectory, "mstsc.exe"), $"/v:{host}"));
+
     /// <summary>Lance une ligne tapée dans PowerShell, et laisse la fenêtre ouverte. La ligne peut contenir un secret : elle n'entre pas dans le journal.</summary>
     public void Terminal(string line, bool admin)
     {
@@ -206,7 +231,7 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
     /// <summary>Vrai pour l'exécutable d'un jeu. Son raccourci reste permis.</summary>
     private bool IsGameFile(string target)
     {
-        var name = Path.GetFileName(Environment.ExpandEnvironmentVariables(target).Trim().Trim('"'));
+        var name = Path.GetFileName(Environment.ExpandEnvironmentVariables(target).Trim().Trim('"').TrimEnd('.', ' '));
         return !name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && games.IsGame(name);
     }
 

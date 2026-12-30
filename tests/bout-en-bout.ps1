@@ -255,6 +255,21 @@ try {
     Appuyer 0x11, 0x56
     Appuyer $entree
     Verifier (Attendre { (Test-Path "$traces/terminal.txt") -and (Get-Content "$traces/terminal.txt" -Raw).Trim() -eq 'qzxmot du terminal' }) 'Une commande tapée se lance, guillemets compris'
+    # Une commande trop longue pour la saisie : coupée, elle ferait autre chose. Elle ne doit pas partir.
+    Set-Clipboard ("> Set-Content '$traces/coupe.txt' ok; exit #" + ('x' * 2000)); Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Start-Sleep -Seconds 2
+    Verifier (-not (Test-Path "$traces/coupe.txt")) 'Une commande trop longue n''est pas lancée coupée'
+    Appuyer $echap; Appuyer $echap
+
+    Valider 'rdp 127.0.0.1'
+    $bureau = { @(Get-CimInstance Win32_Process -Filter "Name='mstsc.exe'" | Where-Object CommandLine -like '*/v:127.0.0.1*') }
+    Verifier (Attendre { (& $bureau).Count -ge 1 }) 'rdp ouvre le Bureau à distance vers la machine tapée'
+    Get-Process mstsc -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Milliseconds 500
+
     # Comme une installation qui ajoute un outil au PATH. Le lanceur tourne déjà : sans relecture, le terminal ne la verrait pas.
     [Environment]::SetEnvironmentVariable('BOE_ESSAI', 'neuve', 'User')
     Set-Clipboard "> Set-Content '$traces/variable.txt' `"`$env:BOE_ESSAI`"; exit"; Start-Sleep -Milliseconds 300
@@ -291,8 +306,15 @@ try {
     Valider 'dossiers'
     Attendre { -not (& $dossierOuvert) } | Out-Null
 
-    Start-Process explorer.exe $env:RUNNER_TEMP
-    Verifier (Attendre $dossierOuvert) 'Un dossier est ouvert dans l''explorateur'
+    # Un emplacement collé avec ses guillemets, comme le donne « Copier en tant que chemin ».
+    Set-Clipboard "`"$env:RUNNER_TEMP`""; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre $dossierOuvert) 'Un chemin collé ouvre son dossier'
+    Verifier ((Compter 'Emplacement ouvert') -eq 1) 'Son nom n''est pas dans le journal'
+    # Le dernier texte copié avant le jeu : le contrôle « rien n'a été écouté pendant le jeu » le cherche plus bas.
+    Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
     Start-Sleep -Seconds 1
     Valider 'dossiers'
     Verifier (Attendre { -not (& $dossierOuvert) }) 'Fermer l''explorateur ferme le dossier'
@@ -379,7 +401,8 @@ try {
     Attendre { (TitreDevant) -eq 'Autre fenêtre' } | Out-Null
     Valider 'clip'
     Appuyer $entree
-    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'Rien n''a été écouté pendant le jeu'
+    $entendu = Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3
+    Verifier $entendu "Rien n'a été écouté pendant le jeu : le dernier texte gardé est « $(Get-Clipboard -Raw) »"
 
     # Réglages modifiés pendant que le lanceur tourne. Une fenêtre qui s'ouvre suffit pour qu'il les relise.
     function Regler([string] $json) {

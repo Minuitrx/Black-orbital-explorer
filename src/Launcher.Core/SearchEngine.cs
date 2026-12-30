@@ -32,6 +32,9 @@ public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTr
     private const double WindowWeight = .95, FileWeight = .78;
     private const int MinFileQuery = 3;
 
+    // Sous un nom exact (100), au-dessus d'un simple début de nom (90) : l'appli « Ping Pong » reste accessible.
+    private const double MachineScore = 95;
+
     private readonly SearchList _commands = SearchList.From(planets.Concat(extras ?? []));
     private SearchList _apps = SearchList.Empty, _windows = SearchList.Empty, _files = SearchList.Empty;
 
@@ -49,11 +52,12 @@ public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTr
 
     public IReadOnlyList<SearchResult> Search(string query, int limit = 7)
     {
-        if (LauncherCommand.ForTerminal(query) is { } line) return [new(line, 200)];
+        if ((LauncherCommand.ForTerminal(query) ?? DirectCommands.Path(query)) is { } line) return [new(line, 200)];
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
         var letters = FuzzyMatcher.LettersOf(typed);
         List<SearchResult> found = [], loose = [];
+        if (DirectCommands.Machine(query) is { } machine) found.Add(new(machine, MachineScore));
         Add(_commands, 1);
         Add(_apps, 1);
         Add(_windows, WindowWeight);

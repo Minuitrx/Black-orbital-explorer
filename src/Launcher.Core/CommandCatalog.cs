@@ -19,6 +19,12 @@ public abstract record CommandAction
     /// <summary>Lance une ligne de commande tapée. Elle n'est jamais journalisée.</summary>
     public sealed record Terminal(string Line) : CommandAction;
 
+    /// <summary>Ouvre un emplacement tapé. Il n'est jamais journalisé.</summary>
+    public sealed record OpenPath(string Target) : CommandAction;
+
+    /// <summary>Ouvre le Bureau à distance de Windows vers une machine, « srv01 » ou « srv01:3390 ».</summary>
+    public sealed record RemoteDesktop(string Host) : CommandAction;
+
     /// <summary>Passe à une fenêtre déjà ouverte.</summary>
     public sealed record SwitchTo(nint Window) : CommandAction;
 
@@ -99,6 +105,8 @@ public sealed class CommandCatalog
         if (command.IsFile) return new CommandAction.Open(command.Id[LauncherCommand.FilePrefix.Length..]);
         if (command.IsWindow) return new CommandAction.SwitchTo(nint.Parse(command.Id.AsSpan(LauncherCommand.WindowPrefix.Length), CultureInfo.InvariantCulture));
         if (command.IsTerminal) return new CommandAction.Terminal(command.Id[LauncherCommand.TerminalPrefix.Length..]);
+        if (command.IsPath) return new CommandAction.OpenPath(command.Id[LauncherCommand.PathPrefix.Length..]);
+        if (command.IsRemote) return new CommandAction.RemoteDesktop(command.Id[LauncherCommand.RemotePrefix.Length..]);
         if (command.IsWeb) return new CommandAction.Browse(command.Id[LauncherCommand.WebPrefix.Length..]);
         return _actions.TryGetValue(command.Id, out var action) ? action : new CommandAction.NotConfigured();
     }
