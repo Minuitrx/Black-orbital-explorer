@@ -27,6 +27,9 @@ public sealed unsafe class GameWatcher(GameGuard guard)
     /// <summary>Vrai si ce nom est celui d'un jeu de la liste.</summary>
     public bool IsGame(string process) => _guard.ShouldSleep([process]);
 
+    /// <summary>Vrai si ces arguments nomment un jeu de la liste.</summary>
+    public bool MentionsGame(string arguments) => _guard.Mentions(arguments);
+
     /// <summary>Numéros et noms des processus, sans en ouvrir aucun.</summary>
     internal static List<(uint Id, string Name)> List()
     {

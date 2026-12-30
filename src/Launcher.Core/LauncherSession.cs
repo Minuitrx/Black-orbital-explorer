@@ -80,7 +80,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Query = query;
         Leave();
         Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
-        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : QuickAnswers.For(query);
+        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : InClipboard(query) ?? QuickAnswers.For(query);
         _answerIndex = 0;
         Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
@@ -184,6 +184,22 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (!Selected.IsPrivate) usage.Record(Selected.Id);
         _visible = false;
         return Selected;
+    }
+
+    /// <summary>« clip facture » : les textes copiés qui contiennent tous ces mots. Null si ce n'est pas demandé, ou si rien n'y répond.</summary>
+    private List<PlanetItem>? InClipboard(string query)
+    {
+        const int searched = 2000; // le début d'un très long texte suffit, à chaque lettre tapée
+        const string key = CommandCatalog.ClipboardKey + " ";
+        if (!query.StartsWith(key, StringComparison.OrdinalIgnoreCase)) return null;
+        var words = FuzzyMatcher.Normalize(query[key.Length..]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0 || engine.Planets.FirstOrDefault(p => p.Key == CommandCatalog.ClipboardKey) is not { } planet) return null;
+        var found = (contents?.Invoke(planet) ?? []).Where(i =>
+        {
+            var text = FuzzyMatcher.Normalize(i.Value.Length > searched ? i.Value[..searched] : i.Value);
+            return words.All(w => text.Contains(w, StringComparison.Ordinal));
+        }).Select(i => i with { Description = "" }).ToList();
+        return found.Count > 0 ? found : null;
     }
 
     private void Choose(LauncherCommand command)

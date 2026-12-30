@@ -16,7 +16,7 @@ public static partial class QuickAnswers
     [
         Example("dev", "Une planète, par son raccourci ou son nom"),
         Example("bloc", "Une appli, un fichier ou une fenêtre ouverte, par son nom"),
-        Example("clip", "Les derniers textes copiés"),
+        Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
         Example("clean", "Ce qui remplit le disque"),
         Example("150+20%", "Un calcul"),
         Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),

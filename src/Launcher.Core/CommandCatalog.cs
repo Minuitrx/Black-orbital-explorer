@@ -37,6 +37,9 @@ public abstract record CommandAction
 /// </summary>
 public sealed class CommandCatalog
 {
+    /// <summary>Raccourci réservé au presse-papiers.</summary>
+    public const string ClipboardKey = "clip";
+
     private const string Missing = "À configurer : ajoute ses étapes dans scenarios.json";
     private readonly Dictionary<string, CommandAction> _actions = new(StringComparer.Ordinal);
 
@@ -50,7 +53,7 @@ public sealed class CommandCatalog
             CommandAction? fixedAction = planet.Key switch
             {
                 "val" => new CommandAction.Valorant(),
-                "clip" => new CommandAction.CopyItem(),
+                ClipboardKey => new CommandAction.CopyItem(),
                 _ => null
             };
             if (fixedAction is null && byKey.Remove(planet.Key, out var scenario))
@@ -62,7 +65,7 @@ public sealed class CommandCatalog
             var command = planet.Key switch
             {
                 "val" => planet with { Description = "Lance le jeu par son raccourci Riot", Details = ["Le lanceur s’endort dès que le jeu s’ouvre"] },
-                "clip" => planet with { Details = ["Rien de copié pour l’instant"] },
+                ClipboardKey => planet with { Details = ["Rien de copié pour l’instant"] },
                 "clean" => planet with { Description = "Montre ce qui remplit ton disque" },
                 _ => planet with { Description = Missing }
             };

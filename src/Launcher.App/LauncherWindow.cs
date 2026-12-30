@@ -56,7 +56,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private DateTime _scenariosDate;
     private bool _commandsStale;
     private long _appsRead;
-    private bool _readingApps, _windowsKnown;
+    private bool _readingApps, _windowsKnown, _control, _shift;
     private string? _notice, _settingsNotice;
     private CancellationTokenSource? _storageScan;
     private volatile IReadOnlyList<PlanetItem>? _storage;
@@ -226,7 +226,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _moving = false;
         ForgetStorage();
         _engine.SetWindows([]);
-        _windowsKnown = false;
+        _windowsKnown = _control = _shift = false;
         _session.Hide();
         _editor.Clear();
         if (_renderer is not { } renderer) return;
@@ -602,7 +602,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         StartMotion();
     }
 
-    private void Launch()
+    /// <param name="control">Ctrl : montre un fichier dans son dossier au lieu de l'ouvrir.</param>
+    /// <param name="shift">Avec Ctrl : lance une appli en administrateur.</param>
+    private void Launch(bool control = false, bool shift = false)
     {
         if (_session.Answer is { } answer)
         {
@@ -626,6 +628,20 @@ internal sealed unsafe class LauncherWindow : IDisposable
         // L'appli lancée pourra passer devant, même si la scène est déjà cachée.
         PInvoke.AllowSetForegroundWindow(AnyProcess);
         Close();
+        if (!_isolated && control && _catalog.ActionOf(command) is CommandAction.Open open)
+        {
+            if (command.IsFile)
+            {
+                _runner.Reveal(open.Target);
+                return;
+            }
+            // Une page de réglages n'a pas de version administrateur.
+            if (shift && !open.Target.StartsWith("ms-", StringComparison.OrdinalIgnoreCase))
+            {
+                _runner.OpenAsAdmin(command.Name, open.Target);
+                return;
+            }
+        }
         Execute(command, item);
     }
 
@@ -775,7 +791,13 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 PressEscape();
                 break;
             case VIRTUAL_KEY.VK_RETURN:
-                Launch();
+                Launch(_control, _shift);
+                break;
+            case VIRTUAL_KEY.VK_CONTROL:
+                _control = true;
+                break;
+            case VIRTUAL_KEY.VK_SHIFT:
+                _shift = true;
                 break;
             case VIRTUAL_KEY.VK_TAB:
                 Explore();
@@ -912,6 +934,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
         {
             case PInvoke.WM_KEYDOWN:
                 KeyDown((VIRTUAL_KEY)wParam);
+                return true;
+            case PInvoke.WM_KEYUP:
+                // Suivies par les messages de notre fenêtre : l'état du clavier n'est jamais demandé à Windows.
+                if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_CONTROL) _control = false;
+                if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_SHIFT) _shift = false;
                 return true;
             case PInvoke.WM_CHAR:
                 Character((char)wParam);

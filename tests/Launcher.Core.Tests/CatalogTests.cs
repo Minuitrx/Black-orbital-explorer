@@ -660,3 +660,44 @@ public class FindTests
         Assert.Equal(expected, name.Substring(start, length));
     }
 }
+
+public class ClipboardSearchTests
+{
+    [Fact]
+    public void Cherche_dans_les_textes_copies()
+    {
+        string[] clips = ["Facture Été 2026", "mot de passe Wi-Fi", "facture hiver", new string('x', 5000)];
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage,
+            c => c.Key == CommandCatalog.ClipboardKey ? clips.Select(PlanetItem.FromClipboard).ToList() : null);
+        session.Show();
+        session.Type("clip facture");
+        Assert.Equal(["Facture Été 2026", "facture hiver"], session.Rows.Select(r => r.Name));
+        session.Type("CLIP ete fact");
+        Assert.Equal("Facture Été 2026", session.Answer);
+        session.Type("clip rien de tel");
+        Assert.Null(session.Answer);
+        session.Type("clip ");
+        Assert.Null(session.Answer);
+        Assert.Equal("clip", session.Selected!.Key);
+    }
+
+    [Fact]
+    public void Un_scenario_donne_des_arguments()
+    {
+        var loaded = ScenarioFile.Parse("""
+            [{ "key": "a", "name": "A", "color": "#19FF8C", "glow": "#0077B3", "steps": [
+              { "action": "open", "target": "code", "args": "C:\\Projets" }, { "action": "open", "target": "wt" } ] }]
+            """);
+        Assert.Empty(loaded.Errors);
+        Assert.Equal([new OpenStep("code", "C:\\Projets"), new OpenStep("wt")], loaded.Scenarios[0].Steps);
+    }
+
+    [Theory]
+    [InlineData("--launch-product=valorant --launch-patchline=live", true)]
+    [InlineData("/c \"C:\\Riot Games\\VALORANT.exe\"", true)]
+    [InlineData("C:\\Projets\\Metacraft", false)]
+    [InlineData("", false)]
+    public void Des_arguments_ne_lancent_pas_un_jeu(string arguments, bool refused) =>
+        Assert.Equal(refused, new GameGuard(GameGuard.Defaults).Mentions(arguments));
+}

@@ -100,3 +100,4 @@ IDWriteInlineObject
 TrackMouseEvent
 WM_MOUSELEAVE
 WM_MOUSEWHEEL
+WM_KEYUP

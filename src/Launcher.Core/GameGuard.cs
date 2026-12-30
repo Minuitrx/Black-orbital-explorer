@@ -12,6 +12,10 @@ public sealed class GameGuard(IEnumerable<string> gameProcesses)
 
     public bool ShouldSleep(IEnumerable<string> runningProcesses) => runningProcesses.Any(p => _games.Contains(Clean(p)));
 
+    /// <summary>Vrai si une ligne d'arguments nomme un jeu, comme « --launch-product=valorant ».</summary>
+    public bool Mentions(string arguments) =>
+        arguments.Split([' ', '"', '\'', '=', '\\', '/', ',', ';'], StringSplitOptions.RemoveEmptyEntries).Any(word => _games.Contains(Clean(word)));
+
     private static string Clean(string name)
     {
         name = name.Trim();
