@@ -143,7 +143,10 @@ internal sealed class SelfCheck(string folder, bool software)
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         window.RunFor(SettleTimeoutMs, () => !window.IsMoving);
         var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
-        Check(window.IsOpen && !window.IsMoving, $"La scène s'immobilise : {step}, {window.FramesDrawn - before} images, {(window.FramesDrawn - before) / elapsed:0} images/s");
+        var frames = window.FramesDrawn - before;
+        // Une ou deux images ne mesurent aucune vitesse.
+        var rate = frames >= 10 ? $", {frames} images, {frames / elapsed:0} images/s" : "";
+        Check(window.IsOpen && !window.IsMoving, $"La scène s'immobilise : {step}{rate}");
     }
 
     /// <summary>Rien ne doit être dessiné, et le processeur doit rester au repos.</summary>
