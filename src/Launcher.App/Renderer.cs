@@ -120,11 +120,12 @@ internal sealed unsafe class Renderer : IDisposable
 
     /// <summary>Termine le texte et envoie l'image à l'écran. Lève une exception si la carte graphique est perdue.</summary>
     /// <param name="capture">Si présent, reçoit une copie de l'image au format BGRA.</param>
-    public void End(byte[]? capture = null)
+    /// <param name="show">Faux pour une répétition : l'image est calculée, mais jamais envoyée à l'écran.</param>
+    public void End(byte[]? capture = null, bool show = true)
     {
         _draw->EndDraw(null, null).ThrowOnFailure();
         if (capture is not null) Capture(capture);
-        _swapChain->Present(1, 0).ThrowOnFailure();
+        if (show) _swapChain->Present(1, 0).ThrowOnFailure();
     }
 
     public void Dispose()

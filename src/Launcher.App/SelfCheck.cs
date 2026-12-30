@@ -45,9 +45,14 @@ internal sealed class SelfCheck(string folder, bool software)
             return;
         }
 
+        var frames = window.FramesDrawn;
+        window.Rehearse();
+        Check(!window.IsOpen && !window.IsShown && window.FramesDrawn == frames, "La répétition du démarrage ne montre rien");
+        Note($"Mémoire privée après la répétition : {ProcessMeter.PrivateMegabytes():0.0} Mo");
         window.Open();
-        Check(window.IsOpen, "La scène s'ouvre");
+        Check(window.IsOpen && window.IsShown, "La scène s'ouvre");
         if (!window.IsOpen) return;
+        Note($"Première ouverture, après la répétition : {window.LastOpenMs:0.0} ms");
         Note($"Version : {AppVersion.Label}");
         Note($"Carte graphique : {window.Adapter}, {window.PixelSize.Width} x {window.PixelSize.Height}");
         Settle(window, "orbite");
