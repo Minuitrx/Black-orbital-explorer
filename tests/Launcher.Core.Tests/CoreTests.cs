@@ -175,6 +175,24 @@ public class ClipboardTests
 public class GameGuardTests
 {
     [Theory]
+    [InlineData("League of Legends")]
+    [InlineData("League of Legends.exe")]
+    [InlineData(@"C:\Riot Games\League of Legends\League of Legends.exe")]
+    [InlineData("C:/Riot Games/League of Legends/League of Legends.exe")]
+    [InlineData("  \"league of legends.EXE\" ")]
+    public void Un_jeu_se_reconnait_quelle_que_soit_sa_forme_dans_les_reglages(string written)
+    {
+        var guard = new GameGuard([.. GameGuard.Defaults, written, "", " ", "!"]);
+        Assert.True(guard.ShouldSleep(["League of Legends.exe"]));
+        Assert.True(guard.ShouldSleep(["VALORANT.exe"]));
+        Assert.False(guard.ShouldSleep(["explorer.exe", "League"]));
+        Assert.True(guard.Mentions("Start-Process \"C:\\jeux\\League of Legends.exe\" -Verb runas"));
+        Assert.False(guard.Mentions("echo League of nations"));
+        Assert.False(guard.Mentions(""));
+        Assert.False(guard.Mentions("!"));
+    }
+
+    [Theory]
     [InlineData("valorant-win64-shipping.exe", true)]
     [InlineData("VALORANT", true)]
     [InlineData("explorer", false)]
