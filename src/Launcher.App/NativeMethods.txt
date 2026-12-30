@@ -12,6 +12,7 @@ SetWindowPos
 SetForegroundWindow
 GetForegroundWindow
 FindWindow
+IsWindowVisible
 PostMessage
 PostQuitMessage
 PeekMessage

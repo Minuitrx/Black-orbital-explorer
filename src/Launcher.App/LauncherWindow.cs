@@ -114,6 +114,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public LauncherSession Session => _session;
     public SceneAnimator Scene => _scene;
     public bool IsOpen => _renderer is not null;
+    public bool IsShown => PInvoke.IsWindowVisible(_window);
     public bool IsMoving => _moving;
     public bool IsAsleep => _asleep;
     public int AppCount => _apps.Count;
@@ -219,6 +220,39 @@ internal sealed unsafe class LauncherWindow : IDisposable
             AppFiles.Log($"Ouverture impossible : {e}");
             Close();
         }
+    }
+
+    /// <summary>
+    /// Dessine une image sans rien montrer, puis libère tout. Windows charge ainsi Direct3D au démarrage, et le premier Alt + Espace
+    /// est aussi rapide que les suivants.
+    /// </summary>
+    public void Rehearse()
+    {
+        if (IsOpen || _asleep) return;
+        var start = Stopwatch.GetTimestamp();
+        try
+        {
+            PlaceWindow();
+            using var renderer = new Renderer(_window, _pixelWidth, _pixelHeight, _scale, _software);
+            _session.Show();
+            _scene.Restart();
+            float width = _pixelWidth / _scale, height = _pixelHeight / _scale;
+            _scene.Advance(width, height, FirstFrameMs, false);
+            SceneConstants.Write(_constants, _scene, _pixelWidth, _pixelHeight, _scale);
+            renderer.Begin(_constants);
+            _text.Attach(renderer.Drawing, renderer.Brush);
+            SceneText.Draw(_text, _session, _scene, width, height, null);
+            renderer.End(show: false);
+            FinishFrame(renderer);
+        }
+        catch (Exception e)
+        {
+            AppFiles.Log($"Répétition abandonnée : {e.Message}");
+        }
+        _session.Hide();
+        _text.Trim();
+        GC.Collect();
+        AppFiles.Log($"Prêt à s'ouvrir vite : répétition en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms · mémoire privée {ProcessMeter.PrivateMegabytes():0.0} Mo");
     }
 
     /// <summary>Ferme la scène tout de suite et libère toute la partie graphique.</summary>

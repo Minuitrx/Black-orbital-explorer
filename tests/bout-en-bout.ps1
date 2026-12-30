@@ -407,6 +407,17 @@ try {
     [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Verifier ($app.WaitForExit(5000)) 'Le lanceur s''arrête proprement'
     Verifier (RaccourciLibre) 'Alt + Espace est libre après l''arrêt'
+
+    # Comme au démarrage de Windows : rien ne s'affiche, mais tout est prêt.
+    $ouvertures = Compter 'Ouverture '
+    $app = Start-Process $Executable -ArgumentList '--discret' -PassThru
+    Verifier (Attendre { (Compter 'répétition en') -eq 1 }) 'Lancé avec Windows, le lanceur se prépare'
+    $fenetre = [Natif]::FindWindow('BlackOrbitalExplorer', [NullString]::Value)
+    Verifier ((Compter 'Ouverture ') -eq $ouvertures -and -not [Natif]::IsWindowVisible($fenetre)) 'Il ne montre rien'
+    Verifier (OuvrirScene) 'Le premier Alt + Espace ouvre la scène'
+    Appuyer $echap
+    [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    Verifier ($app.WaitForExit(5000)) 'Il s''arrête proprement'
 }
 finally {
     foreach ($p in $app, $jeu, $autre, $cobaye, $script:passage) { if ($p -and -not $p.HasExited) { $p.Kill() } }
