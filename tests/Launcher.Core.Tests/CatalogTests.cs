@@ -277,6 +277,20 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void Pese_chaque_programme_sauf_ceux_de_Riot_et_de_Windows()
+    {
+        Put("Program Files/Outil/a.exe", 30);
+        Put("Program Files/Riot Vanguard/x.sys", 99);
+        Put("Program Files (x86)/Steam/steamapps/common/Jeu A/data.pak", 500);
+        Put("Program Files (x86)/Steam/steamapps/common/Jeu B/data.pak", 200);
+        Put("Riot Games/VALORANT/x.pak", 999);
+        Put("Windows/System32/a.dll", 999);
+        Put("Perso/x.bin", 40);
+        var programs = StorageScan.Weigh(ProgramFolders.Find(_root), default);
+        Assert.Equal([("Jeu A", 500L), ("Jeu B", 200L), ("Perso", 40L), ("Outil", 30L)], programs.Select(p => (Path.GetFileName(p.Path), p.Bytes)));
+    }
+
+    [Fact]
     public void S_arrete_quand_on_le_demande()
     {
         Put("a/b.txt", 1);
@@ -295,10 +309,11 @@ public sealed class StorageTests : IDisposable
     {
         const long go = 1024L * 1024 * 1024;
         var scan = new StorageScan([new("/u/Downloads", 40 * go), new("/u/vide", 10)], [new("/u/Videos/film.mkv", 12 * go), new("/u/x.txt", 5)]);
-        var items = new StorageReport("C:", 9 * go, 900 * go, 3 * go, scan).ToItems();
-        Assert.Equal(["C: 9,0 Go libres sur 900 Go", "3,0 Go · Corbeille", "12 Go · film.mkv", "40 Go · Téléchargements"], items.Select(i => i.Name));
-        Assert.Equal(StorageReport.EmptyTrash, items[1].Value);
-        Assert.Equal(3, new StorageReport("C:", 9 * go, 900 * go, 0, scan).ToItems().Count);
+        var items = new StorageReport("C:", 9 * go, 900 * go, 3 * go, scan, [new("/p/Gros Jeu", 60 * go), new("/p/Petit outil", go / 2)]).ToItems();
+        Assert.Equal(["C: 9,0 Go libres sur 900 Go", "3,0 Go · Corbeille", "60 Go · Gros Jeu", "40 Go · Téléchargements", "12 Go · film.mkv"], items.Select(i => i.Name));
+        Assert.Equal("", new StorageReport("C:", go, go, 0, scan, null).ToItems()[1].Value);
+        Assert.Equal((StorageReport.EmptyTrash, StorageReport.InstalledApps, "/u/Videos/film.mkv"), (items[1].Value, items[2].Value, items[4].Value));
+        Assert.Equal(3, new StorageReport("C:", 9 * go, 900 * go, 0, scan, []).ToItems().Count);
     }
 
     [Fact]
@@ -315,6 +330,10 @@ public sealed class StorageTests : IDisposable
         content = [new("a", "", "Ouvrir", "x"), new("b", "", "Ouvrir", "y")];
         session.Refresh();
         Assert.Equal(["a", "b"], session.Rows.Select(r => r.Name));
+        session.Move(1);
+        content = [new("a", "", "Ouvrir", "x"), new("nouveau", "", "Ouvrir", "n"), new("b", "", "Ouvrir", "y")];
+        session.Refresh();
+        Assert.Equal("b", session.SelectedItem!.Name);
         Assert.Equal("clean", session.Launch()!.Key);
     }
 }
@@ -507,9 +526,9 @@ public class HelpTests
     public void Les_traits_comparent_les_tailles()
     {
         const long go = 1024L * 1024 * 1024;
-        var items = new StorageReport("C:", 25 * go, 100 * go, 10 * go, new([new("/u/Downloads", 40 * go)], [new("/u/film.mkv", 20 * go)])).ToItems();
-        Assert.Equal([.75f, .25f, .5f, 1f], items.Select(i => i.Share));
-        Assert.Equal(0, new StorageReport("C:", 0, 0, 0, new([], [])).ToItems()[0].Share);
+        var items = new StorageReport("C:", 25 * go, 100 * go, 10 * go, new([new("/u/Downloads", 40 * go)], [new("/u/film.mkv", 20 * go)]), []).ToItems();
+        Assert.Equal([.75f, .25f, 1f, .5f], items.Select(i => i.Share));
+        Assert.Equal(0, new StorageReport("C:", 0, 0, 0, new([], []), []).ToItems()[0].Share);
     }
 }
 

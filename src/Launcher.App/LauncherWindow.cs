@@ -512,11 +512,14 @@ internal sealed unsafe class LauncherWindow : IDisposable
             var start = Stopwatch.GetTimestamp();
             try
             {
-                var items = StorageProbe.Measure(scan.Token).ToItems();
-                scan.Token.ThrowIfCancellationRequested();
-                _storage = items;
-                AppFiles.Log($"Disque mesuré en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
-                PInvoke.PostMessage(window, StorageReadyMessage, default, default);
+                foreach (var report in StorageProbe.Measure(scan.Token))
+                {
+                    var items = report.ToItems();
+                    scan.Token.ThrowIfCancellationRequested();
+                    _storage = items;
+                    AppFiles.Log($"{(report.Programs is null ? "Dossier personnel mesuré" : "Disque mesuré")} en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+                    PInvoke.PostMessage(window, StorageReadyMessage, default, default);
+                }
             }
             catch (OperationCanceledException)
             {

@@ -127,7 +127,11 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     public void Refresh()
     {
         if (!IsInside || Selected is null) return;
+        var chosen = SelectedItem;
         _items = contents?.Invoke(Selected) ?? [];
+        // La ligne choisie reste choisie, même si de nouvelles lignes arrivent avant elle.
+        for (var i = 0; i < _items.Count; i++)
+            if (chosen is { Value.Length: > 0 } && _items[i].Value == chosen.Value && _items[i].Name == chosen.Name) _itemIndex = i;
         _itemIndex = Math.Clamp(_itemIndex, 0, Math.Max(0, _items.Count - 1));
         UpdateRows();
     }

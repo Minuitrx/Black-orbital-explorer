@@ -33,7 +33,11 @@ public sealed record StorageScan(IReadOnlyList<SizedEntry> Folders, IReadOnlyLis
         return $"{size.ToString(size < 10 && unit > 2 ? "0.0" : "0", CultureInfo.GetCultureInfo("fr-FR"))} {units[unit]}";
     }
 
-    private static IEnumerable<string> Subfolders(string root) => new FileSystemEnumerable<string>(root,
+    /// <summary>Taille de chaque dossier donné, du plus lourd au plus léger.</summary>
+    public static IReadOnlyList<SizedEntry> Weigh(IEnumerable<string> folders, CancellationToken stop) =>
+        folders.Select(f => new SizedEntry(f, Measure(f, recurse: true, new(), 0, stop))).OrderByDescending(f => f.Bytes).ToList();
+
+    internal static IEnumerable<string> Subfolders(string root) => new FileSystemEnumerable<string>(root,
         (ref FileSystemEntry e) => e.ToFullPath(), Options(recurse: false)) { ShouldIncludePredicate = (ref FileSystemEntry e) => e.IsDirectory };
 
     private static long Measure(string folder, bool recurse, PriorityQueue<SizedEntry, long> biggest, int keep, CancellationToken stop)
@@ -53,7 +57,7 @@ public sealed record StorageScan(IReadOnlyList<SizedEntry> Folders, IReadOnlyLis
         }
         return total;
 
-        bool Heavy(long bytes) => biggest.Count < keep || biggest.Peek().Bytes < bytes;
+        bool Heavy(long bytes) => biggest.Count < keep || keep > 0 && biggest.Peek().Bytes < bytes;
     }
 
     // Les liens sont ignorés : ils compteraient deux fois le même dossier, ou tourneraient en rond.

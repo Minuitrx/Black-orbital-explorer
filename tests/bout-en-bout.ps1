@@ -264,7 +264,8 @@ try {
 
     [IO.File]::WriteAllBytes((Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin'), [byte[]]::new(300MB))
     Valider 'clean'
-    Verifier (Attendre { (Compter 'Disque mesuré') -eq 1 } 60) 'La planète clean mesure le disque'
+    Verifier (Attendre { (Compter 'Dossier personnel mesuré') -eq 1 } 30) 'La planète clean mesure le dossier personnel'
+    Verifier (Attendre { (Compter 'Disque mesuré') -eq 1 } 240) 'Elle pèse ensuite les applis et les jeux'
     Start-Sleep -Milliseconds 600
     Photographier 'ecran-stockage'
     Appuyer $echap; Appuyer $echap
