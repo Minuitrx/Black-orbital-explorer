@@ -123,10 +123,11 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         UpdateRows();
     }
 
-    /// <summary>Relit le contenu de la planète ouverte, quand une mesure vient de finir.</summary>
-    public void Refresh()
+    /// <summary>Relit le contenu de la planète ouverte, ou la recherche en cours, quand une mesure ou une liste vient d'arriver. Faux s'il n'y a rien à relire.</summary>
+    public bool Refresh()
     {
-        if (!IsInside || Selected is null) return;
+        if (_visible && !_inside && Query.Trim().Length > 0 && Calculation is null && _answers.Count == 0) return SearchAgain();
+        if (!IsInside || Selected is null) return false;
         var chosen = SelectedItem;
         _items = contents?.Invoke(Selected) ?? [];
         // La ligne choisie reste choisie, même si de nouvelles lignes arrivent avant elle.
@@ -134,6 +135,18 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             if (chosen is { Value.Length: > 0 } && _items[i].Value == chosen.Value && _items[i].Name == chosen.Name) _itemIndex = i;
         _itemIndex = Math.Clamp(_itemIndex, 0, Math.Max(0, _items.Count - 1));
         UpdateRows();
+        return true;
+    }
+
+    private bool SearchAgain()
+    {
+        var before = Results;
+        Results = engine.Search(Query, MaxRows);
+        if (Results.SequenceEqual(before)) return false;
+        // La ligne choisie le reste : Entrée ne doit pas lancer autre chose que ce qui était affiché. Sauf la recherche web, faute de mieux.
+        if (Results.Count > 0 && (Selected is null or { IsWeb: true } || Results.All(r => r.Command != Selected))) Choose(Results[0].Command);
+        UpdateRows();
+        return true;
     }
 
     /// <summary>Choisit une commande précise, comme un clic. Garde la saisie et le mode en cours.</summary>

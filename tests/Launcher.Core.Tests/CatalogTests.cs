@@ -725,6 +725,53 @@ public class WindowTests
     }
 }
 
+public class LateListTests
+{
+    private static LauncherSession Typed(string query, out SearchEngine engine)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        engine = new SearchEngine(new CommandCatalog([]).Planets, usage, null, new WebSearch(WebSearch.DefaultTemplate));
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type(query);
+        return session;
+    }
+
+    [Fact]
+    public void Une_liste_qui_arrive_pendant_la_frappe_complete_les_resultats()
+    {
+        var session = Typed("spoti", out var engine);
+        Assert.True(session.Selected!.IsWeb);
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", "s.lnk")])));
+        Assert.True(session.Refresh());
+        Assert.Equal(("app:s.lnk", 0, 2), (session.Selected!.Id, session.SelectedRow, session.Rows.Count));
+        Assert.False(session.Refresh());
+    }
+
+    [Fact]
+    public void La_ligne_choisie_reste_choisie_quand_une_liste_arrive()
+    {
+        var session = Typed("", out var engine);
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Rapporteur", "r.lnk")])));
+        session.Type("rapport");
+        engine.SetFiles(SearchList.From([new("file:/m/Rapport", "", "Rapport"), new("file:/m/rapport.pdf", "", "rapport.pdf")]));
+        Assert.True(session.Refresh());
+        Assert.Equal("app:r.lnk", session.Selected!.Id);
+        Assert.Equal("Rapporteur", session.Rows[session.SelectedRow].Name);
+    }
+
+    [Fact]
+    public void En_orbite_ou_sur_un_calcul_une_liste_ne_change_rien()
+    {
+        foreach (var query in new[] { "", "2+2", "chmod 754" })
+        {
+            var session = Typed(query, out var engine);
+            engine.SetApps(SearchList.From(AppCatalog.Build([new("2+2", "s.lnk"), new("chmod 754", "c.lnk")])));
+            Assert.False(session.Refresh());
+        }
+    }
+}
+
 public class HelpTests
 {
     [Fact]
