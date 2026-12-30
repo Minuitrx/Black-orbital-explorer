@@ -99,3 +99,4 @@ IDWriteInlineObject
 
 TrackMouseEvent
 WM_MOUSELEAVE
+WM_MOUSEWHEEL

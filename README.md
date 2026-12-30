@@ -24,7 +24,8 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 |---|---|
 | `Alt + Espace` | Ouvre ou ferme la scène |
 | Lettres | Cherche ou calcule |
-| Flèches | Change de planète ou de résultat |
+| Flèches ou molette | Change de planète ou de résultat |
+| `Ctrl + V` | Colle dans la saisie, première ligne seulement |
 | `Tab` | Plonge dans la planète choisie |
 | `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |
 | `Échap` | Revient en orbite, puis ferme |

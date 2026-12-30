@@ -614,3 +614,30 @@ public class AdminToolTests
         Assert.Equal(ItemUse.Copy, session.AnswerUse);
     }
 }
+
+public class PasteTests
+{
+    [Theory]
+    [InlineData("10.0.0.1/24", "10.0.0.1/24")]
+    [InlineData("\r\n  une ligne\r\nune autre", "une ligne")]
+    [InlineData("a\tb", "a b")]
+    [InlineData("fusée 🚀", "fusée 🚀")]
+    [InlineData("  \r\n ", "")]
+    public void Colle_la_premiere_ligne(string text, string expected)
+    {
+        var editor = new QueryEditor();
+        Assert.Equal(expected.Length > 0, editor.Paste(text));
+        Assert.Equal(expected, editor.Text);
+    }
+
+    [Fact]
+    public void Coupe_un_texte_trop_long_sans_couper_un_emoji()
+    {
+        var editor = new QueryEditor(5);
+        Assert.True(editor.Paste("abcd🚀"));
+        Assert.Equal("abcd", editor.Text);
+        Assert.True(editor.Paste("efgh"));
+        Assert.Equal("abcde", editor.Text);
+        Assert.False(editor.Paste("z"));
+    }
+}

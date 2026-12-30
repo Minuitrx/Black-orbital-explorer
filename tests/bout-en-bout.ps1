@@ -168,6 +168,19 @@ try {
     Valider '10.20.30.40/22'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '10.20.28.0/22' } 3) 'Entrée copie le réseau d''une adresse IP'
 
+    Set-Clipboard "172.16.5.9/20`r`nautre ligne"; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '172.16.0.0/20' } 3) 'Ctrl + V colle dans la saisie'
+
+    OuvrirScene | Out-Null
+    Saisir '10.20.30.40/22'
+    [Natif]::PostMessage($fenetre, 0x20A, [IntPtr](-120 -shl 16), [IntPtr]::Zero) | Out-Null
+    Start-Sleep -Milliseconds 200
+    Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '255.255.252.0' } 3) 'La molette descend d''une ligne'
+
     Valider 'ip'
     $adresses = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces().GetIPProperties().UnicastAddresses.Address.IPAddressToString)
     Verifier (Attendre { $adresses -contains (Get-Clipboard -Raw) } 3) 'Entrée copie l''adresse IP du PC'
