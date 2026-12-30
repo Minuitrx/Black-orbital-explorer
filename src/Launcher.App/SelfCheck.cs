@@ -85,6 +85,12 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Type("192.168.1.10/26");
         Settle(window, "sous-réseau");
         Capture(window, "5-reseau");
+        window.Type("erreur 32");
+        Settle(window, "code d'erreur");
+        Capture(window, "5-erreur");
+        window.Type("meta");
+        Settle(window, "planète à configurer");
+        Capture(window, "5-configurer");
         window.Type("?");
         Settle(window, "aide");
         Capture(window, "5-aide");

@@ -9,6 +9,8 @@ public static partial class QuickAnswers
 {
     private const uint Win32Result = 0x80070000; // Une erreur Windows ordinaire rangée dans un HRESULT.
 
+    private const int TitleLength = 40; // Ce qui tient à côté du bouton « Copier ».
+
     /// <summary>Codes que Windows ne sait pas expliquer lui-même : ouverture de session, plantage, Windows Update et DISM.</summary>
     private static readonly Dictionary<uint, string> s_codes = new()
     {
@@ -72,7 +74,7 @@ public static partial class QuickAnswers
         var rows = new List<PlanetItem>();
         if (Meaning(plain, describe) is { } meaning)
         {
-            rows.Add(Row(meaning, "Ce que veut dire ce code"));
+            rows.Add(Sentence(meaning, "Ce que veut dire ce code"));
             if (plain <= 0xFFFF)
             {
                 rows.Add(Row(plain.ToString(CultureInfo.InvariantCulture), "Code Windows"));
@@ -88,6 +90,14 @@ public static partial class QuickAnswers
         return rows.Count > 0 ? rows : null;
 
         static string Hex(uint value) => $"0x{value:X8}";
+    }
+
+    /// <summary>Une phrase trop longue pour le titre continue sur la ligne du dessous. Entrée la copie toujours en entier.</summary>
+    private static PlanetItem Sentence(string text, string description)
+    {
+        if (text.Length <= TitleLength) return Row(text, description);
+        var cut = text.LastIndexOf(' ', TitleLength);
+        return cut <= 0 ? Row(text, description) : new(text[..cut], text[(cut + 1)..], Copy, text);
     }
 
     private static string? Meaning(uint code, Func<int, string> describe)
