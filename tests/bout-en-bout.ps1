@@ -369,6 +369,14 @@ try {
     Verifier ($null -eq (DemarrageWindows)) 'Le démarrage avec Windows est désactivé d''origine'
     [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
     Verifier (Attendre { (DemarrageWindows) -like '*BlackOrbital.exe" --discret' } 3) 'Le menu active le démarrage avec Windows'
+
+    # Comme une désactivation dans l'onglet « Démarrage » du Gestionnaire des tâches.
+    $choix = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Explorer/StartupApproved/Run'
+    if (-not (Test-Path $choix)) { New-Item $choix -Force | Out-Null }
+    $nom = 'Black Orbital Explorer'
+    Set-ItemProperty $choix $nom ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary
+    [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
+    Verifier ((Attendre { (Get-Item $choix).Property -notcontains $nom } 3) -and (DemarrageWindows) -like '*BlackOrbital.exe" --discret') 'Désactivé dans le Gestionnaire des tâches, le démarrage se réactive depuis le menu'
     [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
     Verifier (Attendre { $null -eq (DemarrageWindows) } 3) 'Le menu le désactive'
     Verifier (Test-Path (Join-Path $env:LOCALAPPDATA 'Black Orbital Explorer/usage.json')) 'L''usage est enregistré'
