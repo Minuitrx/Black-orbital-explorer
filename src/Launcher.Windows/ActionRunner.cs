@@ -70,6 +70,14 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         }
     }, log);
 
+    /// <summary>Suite donnée à une ligne de la planète « Libérer de l'espace ».</summary>
+    public void OpenStorageItem(string target) => Run("Stockage", () =>
+    {
+        if (target == StorageReport.EmptyTrash) StorageProbe.EmptyTrash();
+        else if (File.Exists(target)) Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{target}\"");
+        else Start(target);
+    });
+
     public void Power(string name, PowerAction action) => Run(name, () =>
     {
         // Verrouiller et mettre en veille ne perdent rien. Le reste ferme des applis : il faut un accord.

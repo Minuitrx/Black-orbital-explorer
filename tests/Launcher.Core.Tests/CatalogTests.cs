@@ -68,7 +68,7 @@ public class CatalogTests
         var catalog = new CommandCatalog([]);
         Assert.IsType<CommandAction.NotConfigured>(catalog.ActionOf(catalog.Planets[0]));
         Assert.Contains("scenarios.json", catalog.Planets[0].Description);
-        Assert.Equal(new CommandAction.Open("ms-settings:storagesense"), catalog.ActionOf(catalog.Planets[5]));
+        Assert.IsType<CommandAction.Storage>(catalog.ActionOf(catalog.Planets[5]));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class SessionContentTests
     {
         _engine = new(new CommandCatalog([]).Planets, _usage);
         _engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
-        _session = new(_engine, _usage, c => c.Key == "clip" ? _clips : null);
+        _session = new(_engine, _usage, c => c.Key == "clip" ? _clips.Select(PlanetItem.FromClipboard).ToList() : null);
         _session.Show();
     }
 
@@ -108,7 +108,7 @@ public class SessionContentTests
         Assert.Equal("", _session.Query);
         Assert.Equal(["b", "a"], _session.Rows.Select(r => r.Name));
         _session.Move(1);
-        Assert.Equal("a", _session.SelectedItem);
+        Assert.Equal("a", _session.SelectedItem?.Value);
         Assert.Equal("clip", _session.Launch()!.Key);
         Assert.Equal(SceneMode.Hidden, _session.Mode);
     }
@@ -120,7 +120,7 @@ public class SessionContentTests
         _session.Launch();
         Assert.Null(_session.Launch());
         Assert.True(_session.IsInside);
-        Assert.Null(_session.SelectedItem);
+        Assert.Null(_session.SelectedItem?.Value);
         Assert.Equal(-1, _session.SelectedRow);
     }
 
@@ -131,14 +131,14 @@ public class SessionContentTests
         _session.Type("clip");
         _session.Launch();
         for (var i = 0; i < 9; i++) _session.Move(1);
-        Assert.Equal("t9", _session.SelectedItem);
+        Assert.Equal("t9", _session.SelectedItem?.Value);
         Assert.Equal(LauncherSession.MaxRows, _session.Rows.Count);
         Assert.Equal("t9", _session.Rows[_session.SelectedRow].Name);
         Assert.False(_session.SelectRow(0));
-        Assert.Equal("t3", _session.SelectedItem);
+        Assert.Equal("t3", _session.SelectedItem?.Value);
         Assert.True(_session.SelectRow(_session.SelectedRow));
         _session.Move(-4);
-        Assert.Equal("t19", _session.SelectedItem);
+        Assert.Equal("t19", _session.SelectedItem?.Value);
     }
 
     [Fact]
@@ -237,5 +237,84 @@ public class WebSearchTests
         Assert.NotNull(LauncherSettings.Parse("""{"recherche":"http://a/{0}"}""").Warning);
         Assert.Equal("", LauncherSettings.Parse("""{"recherche":""}""").Search);
         Assert.Equal(WebSearch.DefaultTemplate, LauncherSettings.Parse(LauncherSettings.DefaultJson).Search);
+    }
+}
+
+public sealed class StorageTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("orbital").FullName;
+
+    public void Dispose() => Directory.Delete(_root, true);
+
+    private void Put(string path, int bytes)
+    {
+        var file = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, new byte[bytes]);
+    }
+
+    [Fact]
+    public void Mesure_les_dossiers_et_garde_les_plus_gros_fichiers()
+    {
+        Put("Videos/a.mkv", 5000);
+        Put("Videos/sous/b.mkv", 3000);
+        Put("Documents/c.txt", 10);
+        Put("racine.iso", 4000);
+        var scan = StorageScan.Run(_root, 3, default);
+        Assert.Equal([("Videos", 8000L), ("Documents", 10L)], scan.Folders.Select(f => (Path.GetFileName(f.Path), f.Bytes)));
+        Assert.Equal(["a.mkv", "racine.iso", "b.mkv"], scan.Files.Select(f => Path.GetFileName(f.Path)));
+    }
+
+    [Fact]
+    public void Ne_suit_pas_les_liens()
+    {
+        Put("Videos/a.mkv", 5000);
+        Directory.CreateSymbolicLink(Path.Combine(_root, "Videos", "boucle"), _root);
+        Directory.CreateSymbolicLink(Path.Combine(_root, "copie"), Path.Combine(_root, "Videos"));
+        var scan = StorageScan.Run(_root, 5, default);
+        Assert.Equal(5000, Assert.Single(scan.Folders).Bytes);
+        Assert.Single(scan.Files);
+    }
+
+    [Fact]
+    public void S_arrete_quand_on_le_demande()
+    {
+        Put("a/b.txt", 1);
+        Assert.Throws<OperationCanceledException>(() => StorageScan.Run(_root, 5, new CancellationToken(true)));
+    }
+
+    [Theory]
+    [InlineData(0, "0 o")]
+    [InlineData(900 * 1024L, "900 Ko")]
+    [InlineData(1536L * 1024 * 1024, "1,5 Go")]
+    [InlineData(42L * 1024 * 1024 * 1024, "42 Go")]
+    public void Ecrit_les_tailles(long bytes, string expected) => Assert.Equal(expected, StorageScan.Format(bytes));
+
+    [Fact]
+    public void Presente_d_abord_l_espace_libre_et_la_corbeille()
+    {
+        const long go = 1024L * 1024 * 1024;
+        var scan = new StorageScan([new("/u/Downloads", 40 * go), new("/u/vide", 10)], [new("/u/Videos/film.mkv", 12 * go), new("/u/x.txt", 5)]);
+        var items = new StorageReport("C:", 9 * go, 900 * go, 3 * go, scan).ToItems();
+        Assert.Equal(["C: 9,0 Go libres sur 900 Go", "3,0 Go · Corbeille", "12 Go · film.mkv", "40 Go · Téléchargements"], items.Select(i => i.Name));
+        Assert.Equal(StorageReport.EmptyTrash, items[1].Value);
+        Assert.Equal(3, new StorageReport("C:", 9 * go, 900 * go, 0, scan).ToItems().Count);
+    }
+
+    [Fact]
+    public void La_mesure_arrive_dans_la_planete_ouverte()
+    {
+        IReadOnlyList<PlanetItem> content = StorageReport.Pending;
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage, c => c.Key == "clean" ? content : null);
+        session.Show();
+        session.Type("clean");
+        Assert.Null(session.Launch());
+        Assert.Null(session.Launch());
+        Assert.True(session.IsInside);
+        content = [new("a", "", "Ouvrir", "x"), new("b", "", "Ouvrir", "y")];
+        session.Refresh();
+        Assert.Equal(["a", "b"], session.Rows.Select(r => r.Name));
+        Assert.Equal("clean", session.Launch()!.Key);
     }
 }

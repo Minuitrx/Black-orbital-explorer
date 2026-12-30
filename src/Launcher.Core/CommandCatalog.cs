@@ -14,6 +14,9 @@ public abstract record CommandAction
 
     public sealed record RunScenario(Scenario Scenario) : CommandAction;
 
+    /// <summary>Montre ce qui remplit le disque. Aucun fichier n'est supprimé par le lanceur.</summary>
+    public sealed record Storage : CommandAction;
+
     public sealed record Power(PowerAction Action) : CommandAction;
 
     /// <summary>Ouvre une adresse dans le navigateur. Elle peut contenir la saisie : elle n'est jamais journalisée.</summary>
@@ -29,7 +32,6 @@ public abstract record CommandAction
 /// </summary>
 public sealed class CommandCatalog
 {
-    private const string StorageSettings = "ms-settings:storagesense";
     private const string Missing = "À configurer : ajoute ses étapes dans scenarios.json";
     private readonly Dictionary<string, CommandAction> _actions = new(StringComparer.Ordinal);
 
@@ -56,10 +58,10 @@ public sealed class CommandCatalog
             {
                 "val" => planet with { Description = "Lance le jeu par son raccourci Riot", Details = ["Le lanceur s’endort dès que le jeu s’ouvre"] },
                 "clip" => planet with { Details = ["Rien de copié pour l’instant"] },
-                "clean" => planet with { Description = "Ouvre le stockage de Windows, rien n’est supprimé ici" },
+                "clean" => planet with { Description = "Montre ce qui remplit ton disque" },
                 _ => planet with { Description = Missing }
             };
-            _actions[command.Id] = fixedAction ?? (planet.Key == "clean" ? new CommandAction.Open(StorageSettings) : new CommandAction.NotConfigured());
+            _actions[command.Id] = fixedAction ?? (planet.Key == "clean" ? new CommandAction.Storage() : new CommandAction.NotConfigured());
             planets.Add(command);
         }
         Planets = planets;

@@ -10,12 +10,12 @@ public sealed record SceneRow(string Name, string Description, string Color, str
 /// </summary>
 /// <param name="engine">Recherche et planètes.</param>
 /// <param name="usage">Compteur d'usage.</param>
-/// <param name="contents">Textes contenus dans une planète, comme l'historique du presse-papiers. Null si elle n'en contient pas.</param>
-public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Func<LauncherCommand, IReadOnlyList<string>?>? contents = null)
+/// <param name="contents">Lignes contenues dans une planète, comme l'historique du presse-papiers. Null si elle n'en contient pas.</param>
+public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Func<LauncherCommand, IReadOnlyList<PlanetItem>?>? contents = null)
 {
     public const int MaxRows = 7;
     private bool _visible, _inside;
-    private IReadOnlyList<string> _items = [];
+    private IReadOnlyList<PlanetItem> _items = [];
 
     public IReadOnlyList<LauncherCommand> Planets => engine.Planets;
     public string Query { get; private set; } = "";
@@ -29,8 +29,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     /// <summary>Vrai quand on est dans une planète, sans recherche en cours.</summary>
     public bool IsInside => _visible && _inside;
 
-    /// <summary>Texte choisi dans la planète ouverte, ou null.</summary>
-    public string? SelectedItem => IsInside && _items.Count > 0 ? _items[_itemIndex] : null;
+    /// <summary>Ligne choisie dans la planète ouverte, ou null.</summary>
+    public PlanetItem? SelectedItem => IsInside && _items.Count > 0 ? _items[_itemIndex] : null;
     private int _itemIndex;
 
     /// <summary>Lignes visibles, au plus <see cref="MaxRows"/>.</summary>
@@ -87,6 +87,15 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         UpdateRows();
     }
 
+    /// <summary>Relit le contenu de la planète ouverte, quand une mesure vient de finir.</summary>
+    public void Refresh()
+    {
+        if (!IsInside || Selected is null) return;
+        _items = contents?.Invoke(Selected) ?? [];
+        _itemIndex = Math.Clamp(_itemIndex, 0, Math.Max(0, _items.Count - 1));
+        UpdateRows();
+    }
+
     /// <summary>Choisit une commande précise, comme un clic. Garde la saisie et le mode en cours.</summary>
     public void Select(LauncherCommand command)
     {
@@ -133,7 +142,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
                 Enter();
                 return null;
             }
-            if (_items.Count == 0) return null;
+            if (_items.Count == 0 || _items[_itemIndex].Value.Length == 0) return null;
         }
         if (!Selected.IsWeb) usage.Record(Selected.Id);
         _visible = false;
@@ -174,7 +183,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         {
             var first = Math.Max(0, _itemIndex - MaxRows + 1);
             Rows = _items.Skip(first).Take(MaxRows)
-                .Select(t => new SceneRow(ClipboardHistory.Preview(t), "Entrée le copie, puis Ctrl + V pour le coller", planet.Color, "Copier")).ToList();
+                .Select(t => new SceneRow(t.Name, t.Description, planet.Color, t.Action)).ToList();
             SelectedRow = _items.Count == 0 ? -1 : _itemIndex - first;
             return;
         }

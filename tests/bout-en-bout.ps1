@@ -212,6 +212,14 @@ try {
     Start-Sleep -Seconds 2
     Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
+    [IO.File]::WriteAllBytes((Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin'), [byte[]]::new(300MB))
+    Valider 'clean'
+    Verifier (Attendre { (Compter 'Disque mesuré') -eq 1 } 60) 'La planète clean mesure le disque'
+    Start-Sleep -Milliseconds 600
+    Photographier 'ecran-stockage'
+    Appuyer $echap; Appuyer $echap
+    Verifier (Test-Path (Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin')) 'Mesurer ne supprime rien'
+
     Valider 'zorgl'
     Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) 'Une appli du menu Démarrer se lance et passe devant'
     Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Zorglub ouvert' | Stop-Process
