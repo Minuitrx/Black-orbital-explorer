@@ -4,7 +4,8 @@ public enum SceneMode { Hidden, Orbit, Horizon }
 
 /// <summary>Une ligne affichée à l'horizon : un résultat de recherche ou un texte copié.</summary>
 /// <param name="Share">Part montrée par un trait sous la ligne, de 0 à 1.</param>
-public sealed record SceneRow(string Name, string Description, string Color, string Action, float Share = 0);
+/// <param name="Aside">Repère affiché à droite tant que la ligne n'est pas choisie, comme « Masque ». Vide : rien.</param>
+public sealed record SceneRow(string Name, string Description, string Color, string Action, float Share = 0, string Aside = "");
 
 /// <summary>
 /// État de la scène, sans rien dessiner. Saisie vide : orbite. Saisie ou planète ouverte : horizon.
@@ -224,13 +225,14 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (_answers.Count > 0)
         {
             var top = Math.Max(0, _answerIndex - MaxRows + 1);
-            Rows = _answers.Skip(top).Take(MaxRows).Select(a => new SceneRow(a.Name, a.Description, SelectedPlanet?.Color ?? "#FFFFFF", a.Action)).ToList();
+            Rows = _answers.Skip(top).Take(MaxRows).Select(a => new SceneRow(a.Name, a.Description, SelectedPlanet?.Color ?? "#FFFFFF", a.Action, Aside: a.Description)).ToList();
             SelectedRow = _answerIndex - top;
             return;
         }
         Rows = Results.Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
-                r.Command.IsWindow ? "Afficher" : r.Command.IsLeaf && !r.Command.IsApp ? "Ouvrir" : "Lancer"))
+                r.Command.IsWindow ? "Afficher" : r.Command.IsLeaf && !r.Command.IsApp ? "Ouvrir" : "Lancer",
+                Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : ""))
             .ToList();
         SelectedRow = -1;
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;

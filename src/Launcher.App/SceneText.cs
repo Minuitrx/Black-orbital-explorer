@@ -128,6 +128,14 @@ internal static class SceneText
             size / SceneLayout.RowLarge, shorten: true);
         painter.Write(content.Description, TextStyle.Regular, 15, new(row.X, top + nameHeight + 3, column, descriptionHeight), TextAlign.Left, Soft,
             opacity * heat, shorten: true);
+        if (content.Aside.Length > 0 && heat < 1)
+        {
+            // Le nom garde la place dont il a besoin, le repère prend le reste.
+            var used = painter.Measure(content.Name, TextStyle.Medium, SceneLayout.RowLarge) * size / SceneLayout.RowLarge + 24;
+            if (row.Width - used > 60)
+                painter.Write(content.Aside, TextStyle.Regular, 15, new(row.X + used, top, row.Width - used, nameHeight), TextAlign.Right,
+                    Mix(Idle, White, hover), opacity * Math.Max(0, 1 - heat * 2), shorten: true);
+        }
         if (content.Share > 0)
             painter.Fill(new(row.X, row.Bottom - 2, row.Width * Math.Min(content.Share, 1), 2), Rgb.Parse(content.Color), opacity * (.45f + .55f * heat));
         var pill = new RectF(row.Right - pillWidth, row.Y + (row.Height - pillHeight) / 2, pillWidth, pillHeight);

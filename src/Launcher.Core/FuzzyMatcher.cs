@@ -21,6 +21,9 @@ public static class FuzzyMatcher
     private static string Repair(string text) =>
         text.Any(char.IsSurrogate) ? string.Concat(text.EnumerateRunes()) : text;
 
+    /// <summary>En dessous de ce score, les lettres sont dans l'ordre mais éparpillées.</summary>
+    public const double Contained = 45;
+
     /// <summary>Retourne 0 si rien ne correspond, 100 pour une égalité parfaite.</summary>
     public static double Score(string query, string target) => ScoreNormalized(Normalize(query), Normalize(target));
 
@@ -45,11 +48,35 @@ public static class FuzzyMatcher
         if (wordStart) return 65 + 10 * coverage;
         if (initials && words >= q.Length) return 60;
 
-        if (t.Contains(q, StringComparison.Ordinal)) return 45 + 10 * coverage;
-        return q.Length < 3 ? 0 : Subsequence(q, t);
+        if (t.Contains(q, StringComparison.Ordinal)) return Contained + 10 * coverage;
+        return q.Length < 3 ? 0 : Math.Max(Subsequence(q, t), Typo(q, t));
     }
 
     private static bool IsSeparator(char c) => c is ' ' or '-' or '_' or '.' or '\'';
+
+    /// <summary>Une seule faute de frappe au début d'un mot : lettre changée, oubliée, en trop, ou deux lettres inversées.</summary>
+    private static double Typo(string q, string t)
+    {
+        if (q.Length < 5) return 0; // plus court, une faute rapproche trop de mots
+        for (var i = 0; i < t.Length; i++)
+        {
+            // La première lettre doit être juste : sinon presque tout se ressemble.
+            if (t[i] != q[0] || i > 0 && !IsSeparator(t[i - 1])) continue;
+            ReadOnlySpan<char> typed = q, word = t.AsSpan(i);
+            var same = typed.CommonPrefixLength(word);
+            typed = typed[same..];
+            word = word[same..];
+            // Le mot s'arrête une lettre avant la saisie : la dernière est en trop.
+            if (word.Length == 0)
+            {
+                if (typed.Length == 1) return 32;
+                continue;
+            }
+            if (word[1..].StartsWith(typed[1..]) || word.StartsWith(typed[1..]) || word[1..].StartsWith(typed)
+                || typed.Length > 1 && word.Length > 1 && typed[0] == word[1] && typed[1] == word[0] && word[2..].StartsWith(typed[2..])) return 32;
+        }
+        return 0;
+    }
 
     private static double Subsequence(string q, string t)
     {

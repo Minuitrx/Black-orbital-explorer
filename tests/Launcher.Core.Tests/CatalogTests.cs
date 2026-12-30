@@ -512,3 +512,47 @@ public class HelpTests
         Assert.Equal(0, new StorageReport("C:", 0, 0, 0, new([], [])).ToItems()[0].Share);
     }
 }
+
+public class LooseMatchTests
+{
+    [Fact]
+    public void Des_lettres_eparpillees_ne_servent_qu_en_dernier_recours()
+    {
+        var engine = new SearchEngine(new CommandCatalog([]).Planets, new UsageTracker(new FakeClock()));
+        engine.SetApps(AppCatalog.Build([new("Python Module Docs", "p.lnk"), new("Visual Studio", "v.lnk")]));
+        Assert.DoesNotContain(engine.Search("mode"), r => r.Command.IsApp);
+        Assert.Equal("app:v.lnk", engine.Search("vsual")[0].Command.Id);
+    }
+
+    [Fact]
+    public void Chaque_reponse_garde_son_repere()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage);
+        session.Show();
+        session.Type("192.168.1.10/26");
+        Assert.Equal("Masque", session.Rows[1].Aside);
+        session.Type("dev");
+        Assert.Equal("", session.Rows[0].Aside);
+    }
+}
+
+public class TypoTests
+{
+    [Theory]
+    [InlineData("firefxo")]
+    [InlineData("firfox")]
+    [InlineData("firrefox")]
+    [InlineData("firegox")]
+    [InlineData("firefoxx")]
+    [InlineData("morzilla")]
+    public void Pardonne_une_faute(string typed) => Assert.InRange(FuzzyMatcher.Score(typed, "Mozilla Firefox"), 1, FuzzyMatcher.Contained - 1);
+
+    [Theory]
+    [InlineData("gerefox")]
+    [InlineData("fierfxo")]
+    [InlineData("fur")]
+    [InlineData("firefoxxx")]
+    [InlineData("zorgl")]
+    public void Mais_pas_deux(string typed) => Assert.Equal(0, FuzzyMatcher.Score(typed, "Mozilla Firefox"));
+}
