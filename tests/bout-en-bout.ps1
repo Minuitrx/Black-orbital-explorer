@@ -226,6 +226,8 @@ try {
     $autre = OuvrirFenetre $powershell 'Autre fenêtre'
     Verifier (Attendre { (Compter 'réveil') -eq 1 }) 'Le lanceur se réveille après le jeu'
     Verifier (Attendre { -not (RaccourciLibre) } 3) 'Le lanceur reprend Alt + Espace'
+    # Cette fenêtre prend le focus en s'ouvrant, ce qui fermerait la scène.
+    Attendre { (TitreDevant) -eq 'Autre fenêtre' } | Out-Null
     Valider 'clip'
     Appuyer $entree
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Rien n''a été écouté pendant le jeu'

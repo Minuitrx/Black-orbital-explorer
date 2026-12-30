@@ -119,11 +119,8 @@ internal static class SceneText
         float nameHeight = size * 1.2f, column = row.Width - (pillWidth + 16) * heat;
         var top = row.Y + (row.Height - nameHeight - (descriptionHeight + 3) * heat) / 2;
         var ink = new Rgb(Mix(Idle.R, 1, heat), Mix(Idle.G, 1, heat), Mix(Idle.B, 1, heat));
-        // Un texte copié peut être long : il est coupé au bord de la colonne, pas réduit.
-        painter.Clip(new(row.X, row.Y, column, row.Height));
-        painter.Write(content.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, 100_000, nameHeight), TextAlign.Left, ink, opacity,
-            size / SceneLayout.RowLarge);
-        painter.Unclip();
+        painter.Write(content.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, column, nameHeight), TextAlign.Left, ink, opacity,
+            size / SceneLayout.RowLarge, shorten: true);
         painter.Write(content.Description, TextStyle.Regular, 15, new(row.X, top + nameHeight + 3, column, descriptionHeight), TextAlign.Left, Soft,
             opacity * heat);
         var pill = new RectF(row.Right - pillWidth, row.Y + (row.Height - pillHeight) / 2, pillWidth, pillHeight);
