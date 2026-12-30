@@ -11,13 +11,14 @@ internal sealed class SelfCheck(string folder, bool software)
 {
     private const int Openings = 8;
     private const double SettleTimeoutMs = 20_000, IdleMs = 2_000;
-    private readonly StringBuilder _report = new();
+    private readonly long _start = System.Diagnostics.Stopwatch.GetTimestamp();
     private bool _failed;
 
     /// <summary>Retourne 0 si tout est conforme.</summary>
     public int Run()
     {
         Directory.CreateDirectory(folder);
+        File.Delete(ReportPath);
         try
         {
             Scenario();
@@ -26,8 +27,7 @@ internal sealed class SelfCheck(string folder, bool software)
         {
             Check(false, $"Le contrôle s'est arrêté : {e}");
         }
-        _report.AppendLine(_failed ? "RÉSULTAT : ÉCHEC" : "RÉSULTAT : CONFORME");
-        File.WriteAllText(Path.Combine(folder, "rapport.txt"), _report.ToString(), Encoding.UTF8);
+        Write(_failed ? "RÉSULTAT : ÉCHEC" : "RÉSULTAT : CONFORME");
         return _failed ? 1 : 0;
     }
 
@@ -132,7 +132,7 @@ internal sealed class SelfCheck(string folder, bool software)
         return pixels;
     }
 
-    /// <summary>La planète choisie doit être dessinée, dans sa couleur : sinon un écran noir passerait pour conforme.</summary>
+    /// <summary>La planète choisie doit être dessinée : sinon un écran noir passerait pour conforme.</summary>
     private void CheckVisible(byte[] pixels, LauncherWindow window, string step, SceneBody body)
     {
         var (width, height) = window.PixelSize;
@@ -181,8 +181,14 @@ internal sealed class SelfCheck(string folder, bool software)
     private void Check(bool ok, string label)
     {
         _failed |= !ok;
-        _report.AppendLine($"{(ok ? "[OK]   " : "[ÉCHEC]")} {label}");
+        Write($"{(ok ? "[OK]   " : "[ÉCHEC]")} {label}");
     }
 
-    private void Note(string text) => _report.AppendLine($"[INFO]  {text}");
+    private void Note(string text) => Write($"[INFO]  {text}");
+
+    private string ReportPath => Path.Combine(folder, "rapport.txt");
+
+    /// <summary>Écrit au fil de l'eau : en cas de blocage, la dernière ligne dit où.</summary>
+    private void Write(string line) => File.AppendAllText(ReportPath,
+        $"{System.Diagnostics.Stopwatch.GetElapsedTime(_start).TotalSeconds,6:0.0} s  {line}{Environment.NewLine}", Encoding.UTF8);
 }

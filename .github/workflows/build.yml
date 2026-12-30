@@ -33,7 +33,7 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process publication/BlackOrbital.exe -ArgumentList '--controle', 'controle', '--logiciel' -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host 'Délai dépassé' }
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); Write-Host 'Délai dépassé' }
           if (Test-Path controle/rapport.txt) { Get-Content controle/rapport.txt -Encoding utf8 }
           exit $p.ExitCode
       - name: Test de bout en bout, raccourci et veille en jeu
