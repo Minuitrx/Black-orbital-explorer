@@ -54,16 +54,6 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: tests/bout-en-bout.ps1 -Executable publication/BlackOrbital.exe -Sortie controle
-      - name: Aperçu temporaire
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($f in Get-ChildItem controle/7-*.png) {
-            $i = [System.Drawing.Image]::FromFile($f.FullName); $m = [IO.MemoryStream]::new(); $i.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
-            $t = [Convert]::ToBase64String($m.ToArray()); Write-Host "IMGNEW $($f.BaseName)"
-            for ($k = 0; $k -lt $t.Length; $k += 4000) { Write-Host "IMGDATA $($t.Substring($k, [Math]::Min(4000, $t.Length - $k)))" }
-          }
       - name: Publier l'exécutable
         uses: actions/upload-artifact@v4
         with:
