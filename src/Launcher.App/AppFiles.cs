@@ -11,6 +11,14 @@ internal static class AppFiles
     public static string SettingsPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name, "reglages.json");
 
+    public static string ScenariosPath { get; } = Path.Combine(Path.GetDirectoryName(SettingsPath)!, "scenarios.json");
+
+    private static string UsagePath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.Name, "usage.json");
+
+    /// <summary>Scénarios fournis avec l'exécutable.</summary>
+    public static string DefaultScenarios => Encoding.UTF8.GetString(Resources.Get("scenarios.json")).TrimStart('\uFEFF');
+
     public static string JournalPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.Name, "journal.txt");
 
@@ -28,6 +36,53 @@ internal static class AppFiles
             Log($"Réglages inaccessibles : {e.Message}");
         }
         return LauncherSettings.Parse(null);
+    }
+
+    /// <summary>Lit les scénarios, et crée le fichier d'exemple s'il n'existe pas.</summary>
+    public static ScenarioLoadResult LoadScenarios()
+    {
+        try
+        {
+            if (File.Exists(ScenariosPath)) return ScenarioFile.Parse(File.ReadAllText(ScenariosPath));
+            Directory.CreateDirectory(Path.GetDirectoryName(ScenariosPath)!);
+            File.WriteAllText(ScenariosPath, DefaultScenarios, Encoding.UTF8);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Scénarios inaccessibles : {e.Message}");
+        }
+        return ScenarioFile.Parse(DefaultScenarios);
+    }
+
+    /// <summary>Date du fichier de scénarios, pour savoir s'il a changé.</summary>
+    public static DateTime ScenariosChangedAt() => File.GetLastWriteTimeUtc(ScenariosPath);
+
+    public static string? LoadUsage()
+    {
+        try
+        {
+            return File.Exists(UsagePath) ? File.ReadAllText(UsagePath) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Usage illisible : {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Écrit à côté puis remplace : une coupure de courant ne laisse jamais un fichier à moitié écrit.</summary>
+    public static void SaveUsage(string json)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(UsagePath)!);
+            File.WriteAllText(UsagePath + ".tmp", json);
+            File.Move(UsagePath + ".tmp", UsagePath, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Usage non enregistré : {e.Message}");
+        }
     }
 
     public static void Log(string message)

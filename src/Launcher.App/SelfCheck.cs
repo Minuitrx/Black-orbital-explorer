@@ -34,7 +34,7 @@ internal sealed class SelfCheck(string folder, bool software)
 
     private void Scenario()
     {
-        using var window = new LauncherWindow(LauncherSettings.Parse(null), software);
+        using var window = new LauncherWindow(LauncherSettings.Parse(null), software, isolated: true);
         if (software) window.ForcedSize = (1280, 800);
         window.ForceAnimations = true;
         Note($"Mémoire privée avant la première ouverture : {ProcessMeter.PrivateMegabytes():0.0} Mo");
@@ -73,12 +73,22 @@ internal sealed class SelfCheck(string folder, bool software)
         Settle(window, "calcul");
         Capture(window, "5-calcul");
 
+        window.History.Add("https://github.com/Minuitrx/Black-orbital-explorer");
+        window.History.Add("Un texte copié sur\nplusieurs lignes 🚀, assez long pour dépasser largement la largeur de la colonne des résultats");
+        window.History.Add("dotnet publish src/Launcher.App -c Release");
+        window.Type("clip");
+        window.Validate();
+        Settle(window, "historique");
+        Check(window.Session.IsInside && window.Session.Rows.Count == 3, "Entrée sur le presse-papiers ouvre l'historique");
+        Capture(window, "6-presse-papiers");
+
         window.PressEscape();
         Check(window.IsOpen && window.Session.Mode == SceneMode.Orbit, "Échap revient en orbite");
         Settle(window, "retour en orbite");
         window.PressEscape();
         CheckClosed(window, "Échap ferme et libère la partie graphique");
         CheckIdle(window, "fermé");
+        Check(window.AppCount > 0, $"Le menu Démarrer est lu : {window.AppCount} applis");
         var firstClosed = ProcessMeter.PrivateMegabytes();
 
         var times = new List<double>();

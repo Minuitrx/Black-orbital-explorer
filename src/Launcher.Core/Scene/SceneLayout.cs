@@ -7,7 +7,7 @@ public readonly record struct SceneHit(HitKind Kind, int Index = -1);
 /// <summary>Place les textes et les boutons, et dit ce qui se trouve sous la souris. Mêmes proportions que le prototype.</summary>
 public static class SceneLayout
 {
-    public const int MaxRows = 7;
+    public const int MaxRows = LauncherSession.MaxRows;
     public const float RowSmall = 18, RowLarge = 26, DescriptionSize = 17, ButtonHeight = 48;
     private const float LaunchWidth = 112, ExploreWidth = 120, ButtonGap = 12, RowGap = 2, BackWidth = 190;
 
@@ -68,7 +68,7 @@ public static class SceneLayout
         if (session.Mode == SceneMode.Hidden) return default;
         if (session.Mode == SceneMode.Horizon)
         {
-            for (var i = 0; i < Math.Min(MaxRows, session.Results.Count); i++)
+            for (var i = 0; i < session.Rows.Count; i++)
                 if (Row(width, height, animator, i).Contains(x, y)) return new(HitKind.Row, i);
             if (Back(width, height).Contains(x, y)) return new(HitKind.Back);
         }
@@ -83,7 +83,7 @@ public static class SceneLayout
         {
             var body = animator.Bodies[i];
             if (body.Index == SceneAnimator.CoreIndex) continue;
-            if (session.Mode == SceneMode.Horizon && animator.Planets[body.Index] == session.Selected) continue;
+            if (session.Mode == SceneMode.Horizon && animator.Planets[body.Index] == session.SelectedPlanet) continue;
             float reach = Math.Max(22, body.Radius), dx = x - body.X, dy = y - body.Y;
             if (dx * dx + dy * dy <= reach * reach) return new(HitKind.Planet, body.Index);
         }

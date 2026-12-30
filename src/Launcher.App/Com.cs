@@ -1,4 +1,4 @@
-using Windows.Win32.System.Com;
+using global::Windows.Win32.System.Com;
 
 namespace BlackOrbital.App;
 

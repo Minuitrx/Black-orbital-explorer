@@ -32,6 +32,10 @@ public static class Calculator
     public static string Format(decimal value) =>
         Math.Round(value, 6).ToString("#,0.######", CultureInfo.GetCultureInfo("fr-FR"));
 
+    /// <summary>Résultat à coller ailleurs : sans séparateur de milliers.</summary>
+    public static string FormatForCopy(decimal value) =>
+        Math.Round(value, 6).ToString("0.######", CultureInfo.GetCultureInfo("fr-FR"));
+
     private sealed class Parser(string text)
     {
         private int _i;

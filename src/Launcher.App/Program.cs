@@ -1,7 +1,8 @@
 using BlackOrbital.App;
 using BlackOrbital.Core;
-using Windows.Win32;
-using Windows.Win32.UI.WindowsAndMessaging;
+using BlackOrbital.Windows;
+using global::Windows.Win32;
+using global::Windows.Win32.UI.WindowsAndMessaging;
 
 const string checkOption = "--controle", softwareOption = "--logiciel";
 
@@ -41,7 +42,7 @@ try
         return 1;
     }
     AppFiles.Log($"Prêt · raccourci {settings.Hotkey.Label} · mémoire privée {ProcessMeter.PrivateMegabytes():0.0} Mo");
-    window.Open();
+    if (!args.Contains(StartupSetting.QuietOption)) window.Open();
     window.Run();
     AppFiles.Log("Arrêt demandé.");
     return 0;

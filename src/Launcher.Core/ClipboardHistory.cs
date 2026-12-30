@@ -3,6 +3,7 @@ namespace BlackOrbital.Core;
 /// <summary>Derniers textes copiés, gardés en mémoire vive uniquement. Rien n'est écrit sur le disque.</summary>
 public sealed class ClipboardHistory(int capacity = 30, int maxLength = 100_000)
 {
+    private const int PreviewLength = 90;
     private readonly List<string> _items = [];
 
     public IReadOnlyList<string> Items => _items;
@@ -19,4 +20,15 @@ public sealed class ClipboardHistory(int capacity = 30, int maxLength = 100_000)
     }
 
     public void Clear() => _items.Clear();
+
+    /// <summary>Réduit un texte à une ligne courte, sans couper un emoji en deux.</summary>
+    public static string Preview(string text)
+    {
+        var start = text.Length > PreviewLength * 8 ? text[..(PreviewLength * 8)] : text;
+        var line = string.Join(' ', start.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= PreviewLength && start.Length == text.Length) return line;
+        var cut = Math.Min(PreviewLength, line.Length);
+        if (cut > 0 && char.IsHighSurrogate(line[cut - 1])) cut--;
+        return line[..cut].TrimEnd() + "…";
+    }
 }

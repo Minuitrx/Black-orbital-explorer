@@ -2,18 +2,42 @@ namespace BlackOrbital.Core;
 
 public enum SceneMode { Hidden, Orbit, Horizon }
 
+/// <summary>Une ligne affichée à l'horizon : un résultat de recherche ou un texte copié.</summary>
+public sealed record SceneRow(string Name, string Description, string Color, string Action);
+
 /// <summary>
 /// État de la scène, sans rien dessiner. Saisie vide : orbite. Saisie ou planète ouverte : horizon.
 /// </summary>
-public sealed class LauncherSession(SearchEngine engine, UsageTracker usage)
+/// <param name="engine">Recherche et planètes.</param>
+/// <param name="usage">Compteur d'usage.</param>
+/// <param name="contents">Textes contenus dans une planète, comme l'historique du presse-papiers. Null si elle n'en contient pas.</param>
+public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Func<LauncherCommand, IReadOnlyList<string>?>? contents = null)
 {
+    public const int MaxRows = 7;
     private bool _visible, _inside;
+    private IReadOnlyList<string> _items = [];
 
-    public IReadOnlyList<LauncherCommand> Commands => engine.Commands;
+    public IReadOnlyList<LauncherCommand> Planets => engine.Planets;
     public string Query { get; private set; } = "";
     public IReadOnlyList<SearchResult> Results { get; private set; } = [];
-    public LauncherCommand? Selected { get; private set; } = engine.Commands.FirstOrDefault();
+    public LauncherCommand? Selected { get; private set; } = engine.Planets.FirstOrDefault();
+
+    /// <summary>Dernière planète choisie. C'est elle qui forme l'horizon, même quand une appli est sélectionnée.</summary>
+    public LauncherCommand? SelectedPlanet { get; private set; } = engine.Planets.FirstOrDefault();
     public decimal? Calculation { get; private set; }
+
+    /// <summary>Vrai quand on est dans une planète, sans recherche en cours.</summary>
+    public bool IsInside => _visible && _inside;
+
+    /// <summary>Texte choisi dans la planète ouverte, ou null.</summary>
+    public string? SelectedItem => IsInside && _items.Count > 0 ? _items[_itemIndex] : null;
+    private int _itemIndex;
+
+    /// <summary>Lignes visibles, au plus <see cref="MaxRows"/>.</summary>
+    public IReadOnlyList<SceneRow> Rows { get; private set; } = [];
+
+    /// <summary>Ligne choisie parmi <see cref="Rows"/>, ou -1.</summary>
+    public int SelectedRow { get; private set; } = -1;
 
     public SceneMode Mode => !_visible ? SceneMode.Hidden : _inside || Query.Trim().Length > 0 ? SceneMode.Horizon : SceneMode.Orbit;
 
@@ -26,26 +50,60 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage)
     public void Type(string query)
     {
         Query = query;
-        _inside = false;
+        Leave();
         Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
-        Results = Calculation is null ? engine.Search(query) : [];
-        if (Results.Count > 0) Selected = Results[0].Command;
+        Results = Calculation is null ? engine.Search(query, MaxRows) : [];
+        if (Results.Count > 0) Choose(Results[0].Command);
+        else if (Query.Trim().Length == 0) Selected = SelectedPlanet;
+        UpdateRows();
     }
 
-    /// <summary>Déplace la sélection, en boucle, dans les résultats ou autour de l'orbite.</summary>
+    /// <summary>Déplace la sélection, en boucle, dans la planète ouverte, les résultats ou autour de l'orbite.</summary>
     public void Move(int step)
     {
-        var list = Query.Trim().Length > 0 ? Results.Select(r => r.Command).ToList() : engine.Commands;
+        if (_inside && _items.Count > 0)
+        {
+            _itemIndex = Loop(_itemIndex + step, _items.Count);
+            UpdateRows();
+            return;
+        }
+        var list = Query.Trim().Length > 0 ? Results.Select(r => r.Command).ToList() : engine.Planets;
         if (list.Count == 0) return;
         var index = 0;
         for (var i = 0; i < list.Count; i++) if (list[i] == Selected) index = i;
-        Selected = list[((index + step) % list.Count + list.Count) % list.Count];
+        Choose(list[Loop(index + step, list.Count)]);
+        if (_inside) Enter();
+        UpdateRows();
     }
 
-    public void Enter() => _inside = _visible && Selected is not null;
+    /// <summary>Plonge dans la planète choisie. Une appli n'a rien à explorer.</summary>
+    public void Enter()
+    {
+        if (!_visible || Selected is null || Selected.IsApp) return;
+        ClearQuery();
+        _inside = true;
+        _items = contents?.Invoke(Selected) ?? [];
+        _itemIndex = 0;
+        UpdateRows();
+    }
 
     /// <summary>Choisit une commande précise, comme un clic. Garde la saisie et le mode en cours.</summary>
-    public void Select(LauncherCommand command) => Selected = command;
+    public void Select(LauncherCommand command)
+    {
+        Choose(command);
+        UpdateRows();
+    }
+
+    /// <summary>Choisit une ligne visible. Retourne vrai si elle l'était déjà : un second clic la valide.</summary>
+    public bool SelectRow(int row)
+    {
+        if (row < 0 || row >= Rows.Count) return false;
+        if (row == SelectedRow) return true;
+        if (_inside) _itemIndex += row - SelectedRow;
+        else Choose(Results[row].Command);
+        UpdateRows();
+        return false;
+    }
 
     /// <summary>Ferme tout de suite, quel que soit le mode : perte de focus ou jeu qui démarre.</summary>
     public void Hide()
@@ -61,21 +119,71 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage)
         else _visible = false;
     }
 
-    /// <summary>Valide la sélection et ferme la scène. Retourne null s'il n'y a rien à lancer.</summary>
+    /// <summary>
+    /// Valide la sélection et ferme la scène. Retourne null s'il n'y a rien à lancer. Une planète qui contient des textes s'ouvre d'abord.
+    /// </summary>
     public LauncherCommand? Launch()
     {
         if (!_visible || Selected is null || Calculation is not null) return null;
         if (Query.Trim().Length > 0 && Results.Count == 0) return null;
+        if (contents?.Invoke(Selected) is not null)
+        {
+            if (!_inside)
+            {
+                Enter();
+                return null;
+            }
+            if (_items.Count == 0) return null;
+        }
         usage.Record(Selected.Id);
         _visible = false;
         return Selected;
     }
 
-    private void Reset()
+    private void Choose(LauncherCommand command)
+    {
+        Selected = command;
+        if (engine.Planets.Contains(command)) SelectedPlanet = command;
+    }
+
+    private void ClearQuery()
     {
         Query = "";
         Results = [];
         Calculation = null;
-        _inside = false;
     }
+
+    private void Leave()
+    {
+        _inside = false;
+        _items = [];
+        _itemIndex = 0;
+    }
+
+    private void Reset()
+    {
+        ClearQuery();
+        Leave();
+        Selected = SelectedPlanet;
+        UpdateRows();
+    }
+
+    private void UpdateRows()
+    {
+        if (_inside && Selected is { } planet)
+        {
+            var first = Math.Max(0, _itemIndex - MaxRows + 1);
+            Rows = _items.Skip(first).Take(MaxRows)
+                .Select(t => new SceneRow(ClipboardHistory.Preview(t), "Entrée le copie, puis Ctrl + V pour le coller", planet.Color, "Copier")).ToList();
+            SelectedRow = _items.Count == 0 ? -1 : _itemIndex - first;
+            return;
+        }
+        Rows = Results.Take(MaxRows)
+            .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsApp ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color, "Lancer"))
+            .ToList();
+        SelectedRow = -1;
+        for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
+    }
+
+    private static int Loop(int index, int count) => (index % count + count) % count;
 }

@@ -1,9 +1,9 @@
 using BlackOrbital.Core;
-using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.Graphics.Direct2D;
-using Windows.Win32.Graphics.Direct2D.Common;
-using Windows.Win32.Graphics.DirectWrite;
+using global::Windows.Win32;
+using global::Windows.Win32.Foundation;
+using global::Windows.Win32.Graphics.Direct2D;
+using global::Windows.Win32.Graphics.Direct2D.Common;
+using global::Windows.Win32.Graphics.DirectWrite;
 
 namespace BlackOrbital.App;
 
@@ -79,7 +79,7 @@ internal sealed unsafe class TextPainter : IDisposable
         var values = (float*)&transform;
         (values[0], values[3], values[4], values[5]) = (zoom, zoom, x, y);
         _target->SetTransform(&transform);
-        _target->DrawTextLayout(default, (IDWriteTextLayout*)layout, (ID2D1Brush*)_brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_NONE);
+        _target->DrawTextLayout(default, (IDWriteTextLayout*)layout, (ID2D1Brush*)_brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
         (values[0], values[3], values[4], values[5]) = (1, 1, 0, 0);
         _target->SetTransform(&transform);
     }

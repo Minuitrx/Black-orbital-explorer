@@ -2,13 +2,14 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BlackOrbital.Core;
-using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.Graphics.Gdi;
-using Windows.Win32.UI.HiDpi;
-using Windows.Win32.UI.Input.KeyboardAndMouse;
-using Windows.Win32.UI.Shell;
-using Windows.Win32.UI.WindowsAndMessaging;
+using BlackOrbital.Windows;
+using global::Windows.Win32;
+using global::Windows.Win32.Foundation;
+using global::Windows.Win32.Graphics.Gdi;
+using global::Windows.Win32.UI.HiDpi;
+using global::Windows.Win32.UI.Input.KeyboardAndMouse;
+using global::Windows.Win32.UI.Shell;
+using global::Windows.Win32.UI.WindowsAndMessaging;
 
 namespace BlackOrbital.App;
 
@@ -20,21 +21,40 @@ internal sealed unsafe class LauncherWindow : IDisposable
 {
     public const string ClassName = "BlackOrbitalExplorer";
     public const uint QuitMessage = PInvoke.WM_APP + 1;
+    private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3;
+    private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6;
+    private const uint AnyProcess = uint.MaxValue; // ASFW_ANY
     private const int HotkeyId = 1;
+    private static readonly TimeSpan AppsLifetime = TimeSpan.FromMinutes(10);
     private const double FirstFrameMs = 16;
 
     private static LauncherWindow? s_current;
 
     private readonly LauncherSettings _settings;
     private readonly bool _software;
-    private readonly LauncherSession _session;
-    private readonly SceneAnimator _scene;
+    private readonly bool _isolated;
+    private readonly UsageTracker _usage;
+    private readonly ClipboardHistory _history = new();
+    private readonly ClipboardWatcher _clipboard;
+    private readonly TrayIcon _tray;
+    private readonly ActionRunner _runner;
     private readonly QueryEditor _editor = new();
     private readonly GameWatcher _games;
     private readonly TextPainter _text = new();
     private readonly float[] _constants = new float[SceneConstants.FloatCount];
-    private readonly uint _shellMessage;
+    private readonly uint _shellMessage, _taskbarMessage;
     private readonly HWND _window;
+
+    private CommandCatalog _catalog;
+    private SearchEngine _engine;
+    private LauncherSession _session;
+    private SceneAnimator _scene;
+    private IReadOnlyList<LauncherCommand> _apps = [];
+    private volatile IReadOnlyList<LauncherCommand>? _freshApps;
+    private DateTime _scenariosDate;
+    private long _appsRead;
+    private bool _readingApps;
+    private string? _notice;
 
     private Renderer? _renderer;
     private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
@@ -45,13 +65,16 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private double _slowestRate = double.PositiveInfinity;
     private string _openMeasures = "", _measures = "";
 
-    public LauncherWindow(LauncherSettings settings, bool software)
+    /// <param name="settings">Raccourci et jeux.</param>
+    /// <param name="software">Vrai pour dessiner sans carte graphique.</param>
+    /// <param name="isolated">Vrai pour le contrôle automatique : ni icône, ni presse-papiers, ni fichiers de l'utilisateur.</param>
+    public LauncherWindow(LauncherSettings settings, bool software, bool isolated = false)
     {
-        (_settings, _software) = (settings, software);
-        var usage = new UsageTracker(TimeProvider.System);
-        _session = new(new SearchEngine(BuiltInCommands.All, usage), usage);
-        _scene = new(_session, usage);
+        (_settings, _software, _isolated) = (settings, software, isolated);
+        _usage = UsageTracker.FromJson(isolated ? null : AppFiles.LoadUsage(), TimeProvider.System);
         _games = new(new GameGuard(settings.Games));
+        _runner = new(_games, Path.GetDirectoryName(AppFiles.ScenariosPath)!, AppFiles.Log);
+        LoadCommands();
         s_current = this;
 
         var instance = PInvoke.GetModuleHandle(default(PCWSTR));
@@ -76,6 +99,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _shellMessage = PInvoke.RegisterWindowMessage("SHELLHOOK");
         if (!PInvoke.RegisterShellHookWindow(_window))
             throw new InvalidOperationException("Windows refuse de signaler les fenêtres : la veille en jeu serait impossible.");
+        _taskbarMessage = PInvoke.RegisterWindowMessage("TaskbarCreated");
+        _clipboard = new((nint)_window.Value);
+        _tray = new((nint)_window.Value, TrayMessage);
     }
 
     public LauncherSession Session => _session;
@@ -83,6 +109,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public bool IsOpen => _renderer is not null;
     public bool IsMoving => _moving;
     public bool IsAsleep => _asleep;
+    public int AppCount => _apps.Count;
+    public ClipboardHistory History => _history;
     public int FramesDrawn { get; private set; }
     public double LastOpenMs { get; private set; }
     public uint LeakedReferences { get; private set; }
@@ -101,7 +129,10 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public bool Start()
     {
         CheckGames();
-        return _asleep || _hotkeyActive;
+        if (!_asleep && !_hotkeyActive) return false;
+        ApplyRest();
+        if (!_asleep) RefreshApps();
+        return true;
     }
 
     /// <summary>Traite les messages et dessine tant que la scène bouge. Rend la main quand l'application doit s'arrêter.</summary>
@@ -153,6 +184,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         try
         {
             var area = PlaceWindow();
+            if (!_isolated && AppFiles.ScenariosChangedAt() != _scenariosDate) LoadCommands();
             _reducedMotion = !ForceAnimations && !AnimationsEnabled();
             _session.Show();
             _editor.Clear();
@@ -170,6 +202,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _measures = _openMeasures = $"Ouverture {LastOpenMs:0.0} ms, dont {created:0.0} ms de création · {_pixelWidth} x {_pixelHeight} · {Adapter}";
             _slowestRate = double.PositiveInfinity;
             AppFiles.Log(_openMeasures);
+            RefreshApps();
         }
         catch (Exception e)
         {
@@ -218,6 +251,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         QueryChanged();
     }
 
+    /// <summary>Contrôle automatique : comme la touche Entrée.</summary>
+    public void Validate() => Launch();
+
     public void PressEscape()
     {
         _session.Escape();
@@ -230,6 +266,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         Close();
         ReleaseHotkey();
+        _clipboard.Stop();
+        if (!_isolated) _tray.Dispose();
         PInvoke.DeregisterShellHookWindow(_window);
         PInvoke.DestroyWindow(_window);
         _text.Dispose();
@@ -277,7 +315,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
         renderer.Begin(_constants);
         _text.Attach(renderer.Drawing, renderer.Brush);
-        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : null);
+        SceneText.Draw(_text, _session, _scene, width, height, _showMeasures ? _measures : _notice);
         renderer.End(capture);
         FramesDrawn++;
         _motionFrames++;
@@ -330,16 +368,71 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (running)
         {
             if (!_asleep) AppFiles.Log("Jeu détecté : veille, raccourci rendu à Windows.");
+            var fell = !_asleep;
             _asleep = true;
             Close();
             ReleaseHotkey();
+            if (fell) ApplyRest();
             return;
         }
-        if (_asleep) AppFiles.Log("Plus de jeu : réveil.");
+        var woke = _asleep;
+        if (woke) AppFiles.Log("Plus de jeu : réveil.");
         _asleep = false;
+        if (woke) ApplyRest();
         if (!_hotkeyActive)
             _hotkeyActive = PInvoke.RegisterHotKey(_window, HotkeyId, (HOT_KEY_MODIFIERS)_settings.Hotkey.Modifiers | HOT_KEY_MODIFIERS.MOD_NOREPEAT,
                 _settings.Hotkey.Key);
+    }
+
+    /// <summary>En veille, le presse-papiers n'est plus écouté non plus.</summary>
+    private void ApplyRest()
+    {
+        if (_isolated) return;
+        if (_asleep) _clipboard.Stop();
+        else _clipboard.Start();
+        ShowTray();
+    }
+
+    private void ShowTray()
+    {
+        if (!_tray.Show(_asleep ? "En veille : un jeu tourne" : _settings.Hotkey.Label)) AppFiles.Log("Icône refusée : la barre des tâches n'est pas prête.");
+    }
+
+    /// <summary>Lit les scénarios et reconstruit les planètes. Appelé au démarrage, puis quand le fichier change.</summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_catalog), nameof(_engine), nameof(_session), nameof(_scene))]
+    private void LoadCommands()
+    {
+        var loaded = _isolated ? ScenarioFile.Parse(AppFiles.DefaultScenarios) : AppFiles.LoadScenarios();
+        if (!_isolated) _scenariosDate = AppFiles.ScenariosChangedAt();
+        foreach (var error in loaded.Errors) AppFiles.Log(error);
+        _notice = loaded.Errors.Count == 0 ? null : string.Join(" · ", loaded.Errors);
+        var catalog = new CommandCatalog(loaded.Scenarios);
+        _catalog = catalog;
+        _engine = new(catalog.Planets, _usage, catalog.Extras);
+        _engine.SetApps(_apps);
+        _session = new(_engine, _usage, c => catalog.ActionOf(c) is CommandAction.CopyItem ? _history.Items : null);
+        _scene = new(_session, _usage);
+    }
+
+    /// <summary>Relit le menu Démarrer en arrière-plan, au plus toutes les dix minutes et seulement quand la scène s'ouvre.</summary>
+    private void RefreshApps()
+    {
+        if (_readingApps || _appsRead != 0 && Stopwatch.GetElapsedTime(_appsRead) < AppsLifetime) return;
+        _readingApps = true;
+        var window = _window;
+        ActionRunner.OnShellThread(() =>
+        {
+            var start = Stopwatch.GetTimestamp();
+            try
+            {
+                _freshApps = StartMenu.Read();
+                AppFiles.Log($"Menu Démarrer lu : {_freshApps.Count} applis en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+            }
+            finally
+            {
+                PInvoke.PostMessage(window, AppsReadyMessage, default, default);
+            }
+        }, AppFiles.Log);
     }
 
     private void ReleaseHotkey()
@@ -379,14 +472,112 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void Launch()
     {
-        // Le lancement réel arrive avec Launcher.Windows. Pour l'instant, la scène se ferme seulement.
-        if (_session.Launch() is not null) Close();
+        if (_session.Mode == SceneMode.Horizon && _session.Calculation is { } value)
+        {
+            Copy(Calculator.FormatForCopy(value));
+            Close();
+            return;
+        }
+        var item = _session.SelectedItem;
+        if (_session.Launch() is not { } command)
+        {
+            // Une planète qui contient des textes vient de s'ouvrir : la saisie est effacée.
+            FollowSession();
+            return;
+        }
+        if (!_isolated) AppFiles.SaveUsage(_usage.ToJson());
+        // L'appli lancée pourra passer devant, même si la scène est déjà cachée.
+        PInvoke.AllowSetForegroundWindow(AnyProcess);
+        Close();
+        Execute(command, item);
+    }
+
+    private void Execute(LauncherCommand command, string? item)
+    {
+        if (_isolated) return;
+        switch (_catalog.ActionOf(command))
+        {
+            case CommandAction.Valorant:
+                _runner.OpenValorant();
+                break;
+            case CommandAction.CopyItem when item is not null:
+                Copy(item);
+                break;
+            case CommandAction.Open open:
+                _runner.Open(command.Name, open.Target);
+                break;
+            case CommandAction.RunScenario run:
+                _runner.RunScenario(run.Scenario);
+                break;
+            case CommandAction.NotConfigured:
+                ActionRunner.OnShellThread(() =>
+                {
+                    if (ActionRunner.Ask($"« {command.Name} » n'a pas encore d'étapes.\n\nOuvrir le fichier des scénarios pour les ajouter ?"))
+                        _runner.Edit(AppFiles.ScenariosPath);
+                }, AppFiles.Log);
+                break;
+        }
+    }
+
+    private void Copy(string text)
+    {
+        if (!_isolated && !_clipboard.Write(text)) AppFiles.Log("Copie impossible : une autre application bloque le presse-papiers.");
     }
 
     private void Explore()
     {
-        if (_session.Query.Trim().Length == 0) _session.Enter();
+        _session.Enter();
+        FollowSession();
+    }
+
+    /// <summary>Aligne le champ de saisie sur la session, puis redessine.</summary>
+    private void FollowSession()
+    {
+        if (_session.Query.Length == 0) _editor.Clear();
         StartMotion();
+    }
+
+    private void MenuChoice(uint choice)
+    {
+        switch (choice)
+        {
+            case MenuOpen:
+                Open();
+                break;
+            case MenuStartup:
+                StartupSetting.Set(!StartupSetting.IsEnabled);
+                AppFiles.Log($"Démarrage avec Windows : {(StartupSetting.IsEnabled ? "activé" : "désactivé")}");
+                break;
+            case MenuScenarios:
+                _runner.Edit(AppFiles.ScenariosPath);
+                break;
+            case MenuSettings:
+                _runner.Edit(AppFiles.SettingsPath);
+                break;
+            case MenuClearClipboard:
+                if (ActionRunner.Ask("Effacer tout l'historique du presse-papiers ?")) _history.Clear();
+                break;
+            case MenuQuit:
+                PInvoke.PostQuitMessage(0);
+                break;
+        }
+    }
+
+    private void TrayClick(uint mouse)
+    {
+        if (mouse == PInvoke.WM_LBUTTONUP) Open();
+        else if (mouse == PInvoke.WM_RBUTTONUP)
+            _tray.ShowMenu(
+            [
+                new(MenuOpen, $"Ouvrir\t{_settings.Hotkey.Label}", Default: true, Enabled: !_asleep),
+                MenuEntry.Separator,
+                new(MenuScenarios, "Modifier les scénarios"),
+                new(MenuSettings, "Modifier les réglages"),
+                new(MenuStartup, "Démarrer avec Windows", Checked: StartupSetting.IsEnabled),
+                new(MenuClearClipboard, "Effacer l'historique du presse-papiers", Enabled: _history.Items.Count > 0),
+                MenuEntry.Separator,
+                new(MenuQuit, "Quitter")
+            ]);
     }
 
     private void Click(SceneHit hit)
@@ -403,14 +594,16 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 PressEscape();
                 return;
             case HitKind.Row:
-                var row = _session.Results[hit.Index].Command;
-                if (row == _session.Selected) Launch();
-                else _session.Select(row);
+                if (_session.SelectRow(hit.Index))
+                {
+                    Launch();
+                    return;
+                }
                 break;
             case HitKind.Planet:
                 var planet = _scene.Planets[hit.Index];
                 var horizon = _session.Mode == SceneMode.Horizon;
-                var again = planet == _session.Selected;
+                var again = planet == _session.SelectedPlanet;
                 _editor.Clear();
                 _session.Type("");
                 _session.Select(planet);
@@ -486,8 +679,28 @@ internal sealed unsafe class LauncherWindow : IDisposable
             ShellEvent((uint)wParam & 0x7FFF, lParam);
             return true;
         }
+        if (message == _taskbarMessage)
+        {
+            // L'explorateur Windows a redémarré : l'icône est à remettre.
+            if (!_isolated) ShowTray();
+            return true;
+        }
         switch (message)
         {
+            case PInvoke.WM_CLIPBOARDUPDATE:
+                if (!_asleep && _clipboard.Read() is { } copied) _history.Add(copied);
+                return true;
+            case AppsReadyMessage:
+                (_readingApps, _appsRead) = (false, Stopwatch.GetTimestamp());
+                _apps = _freshApps ?? _apps;
+                _engine.SetApps(_apps);
+                return true;
+            case TrayMessage:
+                TrayClick((uint)lParam & 0xFFFF);
+                return true;
+            case PInvoke.WM_COMMAND:
+                MenuChoice((uint)wParam & 0xFFFF);
+                return true;
             case PInvoke.WM_HOTKEY:
                 if (IsOpen) Close();
                 else Open();
