@@ -136,28 +136,32 @@ internal sealed class SelfCheck(string folder, bool software)
     /// <summary>Le lanceur reste ouvert des jours : rien ne doit s'accumuler. Une seule fuite par ouverture se verrait ici.</summary>
     private void CheckEndurance(LauncherWindow window)
     {
-        const int warmup = 20, cycles = 100, tolerated = 10;
-        const double toleratedMegabytes = 4;
+        const int warmup = 20, cycles = 120, half = (cycles - warmup) / 2, tolerated = 10;
+        const double toleratedMegabytes = 3;
         string[] queries = ["", "dev", "?", "45*2", "192.168.1.0/24 en /26", "mode", "zzzz", "é ^ 🚀"];
         (uint Handles, uint Gdi, uint User) before = default;
-        double memoryBefore = 0;
+        var memory = new List<double>();
         for (var i = 0; i < cycles; i++)
         {
-            if (i == warmup) (before, memoryBefore) = (ProcessMeter.Handles(), ProcessMeter.PrivateMegabytes());
+            if (i == warmup) before = ProcessMeter.Handles();
             window.Open();
             if (!window.IsOpen) break;
             window.RunFor(5);
             window.Type(queries[i % queries.Length]);
             window.RunFor(10);
             window.Close();
+            memory.Add(ProcessMeter.PrivateMegabytes());
         }
         CheckClosed(window, $"Tout est libéré après {cycles} ouvertures avec saisie");
         var after = ProcessMeter.Handles();
-        var memory = ProcessMeter.PrivateMegabytes();
         var span = $"entre la {warmup}e et la {cycles}e ouverture";
         Check(before.Handles > 0 && after.Handles <= before.Handles + tolerated && after.Gdi <= before.Gdi + tolerated && after.User <= before.User + tolerated,
             $"Aucun objet Windows ne s'accumule {span} : {before.Handles} puis {after.Handles} descripteurs, {before.Gdi} puis {after.Gdi} GDI, {before.User} puis {after.User} USER");
-        Check(memory <= memoryBefore + toleratedMegabytes, $"La mémoire ne s'accumule pas {span} : {memoryBefore:0.0} puis {memory:0.0} Mo");
+        if (memory.Count < cycles) return;
+        // Windows rend la mémoire graphique avec retard : elle oscille de plusieurs Mo d'une ouverture à l'autre. Une vraie fuite,
+        // elle, fait monter le plancher. Mesuré sur 500 ouvertures : 18,3 Mo au début, 18,4 Mo à la fin, 25,6 Mo au plus haut.
+        double early = memory.Skip(warmup).Take(half).Min(), late = memory.Skip(warmup + half).Min();
+        Check(late <= early + toleratedMegabytes, $"La mémoire ne s'accumule pas {span} : plancher à {early:0.0} puis {late:0.0} Mo, {memory.Max():0.0} Mo au plus haut");
     }
 
     /// <summary>Grand écran agrandi par Windows : la scène doit rester entière, et les clics tomber au bon endroit.</summary>
