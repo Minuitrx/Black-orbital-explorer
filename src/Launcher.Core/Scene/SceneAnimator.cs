@@ -11,7 +11,8 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     public const float FieldOfView = 1.9f;
 
     private const double TimeConstantMs = 150;
-    private const double TextFadeMs = 200;
+    // L'ancien texte s'efface d'abord, le nouveau attend que la planète ait bougé : les deux ne se lisent jamais l'un sur l'autre.
+    private const double TextOutMs = 90, TextInMs = 140, TextWaits = .35;
     private const double StillGap = 0.0015;
     private const double SelectedSize = 0.9;
     private const double ArrivalTurn = 1.4, ArrivalSize = 0.72;
@@ -103,7 +104,7 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         if (width <= 0 || height <= 0) return false;
         elapsedMs = Math.Clamp(elapsedMs, 0, 50);
         var f = reducedMotion ? 1 : 1 - Math.Exp(-elapsedMs / TimeConstantMs);
-        var fade = reducedMotion ? 1 : elapsedMs / TextFadeMs;
+        double textOut = reducedMotion ? 1 : elapsedMs / TextOutMs, textIn = reducedMotion ? 1 : elapsedMs / TextInMs;
         _gap = 0;
 
         double w = width, h = height;
@@ -116,8 +117,10 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         _gap = Math.Max(_gap, Math.Abs(turn) * (1 - f));
         Ease(ref _dive, horizon ? 1 : 0, f);
         Ease(ref _light, 1, f);
-        Ramp(ref _orbitText, horizon ? 0 : 1, fade);
-        Ramp(ref _horizonText, horizon ? 1 : 0, fade);
+        if (horizon) Ramp(ref _orbitText, 0, textOut);
+        else if (_dive < 1 - TextWaits) Ramp(ref _orbitText, 1, textIn);
+        if (!horizon) Ramp(ref _horizonText, 0, textOut);
+        else if (_dive > TextWaits) Ramp(ref _horizonText, 1, textIn);
 
         var target = AccentOf(selected);
         Ease(ref _accent[0], target.R, f);
