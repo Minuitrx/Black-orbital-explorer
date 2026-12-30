@@ -68,7 +68,7 @@ public class CatalogTests
         var catalog = new CommandCatalog([]);
         Assert.IsType<CommandAction.NotConfigured>(catalog.ActionOf(catalog.Planets[0]));
         Assert.Contains("scenarios.json", catalog.Planets[0].Description);
-        Assert.Equal(new CommandAction.Open("ms-settings:storagesense"), catalog.ActionOf(catalog.Planets[5]));
+        Assert.IsType<CommandAction.Storage>(catalog.ActionOf(catalog.Planets[5]));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class SessionContentTests
     {
         _engine = new(new CommandCatalog([]).Planets, _usage);
         _engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
-        _session = new(_engine, _usage, c => c.Key == "clip" ? _clips : null);
+        _session = new(_engine, _usage, c => c.Key == "clip" ? _clips.Select(PlanetItem.FromClipboard).ToList() : null);
         _session.Show();
     }
 
@@ -108,7 +108,7 @@ public class SessionContentTests
         Assert.Equal("", _session.Query);
         Assert.Equal(["b", "a"], _session.Rows.Select(r => r.Name));
         _session.Move(1);
-        Assert.Equal("a", _session.SelectedItem);
+        Assert.Equal("a", _session.SelectedItem?.Value);
         Assert.Equal("clip", _session.Launch()!.Key);
         Assert.Equal(SceneMode.Hidden, _session.Mode);
     }
@@ -120,7 +120,7 @@ public class SessionContentTests
         _session.Launch();
         Assert.Null(_session.Launch());
         Assert.True(_session.IsInside);
-        Assert.Null(_session.SelectedItem);
+        Assert.Null(_session.SelectedItem?.Value);
         Assert.Equal(-1, _session.SelectedRow);
     }
 
@@ -131,14 +131,14 @@ public class SessionContentTests
         _session.Type("clip");
         _session.Launch();
         for (var i = 0; i < 9; i++) _session.Move(1);
-        Assert.Equal("t9", _session.SelectedItem);
+        Assert.Equal("t9", _session.SelectedItem?.Value);
         Assert.Equal(LauncherSession.MaxRows, _session.Rows.Count);
         Assert.Equal("t9", _session.Rows[_session.SelectedRow].Name);
         Assert.False(_session.SelectRow(0));
-        Assert.Equal("t3", _session.SelectedItem);
+        Assert.Equal("t3", _session.SelectedItem?.Value);
         Assert.True(_session.SelectRow(_session.SelectedRow));
         _session.Move(-4);
-        Assert.Equal("t19", _session.SelectedItem);
+        Assert.Equal("t19", _session.SelectedItem?.Value);
     }
 
     [Fact]
@@ -237,5 +237,236 @@ public class WebSearchTests
         Assert.NotNull(LauncherSettings.Parse("""{"recherche":"http://a/{0}"}""").Warning);
         Assert.Equal("", LauncherSettings.Parse("""{"recherche":""}""").Search);
         Assert.Equal(WebSearch.DefaultTemplate, LauncherSettings.Parse(LauncherSettings.DefaultJson).Search);
+    }
+}
+
+public sealed class StorageTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("orbital").FullName;
+
+    public void Dispose() => Directory.Delete(_root, true);
+
+    private void Put(string path, int bytes)
+    {
+        var file = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, new byte[bytes]);
+    }
+
+    [Fact]
+    public void Mesure_les_dossiers_et_garde_les_plus_gros_fichiers()
+    {
+        Put("Videos/a.mkv", 5000);
+        Put("Videos/sous/b.mkv", 3000);
+        Put("Documents/c.txt", 10);
+        Put("racine.iso", 4000);
+        var scan = StorageScan.Run(_root, 3, default);
+        Assert.Equal([("Videos", 8000L), ("Documents", 10L)], scan.Folders.Select(f => (Path.GetFileName(f.Path), f.Bytes)));
+        Assert.Equal(["a.mkv", "racine.iso", "b.mkv"], scan.Files.Select(f => Path.GetFileName(f.Path)));
+    }
+
+    [Fact]
+    public void Ne_suit_pas_les_liens()
+    {
+        Put("Videos/a.mkv", 5000);
+        Directory.CreateSymbolicLink(Path.Combine(_root, "Videos", "boucle"), _root);
+        Directory.CreateSymbolicLink(Path.Combine(_root, "copie"), Path.Combine(_root, "Videos"));
+        var scan = StorageScan.Run(_root, 5, default);
+        Assert.Equal(5000, Assert.Single(scan.Folders).Bytes);
+        Assert.Single(scan.Files);
+    }
+
+    [Fact]
+    public void S_arrete_quand_on_le_demande()
+    {
+        Put("a/b.txt", 1);
+        Assert.Throws<OperationCanceledException>(() => StorageScan.Run(_root, 5, new CancellationToken(true)));
+    }
+
+    [Theory]
+    [InlineData(0, "0 o")]
+    [InlineData(900 * 1024L, "900 Ko")]
+    [InlineData(1536L * 1024 * 1024, "1,5 Go")]
+    [InlineData(42L * 1024 * 1024 * 1024, "42 Go")]
+    public void Ecrit_les_tailles(long bytes, string expected) => Assert.Equal(expected, StorageScan.Format(bytes));
+
+    [Fact]
+    public void Presente_d_abord_l_espace_libre_et_la_corbeille()
+    {
+        const long go = 1024L * 1024 * 1024;
+        var scan = new StorageScan([new("/u/Downloads", 40 * go), new("/u/vide", 10)], [new("/u/Videos/film.mkv", 12 * go), new("/u/x.txt", 5)]);
+        var items = new StorageReport("C:", 9 * go, 900 * go, 3 * go, scan).ToItems();
+        Assert.Equal(["C: 9,0 Go libres sur 900 Go", "3,0 Go · Corbeille", "12 Go · film.mkv", "40 Go · Téléchargements"], items.Select(i => i.Name));
+        Assert.Equal(StorageReport.EmptyTrash, items[1].Value);
+        Assert.Equal(3, new StorageReport("C:", 9 * go, 900 * go, 0, scan).ToItems().Count);
+    }
+
+    [Fact]
+    public void La_mesure_arrive_dans_la_planete_ouverte()
+    {
+        IReadOnlyList<PlanetItem> content = StorageReport.Pending;
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage, c => c.Key == "clean" ? content : null);
+        session.Show();
+        session.Type("clean");
+        Assert.Null(session.Launch());
+        Assert.Null(session.Launch());
+        Assert.True(session.IsInside);
+        content = [new("a", "", "Ouvrir", "x"), new("b", "", "Ouvrir", "y")];
+        session.Refresh();
+        Assert.Equal(["a", "b"], session.Rows.Select(r => r.Name));
+        Assert.Equal("clean", session.Launch()!.Key);
+    }
+}
+
+public class QuickAnswersTests
+{
+    private static string[] Names(string query) => QuickAnswers.For(query).Select(a => a.Name).ToArray();
+
+    [Theory]
+    [InlineData("192.168.1.10/26", "192.168.1.0/26", "255.255.255.192", "192.168.1.1 - 192.168.1.62", "192.168.1.63", "0.0.0.63", "Privée (RFC 1918)")]
+    [InlineData("192.168.1.10 255.255.255.192", "192.168.1.0/26", "255.255.255.192", "192.168.1.1 - 192.168.1.62", "192.168.1.63", "0.0.0.63", "Privée (RFC 1918)")]
+    [InlineData("172.20.5.9/12", "172.16.0.0/12", "255.240.0.0", "172.16.0.1 - 172.31.255.254", "172.31.255.255", "0.15.255.255", "Privée (RFC 1918)")]
+    [InlineData("8.8.8.8/32", "8.8.8.8/32", "255.255.255.255", "8.8.8.8 - 8.8.8.8", "8.8.8.8", "0.0.0.0", "Publique")]
+    [InlineData("10.0.0.4/31", "10.0.0.4/31", "255.255.255.254", "10.0.0.4 - 10.0.0.5", "10.0.0.5", "0.0.0.1", "Privée (RFC 1918)")]
+    [InlineData("1.2.3.4/0", "0.0.0.0/0", "0.0.0.0", "0.0.0.1 - 255.255.255.254", "255.255.255.255", "255.255.255.255", "Publique")]
+    public void Decoupe_un_sous_reseau(string query, params string[] expected) => Assert.Equal(expected, Names(query));
+
+    [Fact]
+    public void Compte_les_adresses() => Assert.Contains("62 adresses", QuickAnswers.For("192.168.1.10/26")[2].Description);
+
+    [Theory]
+    [InlineData("1000 go en to", "1 To")]
+    [InlineData("1 gio en mio", "1 024 Mio")]
+    [InlineData("100 mbit en mo", "12,5 Mo")]
+    [InlineData("1,5 to en go", "1 500 Go")]
+    public void Convertit_une_taille(string query, string expected) => Assert.Equal(expected, Assert.Single(Names(query)).Replace('\u202F', ' ').Replace('\u00A0', ' '));
+
+    [Fact]
+    public void Explique_l_ecart_entre_disque_et_Windows()
+    {
+        Assert.Equal("1 000 Go", Names("1 to")[0].Replace('\u202F', ' ').Replace('\u00A0', ' '));
+        Assert.Equal("931,32 Gio", Names("1 to")[1]);
+    }
+
+    [Theory]
+    [InlineData("0xFF")]
+    [InlineData("0b11111111")]
+    [InlineData("255 hex")]
+    [InlineData("255 en binaire")]
+    public void Change_de_base(string query) => Assert.Equal(["255", "0xFF", "0b11111111"], Names(query));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("dev")]
+    [InlineData("300.1.1.1/24")]
+    [InlineData("10.0.0.1/33")]
+    [InlineData("10.0.0.1 255.0.255.0")]
+    [InlineData("10.0.0.1")]
+    [InlineData("7 zip")]
+    [InlineData("0x11111111111111111")]
+    [InlineData("99999999999999999999999999999 to")]
+    public void Se_tait_sinon(string query) => Assert.Empty(QuickAnswers.For(query));
+
+    [Fact]
+    public void La_reponse_choisie_est_celle_qui_se_copie()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage);
+        session.Show();
+        session.Type("192.168.1.10/26");
+        Assert.Equal("192.168.1.0/26", session.Answer);
+        session.Move(1);
+        Assert.Equal("255.255.255.192", session.Answer);
+        Assert.False(session.SelectRow(3));
+        Assert.Equal("192.168.1.63", session.Answer);
+        session.Move(-4);
+        Assert.Equal("Privée (RFC 1918)", session.Answer);
+        Assert.Null(session.Launch());
+        session.Type("45*2");
+        Assert.Equal("90", session.Answer);
+        session.Type("dev");
+        Assert.Null(session.Answer);
+        session.Hide();
+        Assert.Null(session.Answer);
+    }
+}
+
+public sealed class FileIndexTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("orbital").FullName;
+
+    public void Dispose() => Directory.Delete(_root, true);
+
+    private void Put(string path)
+    {
+        var file = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "");
+    }
+
+    [Fact]
+    public void Lit_les_noms_sans_le_bruit()
+    {
+        Put("CV 2026.pdf");
+        Put("Projet/plan.docx");
+        Put("Projet/~$plan.docx");
+        Put("Projet/node_modules/x/index.js");
+        Put(".git/HEAD");
+        var files = FileIndex.Read([_root, _root, "", "/nulle/part"], default);
+        Assert.Equal(["CV 2026.pdf", "Projet", "plan.docx"], files.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.All(files, f => Assert.True(f.IsFile && f.IsLeaf));
+        Assert.Equal(new CommandAction.Open(Path.Combine(_root, "CV 2026.pdf")), new CommandCatalog([]).ActionOf(files.Single(f => f.Name.StartsWith("CV"))));
+    }
+
+    [Fact]
+    public void S_arrete_quand_un_jeu_demarre()
+    {
+        Put("a.txt");
+        Assert.Throws<OperationCanceledException>(() => FileIndex.Read([_root], new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void Une_appli_passe_avant_un_fichier_du_meme_nom()
+    {
+        var engine = new SearchEngine(new CommandCatalog([]).Planets, new UsageTracker(new FakeClock()));
+        engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
+        engine.SetFiles([new("file:/m/Spotify", "", "Spotify"), new("file:/m/rapport.pdf", "", "rapport.pdf")]);
+        Assert.Equal(["app:s.lnk", "file:/m/Spotify"], engine.Search("spotify").Select(r => r.Command.Id));
+        Assert.DoesNotContain(engine.Search("ra"), r => r.Command.IsFile);
+        Assert.Single(engine.Search("rapport"));
+    }
+
+    [Fact]
+    public void Les_fichiers_se_desactivent()
+    {
+        Assert.True(LauncherSettings.Parse(LauncherSettings.DefaultJson).Files);
+        Assert.False(LauncherSettings.Parse("""{"fichiers":false}""").Files);
+    }
+}
+
+public class WindowTests
+{
+    [Fact]
+    public void Une_fenetre_ouverte_se_retrouve_par_son_titre()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, usage);
+        engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
+        engine.SetWindows([LauncherCommand.ForWindow(-42, "Spotify", "Spotify"), LauncherCommand.ForWindow(7, "Devis Martin - Word", "WINWORD")]);
+        Assert.Equal(["app:s.lnk", "win:-42"], engine.Search("spotify").Select(r => r.Command.Id));
+
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type("devis");
+        Assert.Equal(("Devis Martin - Word", "Fenêtre ouverte · WINWORD", "Afficher"), (session.Rows[0].Name, session.Rows[0].Description, session.Rows[0].Action));
+        var launched = session.Launch()!;
+        Assert.Equal(new CommandAction.SwitchTo(7), catalog.ActionOf(launched));
+        Assert.Equal(new CommandAction.SwitchTo(-42), catalog.ActionOf(LauncherCommand.ForWindow(-42, "x", "y")));
+        Assert.DoesNotContain("win:", usage.ToJson());
+
+        engine.SetWindows([]);
+        Assert.DoesNotContain(engine.Search("devis"), r => r.Command.IsWindow);
     }
 }

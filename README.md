@@ -35,12 +35,16 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 ## Ce qu'on peut taper
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
+- **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
+- **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
+- **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
+- **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
 - **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`… Éteindre, redémarrer et se déconnecter demandent confirmation.
 - **Une adresse ou une recherche web**, toujours en dernière ligne. Rien ne part avant `Entrée`, et la saisie n'est écrite nulle part.
 - **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle.
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
-- **`clean`** : les réglages de stockage de Windows. Le lanceur ne supprime rien lui-même.
+- **`clean`** : l'espace libre, la corbeille, tes plus gros fichiers et tes dossiers les plus lourds. `Entrée` montre le fichier dans l'explorateur ou vide la corbeille, avec la confirmation de Windows. Le lanceur ne supprime aucun fichier lui-même. La mesure couvre ton dossier utilisateur et s'arrête dès que la scène se ferme.
 - **Un scénario**, par sa clé ou son nom.
 
 ## Scénarios
@@ -71,7 +75,7 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 
 ## Fichiers
 
-- Réglages (raccourci, autres jeux, moteur de recherche) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
+- Réglages (raccourci, autres jeux, moteur de recherche, fichiers) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
 - Scénarios : `%APPDATA%\Black Orbital Explorer\scenarios.json`
 - Compteur d'usage : `%LOCALAPPDATA%\Black Orbital Explorer\usage.json`
 - Journal et mesures : `%LOCALAPPDATA%\Black Orbital Explorer\journal.txt`. Ni le texte tapé ni le texte copié n'y sont écrits.

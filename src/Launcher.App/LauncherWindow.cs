@@ -21,7 +21,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
 {
     public const string ClassName = "BlackOrbitalExplorer";
     public const uint QuitMessage = PInvoke.WM_APP + 1;
-    private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3;
+    private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3, StorageReadyMessage = PInvoke.WM_APP + 4;
     private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6;
     private const uint AnyProcess = uint.MaxValue; // ASFW_ANY
     private const int HotkeyId = 1;
@@ -50,13 +50,16 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private SearchEngine _engine;
     private LauncherSession _session;
     private SceneAnimator _scene;
-    private IReadOnlyList<LauncherCommand> _apps = [];
-    private volatile IReadOnlyList<LauncherCommand>? _freshApps;
+    private IReadOnlyList<LauncherCommand> _apps = [], _files = [];
+    private volatile IReadOnlyList<LauncherCommand>? _freshApps, _freshFiles;
+    private CancellationTokenSource _reading = new();
     private DateTime _scenariosDate;
     private bool _commandsStale;
     private long _appsRead;
-    private bool _readingApps;
+    private bool _readingApps, _windowsKnown;
     private string? _notice, _settingsNotice;
+    private CancellationTokenSource? _storageScan;
+    private volatile IReadOnlyList<PlanetItem>? _storage;
 
     private Renderer? _renderer;
     private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
@@ -221,6 +224,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public void Close()
     {
         _moving = false;
+        ForgetStorage();
+        _engine.SetWindows([]);
+        _windowsKnown = false;
         _session.Hide();
         _editor.Clear();
         if (_renderer is not { } renderer) return;
@@ -387,6 +393,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             if (!_asleep) AppFiles.Log("Jeu détecté : veille, raccourci rendu à Windows.");
             var fell = !_asleep;
             _asleep = true;
+            _reading.Cancel();
             Close();
             ReleaseHotkey();
             if (changed is not null) (_settings, _commandsStale) = (changed, true);
@@ -462,8 +469,48 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _catalog = catalog;
         _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search));
         _engine.SetApps(_apps);
-        _session = new(_engine, _usage, c => catalog.ActionOf(c) is CommandAction.CopyItem ? _history.Items : null);
+        _engine.SetFiles(_files);
+        _session = new(_engine, _usage, ContentsOf);
         _scene = new(_session, _usage);
+    }
+
+    private IReadOnlyList<PlanetItem>? ContentsOf(LauncherCommand command) => _catalog.ActionOf(command) switch
+    {
+        CommandAction.CopyItem => _history.Items.Select(PlanetItem.FromClipboard).ToList(),
+        CommandAction.Storage => _storage ?? StorageReport.Pending,
+        _ => null
+    };
+
+    /// <summary>Mesure le disque la première fois qu'on entre dans la planète. S'arrête dès que la scène se ferme, donc dès qu'un jeu démarre.</summary>
+    private void MeasureStorage()
+    {
+        if (_isolated || _storage is not null || _storageScan is not null || !_session.IsInside
+            || _session.Selected is not { } planet || _catalog.ActionOf(planet) is not CommandAction.Storage) return;
+        var scan = _storageScan = new();
+        var window = _window;
+        ActionRunner.OnShellThread(() =>
+        {
+            Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+            var start = Stopwatch.GetTimestamp();
+            try
+            {
+                var items = StorageProbe.Measure(scan.Token).ToItems();
+                scan.Token.ThrowIfCancellationRequested();
+                _storage = items;
+                AppFiles.Log($"Disque mesuré en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+                PInvoke.PostMessage(window, StorageReadyMessage, default, default);
+            }
+            catch (OperationCanceledException)
+            {
+                AppFiles.Log("Mesure du disque arrêtée.");
+            }
+        }, AppFiles.Log);
+    }
+
+    private void ForgetStorage()
+    {
+        _storageScan?.Cancel();
+        (_storageScan, _storage) = (null, null);
     }
 
     /// <summary>Relit le menu Démarrer en arrière-plan, au plus toutes les dix minutes et seulement quand la scène s'ouvre.</summary>
@@ -472,6 +519,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (_readingApps || _appsRead != 0 && Stopwatch.GetElapsedTime(_appsRead) < AppsLifetime) return;
         _readingApps = true;
         var window = _window;
+        var withFiles = _settings.Files && !_isolated;
+        if (_reading.IsCancellationRequested) _reading = new();
+        var stop = _reading.Token;
         ActionRunner.OnShellThread(() =>
         {
             var start = Stopwatch.GetTimestamp();
@@ -479,6 +529,15 @@ internal sealed unsafe class LauncherWindow : IDisposable
             {
                 _freshApps = StartMenu.Read();
                 AppFiles.Log($"Menu Démarrer lu : {_freshApps.Count} applis en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+                if (!withFiles) return;
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                start = Stopwatch.GetTimestamp();
+                _freshFiles = FileIndex.Read(PersonalFolders.All, stop);
+                AppFiles.Log($"Fichiers personnels lus : {_freshFiles.Count} noms en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+            }
+            catch (OperationCanceledException)
+            {
+                AppFiles.Log("Lecture des fichiers arrêtée.");
             }
             finally
             {
@@ -518,15 +577,21 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void QueryChanged()
     {
+        // À la première lettre, pas à l'ouverture : la scène s'affiche d'abord.
+        if (!_isolated && !_windowsKnown && _editor.Text.Length > 0)
+        {
+            _engine.SetWindows(WindowList.Read(_games));
+            _windowsKnown = true;
+        }
         _session.Type(_editor.Text);
         StartMotion();
     }
 
     private void Launch()
     {
-        if (_session.Mode == SceneMode.Horizon && _session.Calculation is { } value)
+        if (_session.Answer is { } answer)
         {
-            Copy(Calculator.FormatForCopy(value));
+            Copy(answer);
             Close();
             return;
         }
@@ -544,7 +609,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         Execute(command, item);
     }
 
-    private void Execute(LauncherCommand command, string? item)
+    private void Execute(LauncherCommand command, PlanetItem? item)
     {
         if (_isolated) return;
         switch (_catalog.ActionOf(command))
@@ -553,10 +618,16 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 _runner.OpenValorant();
                 break;
             case CommandAction.CopyItem when item is not null:
-                Copy(item);
+                Copy(item.Value);
+                break;
+            case CommandAction.Storage when item is not null:
+                _runner.OpenStorageItem(item.Value);
                 break;
             case CommandAction.Open open:
                 _runner.Open(command.Name, open.Target);
+                break;
+            case CommandAction.SwitchTo other:
+                _runner.SwitchTo(other.Window);
                 break;
             case CommandAction.Browse web:
                 _runner.Browse(web.Address);
@@ -592,6 +663,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private void FollowSession()
     {
         if (_session.Query.Length == 0) _editor.Clear();
+        MeasureStorage();
         StartMotion();
     }
 
@@ -666,6 +738,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 _session.Type("");
                 _session.Select(planet);
                 if (horizon || again) _session.Enter();
+                MeasureStorage();
                 break;
             default:
                 return;
@@ -763,7 +836,14 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case AppsReadyMessage:
                 (_readingApps, _appsRead) = (false, Stopwatch.GetTimestamp());
                 _apps = _freshApps ?? _apps;
+                _files = _settings.Files ? _freshFiles ?? _files : [];
+                (_freshApps, _freshFiles) = (null, null);
                 _engine.SetApps(_apps);
+                _engine.SetFiles(_files);
+                return true;
+            case StorageReadyMessage:
+                _session.Refresh();
+                StartMotion();
                 return true;
             case TrayMessage:
                 TrayClick((uint)lParam & 0xFFFF);

@@ -20,7 +20,11 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
     private const uint NoAsync = 0x100, NoErrorUi = 0x400; // SEE_MASK_NOASYNC, SEE_MASK_FLAG_NO_UI
     private const int Cancelled = 1223; // l'utilisateur a refusé la demande de Windows
 
-    public void Open(string name, string target) => Run(name, () => Start(target));
+    public void Open(string name, string target)
+    {
+        if (IsGameFile(target)) log($"Ouverture refusée : {name} est un jeu, il passe par son raccourci officiel.");
+        else Run(name, () => Start(target));
+    }
 
     public void OpenValorant() => Run("Valorant", () =>
     {
@@ -69,6 +73,17 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
             Tell("Aucun navigateur n'a pu s'ouvrir.");
         }
     }, log);
+
+    /// <summary>Suite donnée à une ligne de la planète « Libérer de l'espace ».</summary>
+    public void OpenStorageItem(string target) => Run("Stockage", () =>
+    {
+        if (target == StorageReport.EmptyTrash) StorageProbe.EmptyTrash();
+        else if (File.Exists(target)) Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{target}\"");
+        else Start(target);
+    });
+
+    /// <summary>Passe à une fenêtre déjà ouverte. Son titre peut être privé : il n'entre pas dans le journal.</summary>
+    public void SwitchTo(nint window) => log(WindowList.Show(window) ? "Fenêtre affichée." : "Fenêtre introuvable ou refusée par Windows.");
 
     public void Power(string name, PowerAction action) => Run(name, () =>
     {
@@ -180,41 +195,8 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         var name = process.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? process : process + ".exe";
         var ids = GameWatcher.List().Where(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Id).ToHashSet();
         if (ids.Count == 0) return;
-        var windows = new List<nint>();
-        var handle = GCHandle.Alloc(windows);
-        try
-        {
-            PInvoke.EnumWindows(&Collect, GCHandle.ToIntPtr(handle));
-        }
-        finally
-        {
-            handle.Free();
-        }
-        foreach (var window in windows)
-        {
-            uint owner;
-            PInvoke.GetWindowThreadProcessId((HWND)window, &owner);
-            if (ids.Contains(owner)) PInvoke.PostMessage((HWND)window, PInvoke.WM_CLOSE, default, default);
-        }
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
-    private static BOOL Collect(HWND window, LPARAM state)
-    {
-        if (PInvoke.IsWindowVisible(window) && IsOnTaskbar(window)) ((List<nint>)GCHandle.FromIntPtr(state.Value).Target!).Add((nint)window.Value);
-        return true;
-    }
-
-    /// <summary>
-    /// Vrai pour une fenêtre qui a son bouton dans la barre des tâches. Le bureau et la barre elle-même appartiennent aussi à
-    /// l'explorateur : leur demander de se fermer proposerait d'éteindre le PC.
-    /// </summary>
-    private static bool IsOnTaskbar(HWND window)
-    {
-        if (window == PInvoke.GetShellWindow()) return false;
-        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-        if (style.HasFlag(WINDOW_EX_STYLE.WS_EX_APPWINDOW)) return true;
-        return !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW) && PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_OWNER).IsNull;
+        foreach (var window in WindowList.OnTaskbar().Where(w => ids.Contains(WindowList.OwnerOf(w))))
+            PInvoke.PostMessage((HWND)window, PInvoke.WM_CLOSE, default, default);
     }
 
     private static void Start(string target, string? arguments = null, string? folder = null)

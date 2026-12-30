@@ -17,6 +17,8 @@ public static class Natif {
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr w, int mode);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr w, System.Text.StringBuilder t, int max);
@@ -67,7 +69,7 @@ function OuvrirFenetre([string] $programme, [string] $titre) {
 
 function Saisir([string] $texte) {
     foreach ($c in $texte.ToUpperInvariant().ToCharArray()) {
-        $touche = switch ($c) { '*' { 0x6A } '.' { 0xBE } default { [int]$c } }
+        $touche = switch ($c) { '*' { 0x6A } '.' { 0xBE } '/' { 0x6F } default { [int]$c } }
         Appuyer ([byte]$touche)
     }
 }
@@ -163,6 +165,9 @@ try {
     Valider '45*2.5'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '112,5' } 3) 'Entrée copie le résultat d''un calcul'
 
+    Valider '10.20.30.40/22'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '10.20.28.0/22' } 3) 'Entrée copie le réseau d''une adresse IP'
+
     Set-Clipboard 'premier'; Start-Sleep -Milliseconds 300
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
     $secret = [System.Windows.Forms.DataObject]::new()
@@ -211,6 +216,14 @@ try {
     Verifier (Attendre { (Compter 'Page web ouverte') -eq 1 }) 'Une saisie inconnue ouvre la recherche web'
     Start-Sleep -Seconds 2
     Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+    [IO.File]::WriteAllBytes((Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin'), [byte[]]::new(300MB))
+    Valider 'clean'
+    Verifier (Attendre { (Compter 'Disque mesuré') -eq 1 } 60) 'La planète clean mesure le disque'
+    Start-Sleep -Milliseconds 600
+    Photographier 'ecran-stockage'
+    Appuyer $echap; Appuyer $echap
+    Verifier (Test-Path (Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin')) 'Mesurer ne supprime rien'
 
     Valider 'zorgl'
     Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) 'Une appli du menu Démarrer se lance et passe devant'
@@ -279,6 +292,13 @@ try {
     Verifier (Attendre { (Compter 'réveil') -eq 2 }) 'Le lanceur se réveille ensuite'
     Regler '{ "raccourci": "Alt+Espace" }'
     Verifier (Attendre { -not (RaccourciLibre) } 3) 'Alt + Espace revient'
+
+    $cachee = [Natif]::FindWindow([NullString]::Value, 'Autre fenêtre')
+    [Natif]::ShowWindowAsync($cachee, 6) | Out-Null
+    Attendre { [Natif]::IsIconic($cachee) } 3 | Out-Null
+    Valider 'autre fen'
+    Verifier (Attendre { (TitreDevant) -eq 'Autre fenêtre' } 5) 'Une fenêtre réduite se retrouve par son titre'
+    Verifier ((Compter 'Fenêtre affichée') -eq 1 -and (Compter 'Autre fen') -eq 0) 'Son titre n''est pas dans le journal'
 
     [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Verifier ($app.WaitForExit(5000)) 'Le lanceur s''arrête proprement'

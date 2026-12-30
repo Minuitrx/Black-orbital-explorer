@@ -50,3 +50,10 @@ GetWindowLong
 WINDOW_EX_STYLE
 LockWorkStation
 SetSuspendState
+SHQueryRecycleBin
+SHEmptyRecycleBin
+GetWindowText
+IsWindow
+IsIconic
+ShowWindowAsync
+DwmGetWindowAttribute

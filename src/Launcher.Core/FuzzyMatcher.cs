@@ -22,25 +22,34 @@ public static class FuzzyMatcher
         text.Any(char.IsSurrogate) ? string.Concat(text.EnumerateRunes()) : text;
 
     /// <summary>Retourne 0 si rien ne correspond, 100 pour une égalité parfaite.</summary>
-    public static double Score(string query, string target)
+    public static double Score(string query, string target) => ScoreNormalized(Normalize(query), Normalize(target));
+
+    /// <summary>Comme <see cref="Score"/>, pour des textes déjà passés par <see cref="Normalize"/>. N'alloue rien : appelé des milliers de fois par lettre.</summary>
+    public static double ScoreNormalized(string q, string t)
     {
-        var q = Normalize(query);
-        var t = Normalize(target);
         if (q.Length == 0 || t.Length == 0) return 0;
         if (q == t) return 100;
 
         var coverage = Math.Min(1.0, (double)q.Length / t.Length);
         if (t.StartsWith(q, StringComparison.Ordinal)) return 80 + 10 * coverage;
 
-        var words = t.Split([' ', '-', '_', '.', '\''], StringSplitOptions.RemoveEmptyEntries);
-        if (words.Any(w => w.StartsWith(q, StringComparison.Ordinal))) return 65 + 10 * coverage;
-
-        var initials = string.Concat(words.Select(w => w[0]));
-        if (q.Length > 1 && initials.StartsWith(q, StringComparison.Ordinal)) return 60;
+        bool wordStart = false, initials = q.Length > 1;
+        var words = 0;
+        for (var i = 0; i < t.Length; i++)
+        {
+            if (IsSeparator(t[i]) || i > 0 && !IsSeparator(t[i - 1])) continue;
+            wordStart |= t.AsSpan(i).StartsWith(q, StringComparison.Ordinal);
+            if (words < q.Length) initials &= t[i] == q[words];
+            words++;
+        }
+        if (wordStart) return 65 + 10 * coverage;
+        if (initials && words >= q.Length) return 60;
 
         if (t.Contains(q, StringComparison.Ordinal)) return 45 + 10 * coverage;
         return q.Length < 3 ? 0 : Subsequence(q, t);
     }
+
+    private static bool IsSeparator(char c) => c is ' ' or '-' or '_' or '.' or '\'';
 
     private static double Subsequence(string q, string t)
     {
