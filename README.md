@@ -35,6 +35,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 ## Ce qu'on peut taper
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
+- **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
@@ -73,7 +74,7 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 
 ## Fichiers
 
-- Réglages (raccourci, autres jeux, moteur de recherche) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
+- Réglages (raccourci, autres jeux, moteur de recherche, fichiers) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
 - Scénarios : `%APPDATA%\Black Orbital Explorer\scenarios.json`
 - Compteur d'usage : `%LOCALAPPDATA%\Black Orbital Explorer\usage.json`
 - Journal et mesures : `%LOCALAPPDATA%\Black Orbital Explorer\journal.txt`. Ni le texte tapé ni le texte copié n'y sont écrits.

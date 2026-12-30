@@ -391,3 +391,56 @@ public class QuickAnswersTests
         Assert.Null(session.Answer);
     }
 }
+
+public sealed class FileIndexTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("orbital").FullName;
+
+    public void Dispose() => Directory.Delete(_root, true);
+
+    private void Put(string path)
+    {
+        var file = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "");
+    }
+
+    [Fact]
+    public void Lit_les_noms_sans_le_bruit()
+    {
+        Put("CV 2026.pdf");
+        Put("Projet/plan.docx");
+        Put("Projet/~$plan.docx");
+        Put("Projet/node_modules/x/index.js");
+        Put(".git/HEAD");
+        var files = FileIndex.Read([_root, _root, "", "/nulle/part"], default);
+        Assert.Equal(["CV 2026.pdf", "Projet", "plan.docx"], files.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.All(files, f => Assert.True(f.IsFile && f.IsLeaf));
+        Assert.Equal(new CommandAction.Open(Path.Combine(_root, "CV 2026.pdf")), new CommandCatalog([]).ActionOf(files.Single(f => f.Name.StartsWith("CV"))));
+    }
+
+    [Fact]
+    public void S_arrete_quand_un_jeu_demarre()
+    {
+        Put("a.txt");
+        Assert.Throws<OperationCanceledException>(() => FileIndex.Read([_root], new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void Une_appli_passe_avant_un_fichier_du_meme_nom()
+    {
+        var engine = new SearchEngine(new CommandCatalog([]).Planets, new UsageTracker(new FakeClock()));
+        engine.SetApps(AppCatalog.Build([new("Spotify", "s.lnk")]));
+        engine.SetFiles([new("file:/m/Spotify", "", "Spotify"), new("file:/m/rapport.pdf", "", "rapport.pdf")]);
+        Assert.Equal(["app:s.lnk", "file:/m/Spotify"], engine.Search("spotify").Select(r => r.Command.Id));
+        Assert.DoesNotContain(engine.Search("ra"), r => r.Command.IsFile);
+        Assert.Single(engine.Search("rapport"));
+    }
+
+    [Fact]
+    public void Les_fichiers_se_desactivent()
+    {
+        Assert.True(LauncherSettings.Parse(LauncherSettings.DefaultJson).Files);
+        Assert.False(LauncherSettings.Parse("""{"fichiers":false}""").Files);
+    }
+}

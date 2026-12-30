@@ -20,7 +20,11 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
     private const uint NoAsync = 0x100, NoErrorUi = 0x400; // SEE_MASK_NOASYNC, SEE_MASK_FLAG_NO_UI
     private const int Cancelled = 1223; // l'utilisateur a refusé la demande de Windows
 
-    public void Open(string name, string target) => Run(name, () => Start(target));
+    public void Open(string name, string target)
+    {
+        if (IsGameFile(target)) log($"Ouverture refusée : {name} est un jeu, il passe par son raccourci officiel.");
+        else Run(name, () => Start(target));
+    }
 
     public void OpenValorant() => Run("Valorant", () =>
     {

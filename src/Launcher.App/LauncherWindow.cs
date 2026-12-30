@@ -50,8 +50,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private SearchEngine _engine;
     private LauncherSession _session;
     private SceneAnimator _scene;
-    private IReadOnlyList<LauncherCommand> _apps = [];
-    private volatile IReadOnlyList<LauncherCommand>? _freshApps;
+    private IReadOnlyList<LauncherCommand> _apps = [], _files = [];
+    private volatile IReadOnlyList<LauncherCommand>? _freshApps, _freshFiles;
+    private CancellationTokenSource _reading = new();
     private DateTime _scenariosDate;
     private bool _commandsStale;
     private long _appsRead;
@@ -390,6 +391,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             if (!_asleep) AppFiles.Log("Jeu détecté : veille, raccourci rendu à Windows.");
             var fell = !_asleep;
             _asleep = true;
+            _reading.Cancel();
             Close();
             ReleaseHotkey();
             if (changed is not null) (_settings, _commandsStale) = (changed, true);
@@ -465,6 +467,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _catalog = catalog;
         _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search));
         _engine.SetApps(_apps);
+        _engine.SetFiles(_files);
         _session = new(_engine, _usage, ContentsOf);
         _scene = new(_session, _usage);
     }
@@ -514,6 +517,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (_readingApps || _appsRead != 0 && Stopwatch.GetElapsedTime(_appsRead) < AppsLifetime) return;
         _readingApps = true;
         var window = _window;
+        var withFiles = _settings.Files && !_isolated;
+        if (_reading.IsCancellationRequested) _reading = new();
+        var stop = _reading.Token;
         ActionRunner.OnShellThread(() =>
         {
             var start = Stopwatch.GetTimestamp();
@@ -521,6 +527,15 @@ internal sealed unsafe class LauncherWindow : IDisposable
             {
                 _freshApps = StartMenu.Read();
                 AppFiles.Log($"Menu Démarrer lu : {_freshApps.Count} applis en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+                if (!withFiles) return;
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                start = Stopwatch.GetTimestamp();
+                _freshFiles = FileIndex.Read(PersonalFolders.All, stop);
+                AppFiles.Log($"Fichiers personnels lus : {_freshFiles.Count} noms en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
+            }
+            catch (OperationCanceledException)
+            {
+                AppFiles.Log("Lecture des fichiers arrêtée.");
             }
             finally
             {
@@ -810,7 +825,10 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case AppsReadyMessage:
                 (_readingApps, _appsRead) = (false, Stopwatch.GetTimestamp());
                 _apps = _freshApps ?? _apps;
+                _files = _settings.Files ? _freshFiles ?? _files : [];
+                (_freshApps, _freshFiles) = (null, null);
                 _engine.SetApps(_apps);
+                _engine.SetFiles(_files);
                 return true;
             case StorageReadyMessage:
                 _session.Refresh();

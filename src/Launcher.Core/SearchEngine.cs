@@ -2,40 +2,62 @@ namespace BlackOrbital.Core;
 
 public sealed record SearchResult(LauncherCommand Command, double Score);
 
-/// <summary>Cherche dans les planètes, les autres scénarios et les applis.</summary>
+/// <summary>Cherche dans les planètes, les actions, les applis et les fichiers.</summary>
 public sealed class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTracker usage, IReadOnlyList<LauncherCommand>? extras = null,
     WebSearch? web = null)
 {
     private const double MaxUsageBonus = 12;
-    private IReadOnlyList<LauncherCommand> _apps = [];
+
+    // À nom égal, une appli passe avant un fichier. Sous trois lettres, trop de fichiers répondraient.
+    private const double FileWeight = .78;
+    private const int MinFileQuery = 3;
+
+    private readonly record struct Entry(LauncherCommand Command, string Key, string Name);
+
+    private readonly Entry[] _commands = Prepare(planets.Concat(extras ?? []));
+    private Entry[] _apps = [], _files = [];
 
     /// <summary>Commandes posées sur l'orbite.</summary>
     public IReadOnlyList<LauncherCommand> Planets => planets;
 
     /// <summary>Remplace la liste des applis, quand le menu Démarrer vient d'être relu.</summary>
-    public void SetApps(IReadOnlyList<LauncherCommand> apps) => _apps = apps;
+    public void SetApps(IReadOnlyList<LauncherCommand> apps) => _apps = Prepare(apps);
+
+    /// <summary>Remplace la liste des fichiers personnels.</summary>
+    public void SetFiles(IReadOnlyList<LauncherCommand> files) => _files = Prepare(files);
 
     public IReadOnlyList<SearchResult> Search(string query, int limit = 7)
     {
-        if (string.IsNullOrWhiteSpace(query)) return [];
-        var found = planets.Concat(extras ?? []).Concat(_apps)
-            .Select(c => new SearchResult(c, Rank(query, c)))
-            .Where(r => r.Score > 0)
-            .OrderByDescending(r => r.Score)
-            .ThenBy(r => r.Command.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(limit)
-            .ToList();
+        var typed = FuzzyMatcher.Normalize(query);
+        if (typed.Length == 0) return [];
+        var found = new List<SearchResult>();
+        foreach (var entry in _commands) Add(entry, 1);
+        foreach (var entry in _apps) Add(entry, 1);
+        if (typed.Length >= MinFileQuery) foreach (var entry in _files) Add(entry, FileWeight);
+
+        found.Sort(static (a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score)
+            : string.Compare(a.Command.Name, b.Command.Name, StringComparison.OrdinalIgnoreCase));
+        if (found.Count > limit) found.RemoveRange(limit, found.Count - limit);
         // Toujours en dernier, et jamais à la place d'un vrai résultat.
         if (found.Count < limit && web?.For(query) is { } onWeb) found.Add(new(onWeb, 0));
         return found;
+
+        void Add(Entry entry, double weight)
+        {
+            var score = Rank(typed, entry) * weight;
+            if (score > 0) found.Add(new(entry.Command, score));
+        }
     }
 
-    private double Rank(string query, LauncherCommand command)
+    private double Rank(string typed, Entry entry)
     {
         // Le raccourci exact gagne toujours, même contre une appli très utilisée.
-        if (command.Key.Length > 0 && FuzzyMatcher.Normalize(query) == FuzzyMatcher.Normalize(command.Key)) return 200;
-        var text = Math.Max(FuzzyMatcher.Score(query, command.Key), FuzzyMatcher.Score(query, command.Name));
+        if (entry.Key.Length > 0 && typed == entry.Key) return 200;
+        var text = Math.Max(FuzzyMatcher.ScoreNormalized(typed, entry.Key), FuzzyMatcher.ScoreNormalized(typed, entry.Name));
         if (text <= 0) return 0;
-        return text + MaxUsageBonus * (1 - Math.Exp(-usage.WeightOf(command.Id) / 5));
+        return text + MaxUsageBonus * (1 - Math.Exp(-usage.WeightOf(entry.Command.Id) / 5));
     }
+
+    private static Entry[] Prepare(IEnumerable<LauncherCommand> commands) =>
+        commands.Select(c => new Entry(c, FuzzyMatcher.Normalize(c.Key), FuzzyMatcher.Normalize(c.Name))).ToArray();
 }

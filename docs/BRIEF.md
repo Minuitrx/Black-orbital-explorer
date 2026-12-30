@@ -96,7 +96,9 @@ config/
 - [x] Scénarios JSON : ouvrir, fermer, lancer un script
 - [x] Scène Orbite, plongée, Horizon
 
-Plus tard : recherche de fichiers, module stockage, GitHub, IA locale, voix.
+Ajoutés ensuite : recherche de fichiers, module stockage, actions de Windows, recherche web, outils réseau.
+
+Plus tard : GitHub, IA locale, voix.
 
 ## 8. Objectifs de performance, à mesurer
 

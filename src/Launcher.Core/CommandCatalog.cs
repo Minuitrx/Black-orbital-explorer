@@ -82,6 +82,7 @@ public sealed class CommandCatalog
     public CommandAction ActionOf(LauncherCommand command)
     {
         if (command.IsApp) return new CommandAction.Open(command.Id[LauncherCommand.AppPrefix.Length..]);
+        if (command.IsFile) return new CommandAction.Open(command.Id[LauncherCommand.FilePrefix.Length..]);
         if (command.IsWeb) return new CommandAction.Browse(command.Id[LauncherCommand.WebPrefix.Length..]);
         return _actions.TryGetValue(command.Id, out var action) ? action : new CommandAction.NotConfigured();
     }
