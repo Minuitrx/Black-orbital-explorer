@@ -23,6 +23,19 @@ public sealed class QueryEditor(int maxLength = 128)
         return !char.IsControl(c) && Add(c.ToString());
     }
 
+    /// <summary>Colle la première ligne non vide d'un texte, coupée à la place qui reste.</summary>
+    public bool Paste(string text)
+    {
+        var before = Text.Length;
+        foreach (var c in text.AsSpan().Trim())
+        {
+            if (c is '\r' or '\n') break;
+            Append(c == '\t' ? ' ' : c);
+        }
+        _pendingHalf = '\0';
+        return Text.Length != before;
+    }
+
     public bool Backspace()
     {
         _pendingHalf = '\0';

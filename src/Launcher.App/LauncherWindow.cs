@@ -66,7 +66,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private int _pixelWidth, _pixelHeight;
     private float _scale = 1, _mouseX = -1, _mouseY = -1;
     private long _lastFrame, _motionStart, _lastFailure;
-    private int _motionFrames;
+    private int _motionFrames, _wheel;
     private double _slowestRate = double.PositiveInfinity;
     private string _openMeasures = "", _measures = "";
 
@@ -396,7 +396,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _reading.Cancel();
             Close();
             ReleaseHotkey();
-            if (changed is not null) (_settings, _commandsStale) = (changed, true);
+            if (changed is not null)
+            {
+                var filesBefore = _settings.Files;
+                (_settings, _commandsStale) = (changed, true);
+                ForgetFilesIfAsked(filesBefore);
+            }
             if (fell) ApplyRest();
             return;
         }
@@ -427,9 +432,10 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <summary>Change de raccourci. S'il est déjà pris par une autre application, l'ancien est gardé.</summary>
     private void Apply(LauncherSettings next)
     {
-        var previous = _settings.Hotkey;
+        var (previous, filesBefore) = (_settings.Hotkey, _settings.Files);
         _settings = next;
         _commandsStale = true;
+        ForgetFilesIfAsked(filesBefore);
         if (next.Hotkey == previous) return;
         ReleaseHotkey();
         _hotkeyActive = TakeHotkey(next.Hotkey);
@@ -440,6 +446,15 @@ internal sealed unsafe class LauncherWindow : IDisposable
             AppFiles.Log(_settingsNotice);
         }
         ShowTray();
+    }
+
+    /// <summary>Recherche de fichiers coupée : les noms quittent la mémoire tout de suite. Rallumée : ils seront relus à l'ouverture.</summary>
+    private void ForgetFilesIfAsked(bool before)
+    {
+        if (_settings.Files == before) return;
+        _files = [];
+        _engine.SetFiles(_files);
+        _appsRead = 0;
     }
 
     /// <summary>En veille, le presse-papiers n'est plus écouté non plus.</summary>
@@ -784,14 +799,28 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void Character(char c)
     {
-        const char backspace = '\b', controlBackspace = '\x7F';
+        const char backspace = '\b', controlBackspace = '\x7F', controlV = '\x16';
         var changed = c switch
         {
             backspace => _editor.Backspace(),
             controlBackspace => _editor.DeleteWord(),
+            controlV => !_isolated && _editor.Paste(_clipboard.Read() ?? ""),
             _ => _editor.Append(c)
         };
         if (changed) QueryChanged();
+    }
+
+    /// <summary>Un cran de molette déplace la sélection d'une ligne. Une molette fine envoie des fractions de cran.</summary>
+    private void Wheel(int delta)
+    {
+        const int notch = 120; // WHEEL_DELTA
+        if (Math.Sign(delta) != Math.Sign(_wheel)) _wheel = 0;
+        _wheel += delta;
+        var steps = _wheel / notch;
+        if (steps == 0) return;
+        _wheel -= steps * notch;
+        _session.Move(-steps);
+        StartMotion();
     }
 
     private void ShellEvent(uint code, nint window)
@@ -839,7 +868,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 if (!_asleep && _clipboard.Read() is { } copied) _history.Add(copied);
                 return true;
             case AppsReadyMessage:
-                (_readingApps, _appsRead) = (false, Stopwatch.GetTimestamp());
+                // Lecture coupée par un jeu : elle est à refaire dès la prochaine ouverture.
+                (_readingApps, _appsRead) = (false, _reading.IsCancellationRequested ? 0 : Stopwatch.GetTimestamp());
                 _apps = _freshApps ?? _apps;
                 _files = _settings.Files ? _freshFiles ?? _files : [];
                 (_freshApps, _freshFiles) = (null, null);
@@ -892,6 +922,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 _mouseY = (short)(lParam >> 16 & 0xFFFF) / _scale;
                 Hover();
                 if (message == PInvoke.WM_LBUTTONDOWN) Click(HitUnderMouse());
+                return true;
+            case PInvoke.WM_MOUSEWHEEL:
+                Wheel((short)(wParam >> 16 & 0xFFFF));
                 return true;
             case PInvoke.WM_MOUSELEAVE: // souris partie sur un autre écran
                 _mouseX = _mouseY = -1;
