@@ -126,6 +126,17 @@ internal static class SceneText
         var ink = Mix(Idle, White, Math.Max(heat, hover));
         painter.Write(content.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, column, nameHeight), TextAlign.Left, ink, opacity,
             size / SceneLayout.RowLarge, shorten: true);
+        if (content.Match.Length > 0 && Math.Max(heat, hover) < .99f)
+        {
+            // Le même texte, en blanc, visible seulement là où sont les lettres tapées.
+            var zoom = size / SceneLayout.RowLarge;
+            float from = painter.Measure(content.Name[..content.Match.Start], TextStyle.Medium, SceneLayout.RowLarge) * zoom,
+                to = painter.Measure(content.Name[..(content.Match.Start + content.Match.Length)], TextStyle.Medium, SceneLayout.RowLarge) * zoom;
+            painter.Clip(new(row.X + from, top - 4, Math.Max(0, Math.Min(to, column) - from), nameHeight + 8));
+            painter.Write(content.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, column, nameHeight), TextAlign.Left, White, opacity,
+                zoom, shorten: true);
+            painter.Unclip();
+        }
         painter.Write(content.Description, TextStyle.Regular, 15, new(row.X, top + nameHeight + 3, column, descriptionHeight), TextAlign.Left, Soft,
             opacity * heat, shorten: true);
         if (content.Aside.Length > 0 && heat < 1)

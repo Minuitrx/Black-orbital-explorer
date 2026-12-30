@@ -641,3 +641,22 @@ public class PasteTests
         Assert.False(editor.Paste("z"));
     }
 }
+
+public class FindTests
+{
+    [Theory]
+    [InlineData("dev", "Mode dev", "dev")]
+    [InlineData("ete", "Été 2026", "Été")]
+    [InlineData("e 2", "Été 2026", "é 2")]
+    [InlineData("st", "Test Studio", "St")]
+    [InlineData("es", "Test", "es")]
+    [InlineData("foo", "Mode dev", "")]
+    [InlineData("", "Mode dev", "")]
+    [InlineData("mv", "Mode dev", "")]
+    [InlineData("vol", "🚀 Vol", "Vol")]
+    public void Retrouve_les_lettres_tapees(string query, string name, string expected)
+    {
+        var (start, length) = FuzzyMatcher.Find(query, name);
+        Assert.Equal(expected, name.Substring(start, length));
+    }
+}

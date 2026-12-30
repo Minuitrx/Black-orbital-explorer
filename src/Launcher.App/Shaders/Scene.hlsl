@@ -220,8 +220,11 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
                     if (kind == 6) { low = second * 0.9; high = lerp(main, 1.0, 0.45); white = 0.0; gloss = 0.7; }
                     float3 ground = lerp(lerp(low, high, band), 1.0, white);
                     float shine = pow(max(dot(reflect(float3(0.0, 0.0, -1.0), normal), sun), 0.0), 26.0);
+                    // Fine couche d'air du côté éclairé, et lueur du soir là où le jour s'arrête.
+                    float air = pow(saturate(1.0 - normal.z), 3.6) * smoothstep(-0.45, 0.50, facing);
+                    float dusk = lit * (1.0 - lit) * (1.0 - smoothstep(0.0, 0.45, facing));
                     surface = (ground * lit * relief * 1.25 + main * ember * (1.0 - lit) + main * rim * (0.25 + 0.9 * lit + 0.5 * hover)
-                        + shine * gloss) * dim * (1.0 + 0.18 * hover * (1.0 - hot));
+                        + shine * gloss + lerp(main, 1.0, 0.60) * air * 1.1 + second * dusk * 1.6) * dim * (1.0 + 0.18 * hover * (1.0 - hot));
                 }
             }
             if (glow > 0.001)

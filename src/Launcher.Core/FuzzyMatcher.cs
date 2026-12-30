@@ -52,6 +52,25 @@ public static class FuzzyMatcher
         return q.Length < 3 ? 0 : Math.Max(Subsequence(q, t), Typo(q, t));
     }
 
+    /// <summary>Place des lettres tapées dans le nom affiché, accents compris. Longueur 0 si elles n'y sont pas d'un bloc.</summary>
+    public static (int Start, int Length) Find(string query, string name)
+    {
+        var typed = Normalize(query);
+        if (typed.Length == 0 || !Normalize(name).Contains(typed, StringComparison.Ordinal)) return default;
+        (int Start, int Length) first = default;
+        for (var start = 0; start < name.Length; start++)
+        {
+            // Normalize retire les espaces du bord : une correspondance ne commence jamais par une espace.
+            if (char.IsWhiteSpace(name[start]) || char.IsLowSurrogate(name[start]) || !Normalize(name[start..]).StartsWith(typed, StringComparison.Ordinal)) continue;
+            var length = 1;
+            while (start + length < name.Length && Normalize(name.Substring(start, length)).Length < typed.Length) length++;
+            // Le début d'un mot l'emporte, comme dans le classement.
+            if (start == 0 || IsSeparator(name[start - 1])) return (start, length);
+            if (first.Length == 0) first = (start, length);
+        }
+        return first;
+    }
+
     private static bool IsSeparator(char c) => c is ' ' or '-' or '_' or '.' or '\'';
 
     /// <summary>Une seule faute de frappe au début d'un mot : lettre changée, oubliée, en trop, ou deux lettres inversées.</summary>

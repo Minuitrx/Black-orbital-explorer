@@ -5,7 +5,9 @@ public enum SceneMode { Hidden, Orbit, Horizon }
 /// <summary>Une ligne affichée à l'horizon : un résultat de recherche ou un texte copié.</summary>
 /// <param name="Share">Part montrée par un trait sous la ligne, de 0 à 1.</param>
 /// <param name="Aside">Repère affiché à droite tant que la ligne n'est pas choisie, comme « Masque ». Vide : rien.</param>
-public sealed record SceneRow(string Name, string Description, string Color, string Action, float Share = 0, string Aside = "");
+/// <param name="Match">Place des lettres tapées dans <paramref name="Name"/>, mises en blanc.</param>
+public sealed record SceneRow(string Name, string Description, string Color, string Action, float Share = 0, string Aside = "",
+    (int Start, int Length) Match = default);
 
 /// <summary>
 /// État de la scène, sans rien dessiner. Saisie vide : orbite. Saisie ou planète ouverte : horizon.
@@ -234,7 +236,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Rows = Results.Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.IsWindow ? "Afficher" : r.Command.IsLeaf && !r.Command.IsApp ? "Ouvrir" : "Lancer",
-                Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : ""))
+                Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : "",
+                Match: r.Command.IsWeb ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
             .ToList();
         SelectedRow = -1;
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
