@@ -22,7 +22,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public const string ClassName = "BlackOrbitalExplorer";
     public const uint QuitMessage = PInvoke.WM_APP + 1;
     private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3, StorageReadyMessage = PInvoke.WM_APP + 4;
-    private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6;
+    private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6, MenuVersion = 7;
     private const uint AnyProcess = uint.MaxValue; // ASFW_ANY
     private const int HotkeyId = 1;
     private static readonly TimeSpan AppsLifetime = TimeSpan.FromMinutes(10);
@@ -764,6 +764,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 new(MenuStartup, "Démarrer avec Windows", Checked: StartupSetting.IsEnabled),
                 new(MenuClearClipboard, "Effacer l'historique du presse-papiers", Enabled: _history.Items.Count > 0),
                 MenuEntry.Separator,
+                new(MenuVersion, $"Version {AppVersion.Label}", Enabled: false),
                 new(MenuQuit, "Quitter")
             ]);
     }

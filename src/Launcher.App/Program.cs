@@ -41,7 +41,7 @@ try
             MESSAGEBOX_STYLE.MB_ICONWARNING);
         return 1;
     }
-    AppFiles.Log($"Prêt · raccourci {settings.Hotkey.Label} · mémoire privée {ProcessMeter.PrivateMegabytes():0.0} Mo");
+    AppFiles.Log($"Prêt · version {AppVersion.Label} · raccourci {settings.Hotkey.Label} · mémoire privée {ProcessMeter.PrivateMegabytes():0.0} Mo");
     if (!args.Contains(StartupSetting.QuietOption)) window.Open();
     window.Run();
     AppFiles.Log("Arrêt demandé.");

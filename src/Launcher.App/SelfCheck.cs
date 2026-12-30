@@ -48,6 +48,7 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Open();
         Check(window.IsOpen, "La scène s'ouvre");
         if (!window.IsOpen) return;
+        Note($"Version : {AppVersion.Label}");
         Note($"Carte graphique : {window.Adapter}, {window.PixelSize.Width} x {window.PixelSize.Height}");
         Settle(window, "orbite");
         var orbit = Capture(window, "1-orbite");

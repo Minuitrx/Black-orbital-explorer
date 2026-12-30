@@ -221,6 +221,8 @@ try {
     Valider 'clip deuxi'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'La recherche dans les copies retrouve un texte'
 
+    Verifier ((Compter 'Prêt · version *.*.* (') -ge 1) 'La version et le commit sont dans le journal'
+
     Set-Clipboard "> Set-Content '$traces/terminal.txt' `"qzxmot du terminal`"; exit"; Start-Sleep -Milliseconds 300
     OuvrirScene | Out-Null
     Appuyer 0x11, 0x56

@@ -2,6 +2,7 @@ name: Compilation
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 permissions:
   contents: read
@@ -28,7 +29,15 @@ jobs:
         with:
           global-json-file: global.json
       - name: Compiler l'exécutable Native AOT
-        run: dotnet publish src/Launcher.App -c Release -o publication
+        shell: pwsh
+        run: |
+          # Un tag v1.2.3 donne son numéro à l'exécutable. Sinon, celui du projet est gardé.
+          $version = @()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Tag refusé : $env:GITHUB_REF_NAME. Attendu : v1.0.0" }
+            $version = "-p:Version=$($env:GITHUB_REF_NAME.Substring(1))"
+          }
+          dotnet publish src/Launcher.App -c Release -o publication @version
       - name: Contrôle automatique en rendu logiciel
         shell: pwsh
         run: |
@@ -67,3 +76,24 @@ jobs:
         with:
           name: controle
           path: controle
+
+  version:
+    if: github.ref_type == 'tag'
+    needs: [noyau, application]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BlackOrbital
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum BlackOrbital.exe | tee BlackOrbital.exe.sha256
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" BlackOrbital.exe BlackOrbital.exe.sha256 --verify-tag --generate-notes --title "Black Orbital Explorer ${GITHUB_REF_NAME#v}" "${options[@]}"
