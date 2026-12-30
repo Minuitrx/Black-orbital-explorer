@@ -101,6 +101,8 @@ internal static class SceneText
             for (var i = 0; i < session.Rows.Count; i++)
                 DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i).Down(rise), scene.RowHeat(i), scene.HoverHeat(HitKind.Row, i), opacity);
             var last = SceneLayout.Row(width, height, scene, session.Rows.Count - 1);
+            if (session.Selected is { IsTerminal: true } or { IsPath: true } && session.Answer is null && !session.IsInside)
+                DrawWhole(painter, session.Selected.Name, last.Down(rise), SceneLayout.Back(width, height).Y, opacity);
             if (session.Position is { } position && last.Bottom + 28 <= height)
                 painter.Write(position, TextStyle.Regular, 14, new(pane.X, last.Bottom + 8, pane.Width, 20), TextAlign.Right, Soft, opacity);
         }
@@ -122,6 +124,14 @@ internal static class SceneText
             painter.Write("Rien à ce nom. Tape ? pour voir tout ce qui marche.", TextStyle.Regular, 18, new(pane.X, pane.Y + 12, pane.Width, 26),
                 TextAlign.Center, Soft, opacity);
         }
+    }
+
+    /// <summary>Une commande ou un chemin trop long pour sa ligne s'affiche en entier dessous : on doit pouvoir tout lire avant de valider.</summary>
+    private static void DrawWhole(TextPainter painter, string text, RectF row, float bottom, float opacity)
+    {
+        const float size = 16.5f; // une taille à part : ce texte est le seul à revenir à la ligne
+        if (painter.Measure(text, TextStyle.Medium, SceneLayout.RowLarge) <= row.Width - 140) return;
+        painter.WriteBlock(text, TextStyle.Regular, size, new(row.X, row.Bottom + 14, row.Width, bottom - row.Bottom - 28), White, opacity);
     }
 
     private static void DrawRow(TextPainter painter, SceneRow content, RectF row, float heat, float hover, float opacity)

@@ -92,6 +92,19 @@ internal sealed unsafe class TextPainter : IDisposable
         _target->SetTransform(&transform);
     }
 
+    /// <summary>Écrit un long texte sur plusieurs lignes, depuis le haut de la zone. Ce qui dépasse en bas est coupé.</summary>
+    public void WriteBlock(string text, TextStyle style, float size, RectF area, Rgb color, float opacity)
+    {
+        if (text.Length == 0 || opacity <= 0.002f || area.Height <= 0) return;
+        var layout = (IDWriteTextLayout*)Layout(text, style, size).Layout;
+        layout->SetWordWrapping(DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_WRAP);
+        layout->SetMaxWidth(area.Width);
+        SetColor(color, opacity);
+        Clip(area);
+        _target->DrawTextLayout(new() { x = area.X, y = area.Y }, layout, (ID2D1Brush*)_brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        Unclip();
+    }
+
     public void FillPill(RectF area, Rgb color, float opacity)
     {
         if (opacity <= 0.002f) return;
