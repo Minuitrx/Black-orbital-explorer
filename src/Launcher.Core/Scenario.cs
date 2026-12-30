@@ -37,7 +37,7 @@ public static class ScenarioFile
         }
         catch (JsonException e)
         {
-            return new([], [$"Fichier de scénarios illisible : {e.Message}"]);
+            return new([], [$"Fichier de scénarios illisible : {JsonProblem.InFile(e)}."]);
         }
 
         using (document)
@@ -65,7 +65,7 @@ public static class ScenarioFile
             }
             catch (Exception e) when (e is JsonException or NotSupportedException)
             {
-                error = $"écriture incorrecte ({e.Message})";
+                error = JsonProblem.InElement(e);
             }
             if (error is null && !keys.Add(scenario!.Key)) error = $"le raccourci « {scenario.Key} » existe déjà";
             if (error is null) valid.Add(scenario!);

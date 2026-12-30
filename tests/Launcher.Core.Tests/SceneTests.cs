@@ -215,6 +215,46 @@ public class SettingsTests
         Assert.Equal(Hotkey.Default, settings.Hotkey);
         Assert.NotNull(settings.Warning);
     }
+
+    [Theory]
+    [InlineData("{ cassé")]
+    [InlineData("""{"raccourci":"Bidule","jeux":["dota2"]}""")]
+    public void Une_erreur_en_cours_de_route_ne_desactive_rien(string json)
+    {
+        var current = LauncherSettings.Parse("""{"raccourci":"Ctrl+Alt+F9","jeux":["cs2"]}""");
+        var next = current.Update(json);
+        Assert.Equal("Ctrl + Alt + F9", next.Hotkey.Label);
+        Assert.Contains("cs2", next.Games);
+        Assert.Contains("VALORANT", next.Games);
+        Assert.NotNull(next.Warning);
+    }
+
+    [Fact]
+    public void Une_faute_est_situee_dans_le_fichier()
+    {
+        Assert.Equal("Réglages illisibles : erreur ligne 2, champ « raccourci ».", LauncherSettings.Parse("{\n\"raccourci\":5}").Warning);
+        Assert.Equal("Fichier de scénarios illisible : erreur ligne 1.", Assert.Single(ScenarioFile.Parse("{ cassé").Errors));
+    }
+
+    [Theory]
+    [InlineData("""{"action":"voler"}""", "champ « steps[0] » incorrect")]
+    [InlineData("""{"target":"wt"}""", "un champ obligatoire manque ou une action est inconnue")]
+    [InlineData("""{"action":"open"}""", "« target » est vide")]
+    [InlineData("""{"action":"open","target":5}""", "champ « steps[0].target » incorrect")]
+    public void Un_scenario_fautif_dit_quoi_corriger(string step, string expected)
+    {
+        var json = $$"""[{"key":"a","name":"A","description":"","color":"#19FF8C","glow":"#0077B3","steps":[{{step}}]}]""";
+        Assert.Equal($"Scénario 1 ignoré : {expected}.", Assert.Single(ScenarioFile.Parse(json).Errors));
+    }
+
+    [Fact]
+    public void Un_changement_valide_remplace_tout()
+    {
+        var next = LauncherSettings.Parse("""{"raccourci":"Ctrl+Alt+F9","jeux":["cs2"]}""").Update("""{"raccourci":"Alt+F2"}""");
+        Assert.Equal("Alt + F2", next.Hotkey.Label);
+        Assert.Equal(GameGuard.Defaults, next.Games);
+        Assert.Null(next.Warning);
+    }
 }
 
 /// <summary>Garde-fou : la CI refuse tout appel Windows interdit par les règles Vanguard du brief.</summary>
