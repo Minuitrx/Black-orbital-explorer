@@ -64,10 +64,21 @@ public class SearchTests
     [InlineData("espace", "sc:clean")]
     [InlineData("vlrt", "app:val")]
     [InlineData("studio", "app:vsc")]
+    [InlineData("l'espace", "sc:clean")]
+    [InlineData("Libérer de l'espace", "sc:clean")]
     public void Trouve(string q, string id) => Assert.Equal(id, Best(q));
 
     [Fact]
     public void Ne_trouve_rien_pour_une_saisie_absurde() => Assert.Null(Best("zzzz"));
+
+    [Theory]
+    [InlineData('\uD83D')]
+    [InlineData('\uDE80')]
+    public void Une_moitie_d_emoji_ne_plante_pas(char half)
+    {
+        Assert.Null(Best(half.ToString()));
+        Assert.Null(Best("val" + half));
+    }
 
     [Fact]
     public void L_usage_departage()
@@ -187,6 +198,36 @@ public class ScenarioTests
         Assert.Empty(result.Scenarios);
         Assert.NotEmpty(result.Errors);
     }
+
+    [Theory]
+    [InlineData("""{"action":"opne","target":"wt"}""")]
+    [InlineData("""{"action":"open","target":5}""")]
+    public void Un_scenario_fautif_ne_supprime_pas_les_autres(string badStep)
+    {
+        var good = One("""{"action":"open","target":"wt"}""")[1..^1];
+        var bad = One(badStep, "focus")[1..^1];
+        var result = ScenarioFile.Parse($"[{bad},{good}]");
+        Assert.Equal("dev", Assert.Single(result.Scenarios).Key);
+        Assert.StartsWith("Scénario 1 ignoré", Assert.Single(result.Errors));
+    }
+
+    [Fact]
+    public void Une_description_absente_devient_vide()
+    {
+        var json = One("""{"action":"open","target":"wt"}""").Replace("\"description\":\"\",", "");
+        Assert.DoesNotContain("description", json);
+        Assert.Equal("", Assert.Single(ScenarioFile.Parse(json).Scenarios).ToCommand().Description);
+    }
+
+    [Fact]
+    public void Accepte_commentaires_et_virgule_finale()
+    {
+        var good = One("""{"action":"open","target":"wt"}""")[1..^1];
+        Assert.Single(ScenarioFile.Parse($"[ // mes scénarios\n{good}, ]").Scenarios);
+    }
+
+    [Fact]
+    public void Refuse_un_fichier_qui_n_est_pas_une_liste() => Assert.Single(ScenarioFile.Parse("{}").Errors);
 
     [Fact]
     public void Signale_un_fichier_illisible() => Assert.Single(ScenarioFile.Parse("{ cassé").Errors);

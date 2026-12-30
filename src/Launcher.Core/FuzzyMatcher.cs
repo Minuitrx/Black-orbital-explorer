@@ -3,19 +3,23 @@ using System.Text;
 
 namespace BlackOrbital.Core;
 
-/// <summary>Note la ressemblance entre une saisie et un nom, sans tenir compte des accents ni de la casse.</summary>
+/// <summary>Note la ressemblance entre une saisie et un nom, sans tenir compte des accents, de la casse ni du type d'apostrophe.</summary>
 public static class FuzzyMatcher
 {
     public static string Normalize(string text)
     {
         var result = new StringBuilder(text.Length);
-        foreach (var c in text.Normalize(NormalizationForm.FormD))
+        foreach (var c in Repair(text).Normalize(NormalizationForm.FormD))
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                result.Append(char.ToLowerInvariant(c));
+                result.Append(c == '’' ? '\'' : char.ToLowerInvariant(c));
         }
         return result.ToString().Trim();
     }
+
+    /// <summary>Windows envoie un emoji en deux moitiés. Une moitié seule ferait planter string.Normalize : elle est remplacée.</summary>
+    private static string Repair(string text) =>
+        text.Any(char.IsSurrogate) ? string.Concat(text.EnumerateRunes()) : text;
 
     /// <summary>Retourne 0 si rien ne correspond, 100 pour une égalité parfaite.</summary>
     public static double Score(string query, string target)
@@ -28,7 +32,7 @@ public static class FuzzyMatcher
         var coverage = Math.Min(1.0, (double)q.Length / t.Length);
         if (t.StartsWith(q, StringComparison.Ordinal)) return 80 + 10 * coverage;
 
-        var words = t.Split([' ', '-', '_', '.', '\'', '’'], StringSplitOptions.RemoveEmptyEntries);
+        var words = t.Split([' ', '-', '_', '.', '\''], StringSplitOptions.RemoveEmptyEntries);
         if (words.Any(w => w.StartsWith(q, StringComparison.Ordinal))) return 65 + 10 * coverage;
 
         var initials = string.Concat(words.Select(w => w[0]));

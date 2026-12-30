@@ -18,9 +18,9 @@ public sealed record CloseStep(string Process) : ScenarioStep;
 /// <summary>Lance un script PowerShell. La confirmation est demandée sauf si elle est désactivée explicitement.</summary>
 public sealed record ScriptStep(string Path, bool Confirm = true) : ScenarioStep;
 
-public sealed record Scenario(string Key, string Name, string Description, string Color, string Glow, List<ScenarioStep> Steps)
+public sealed record Scenario(string Key, string Name, string? Description, string Color, string Glow, List<ScenarioStep> Steps)
 {
-    public LauncherCommand ToCommand() => new($"scenario:{Key}", Key, Name, Description, Color, Glow);
+    public LauncherCommand ToCommand() => new($"scenario:{Key}", Key, Name, Description ?? "", Color, Glow);
 }
 
 public sealed record ScenarioLoadResult(IReadOnlyList<Scenario> Scenarios, IReadOnlyList<string> Errors);
@@ -30,22 +30,43 @@ public static class ScenarioFile
     /// <summary>Garde les scénarios valides et explique chaque scénario refusé.</summary>
     public static ScenarioLoadResult Parse(string json)
     {
-        List<Scenario?>? raw;
+        JsonDocument document;
         try
         {
-            raw = JsonSerializer.Deserialize(json, ScenarioJson.Default.ListScenario);
+            document = JsonDocument.Parse(json, new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         }
-        catch (Exception e) when (e is JsonException or NotSupportedException)
+        catch (JsonException e)
         {
             return new([], [$"Fichier de scénarios illisible : {e.Message}"]);
         }
 
+        using (document)
+        {
+            return document.RootElement.ValueKind == JsonValueKind.Array
+                ? ParseAll(document.RootElement)
+                : new([], ["Fichier de scénarios illisible : il doit contenir une liste entre crochets."]);
+        }
+    }
+
+    private static ScenarioLoadResult ParseAll(JsonElement list)
+    {
         var valid = new List<Scenario>();
         var errors = new List<string>();
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (scenario, index) in (raw ?? []).Select((s, i) => (s, i)))
+        foreach (var (element, index) in list.EnumerateArray().Select((e, i) => (e, i)))
         {
-            var error = scenario is null ? "entrée vide" : Check(scenario);
+            // Chaque scénario est lu séparément : une faute dans l'un ne doit pas supprimer les autres.
+            Scenario? scenario = null;
+            string? error;
+            try
+            {
+                scenario = element.Deserialize(ScenarioJson.Default.Scenario);
+                error = scenario is null ? "entrée vide" : Check(scenario);
+            }
+            catch (Exception e) when (e is JsonException or NotSupportedException)
+            {
+                error = $"écriture incorrecte ({e.Message})";
+            }
             if (error is null && !keys.Add(scenario!.Key)) error = $"le raccourci « {scenario.Key} » existe déjà";
             if (error is null) valid.Add(scenario!);
             else errors.Add($"Scénario {index + 1} ignoré : {error}.");
@@ -75,7 +96,6 @@ public static class ScenarioFile
     private static bool IsColor(string? c) => c is { Length: 7 } && c[0] == '#' && c.Skip(1).All(char.IsAsciiHexDigit);
 }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip,
-    AllowTrailingCommas = true, AllowOutOfOrderMetadataProperties = true)]
-[JsonSerializable(typeof(List<Scenario>))]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, AllowOutOfOrderMetadataProperties = true)]
+[JsonSerializable(typeof(Scenario))]
 internal sealed partial class ScenarioJson : JsonSerializerContext;
