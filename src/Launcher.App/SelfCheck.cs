@@ -126,11 +126,31 @@ internal sealed class SelfCheck(string folder, bool software)
         if (times.Count > 0) Note($"Ouverture : médiane {times[times.Count / 2]:0.0} ms, pire {times[^1]:0.0} ms (objectif du brief : moins de 50 ms)");
         Note($"Mémoire privée une fois fermé : {memory:0.0} Mo (objectif du brief : moins de 40 Mo)");
 
+        Diagnose(window, "rien", []);
+        Diagnose(window, "dev", ["dev"]);
+        Diagnose(window, "variés", ["dev", "?", "45*2", "192.168.1.0/24 en /26", "mode", "zzzz"]);
+        Diagnose(window, "emoji", ["é ^ 🚀"]);
+        Diagnose(window, "rien, encore", []);
         CheckEndurance(window);
 
         if (!software) return;
         CheckScale(window, 2560, 1440, 1.5f);
         CheckScale(window, 3840, 2160, 2);
+    }
+
+    private void Diagnose(LauncherWindow window, string name, string[] queries)
+    {
+        var curve = new List<string>();
+        for (var i = 0; i <= 100; i++)
+        {
+            if (i % 20 == 0) curve.Add($"{ProcessMeter.PrivateMegabytes():0.0} ({GC.GetGCMemoryInfo().TotalCommittedBytes / 1048576.0:0.0} .NET)");
+            window.Open();
+            window.RunFor(5);
+            if (queries.Length > 0) window.Type(queries[i % queries.Length]);
+            window.RunFor(10);
+            window.Close();
+        }
+        Note($"Courbe « {name} » : {string.Join(" | ", curve)}");
     }
 
     /// <summary>Le lanceur reste ouvert des jours : rien ne doit s'accumuler. Une seule fuite par ouverture se verrait ici.</summary>
