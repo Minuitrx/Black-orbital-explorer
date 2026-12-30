@@ -96,6 +96,14 @@ function TitreDevant {
     [Natif]::GetWindowText([Natif]::GetForegroundWindow(), $t, 256) | Out-Null
     return $t.ToString()
 }
+# Attend que la fenêtre du Bloc-notes existe avant de la fermer : le lanceur la retrouverait plus tard par son titre.
+function FermerBlocNotes([string] $titre) {
+    $cherche = { @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like "*$titre*") }
+    $vue = Attendre { (& $cherche).Count -ge 1 }
+    & $cherche | Stop-Process -Force
+    Attendre { (& $cherche).Count -eq 0 } 5 | Out-Null
+    return $vue
+}
 function CreerRaccourci([string] $chemin, [string] $cible, [string] $arguments) {
     New-Item -ItemType Directory -Force (Split-Path $chemin) | Out-Null
     $r = (New-Object -ComObject WScript.Shell).CreateShortcut($chemin)
@@ -241,11 +249,10 @@ try {
     foreach ($geste in @(@(0x11, 0), @($alt, 0), @(0x11, 2), @($alt, 2))) { [Natif]::keybd_event($geste[0], 0, $geste[1], [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 }
     Appuyer $entree
     Verifier (Attendre { (Compter 'Action terminée : zyglonote') -eq 1 }) "Après AltGr, Entrée ouvre le fichier et pas son dossier"
-    Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*zyglonote*' | Stop-Process -Force
+    Verifier (FermerBlocNotes 'zyglonote') 'Le fichier est bien affiché'
 
     Valider 'journal'
-    Verifier (Attendre { @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*journal*').Count -ge 1 }) 'Taper « journal » ouvre le journal du lanceur'
-    Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*journal*' | Stop-Process -Force
+    Verifier (FermerBlocNotes 'journal') 'Taper « journal » ouvre le journal du lanceur'
 
     $dossierOuvert = { [Natif]::FindWindow('CabinetWClass', [NullString]::Value) -ne [IntPtr]::Zero }
     OuvrirScene | Out-Null
