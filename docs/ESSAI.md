@@ -22,6 +22,7 @@ La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : c
 
 - [ ] Lance `BlackOrbital.exe`. Le fond est vraiment noir : dans une pièce sombre, les pixels de l'OLED sont éteints hors des planètes.
 - [ ] `F3`, puis deux fois une flèche, en laissant la scène se poser entre les deux : la dernière animation affichée doit approcher de 480 images/s.
+- [ ] La taille des textes te va à ta distance habituelle, en 2560 x 1440.
 - [ ] Fais défiler les planètes. Rien ne saccade et aucun texte ne se chevauche.
 - [ ] Si tu as deux écrans : la scène s'ouvre sur celui de la fenêtre active.
 
@@ -31,6 +32,8 @@ La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : c
 - [ ] Tape le nom d'une appli à toi, puis d'une appli du Microsoft Store. Les deux se lancent.
 - [ ] `Ctrl + Maj + Entrée` sur une appli : Windows demande l'autorisation d'administrateur.
 - [ ] `lock`, `wifi` et `gpedit` font ce qu'ils disent. `gpedit` n'apparaît pas sur Windows Famille.
+- [ ] `rdp` suivi d'une de tes machines ouvre le Bureau à distance. `ping 1.1.1.1` ouvre un terminal.
+- [ ] Dans l'explorateur, clic droit sur un dossier, **Copier en tant que chemin**, puis `Ctrl + V` dans le lanceur : il l'ouvre.
 - [ ] Copie un mot de passe depuis ton gestionnaire, puis tape `clip` : il ne doit pas y être.
 - [ ] `clean` : la mesure se remplit peu à peu, sans ralentir le PC.
 - [ ] `erreur 5` : le message est en français.
