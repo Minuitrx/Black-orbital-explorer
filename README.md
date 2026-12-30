@@ -36,6 +36,8 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
+- **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
+- **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
 - **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`… Éteindre, redémarrer et se déconnecter demandent confirmation.
 - **Une adresse ou une recherche web**, toujours en dernière ligne. Rien ne part avant `Entrée`, et la saisie n'est écrite nulle part.
 - **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle.

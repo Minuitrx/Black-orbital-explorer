@@ -26,6 +26,15 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     public LauncherCommand? SelectedPlanet { get; private set; } = engine.Planets.FirstOrDefault();
     public decimal? Calculation { get; private set; }
 
+    /// <summary>Réponses à copier, comme un sous-réseau. Elles prennent la place des résultats.</summary>
+    private IReadOnlyList<PlanetItem> _answers = [];
+    private int _answerIndex;
+
+    /// <summary>Texte que la touche Entrée doit copier : un calcul ou la réponse choisie. Null s'il n'y en a pas.</summary>
+    public string? Answer => !_visible || _inside ? null
+        : Calculation is { } value ? Calculator.FormatForCopy(value)
+        : _answers.Count > 0 ? _answers[_answerIndex].Value : null;
+
     /// <summary>Vrai quand on est dans une planète, sans recherche en cours.</summary>
     public bool IsInside => _visible && _inside;
 
@@ -52,7 +61,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Query = query;
         Leave();
         Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
-        Results = Calculation is null ? engine.Search(query, MaxRows) : [];
+        _answers = Calculation is null ? QuickAnswers.For(query) : [];
+        _answerIndex = 0;
+        Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
         else if (Query.Trim().Length == 0) Selected = SelectedPlanet;
         UpdateRows();
@@ -64,6 +75,12 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (_inside && _items.Count > 0)
         {
             _itemIndex = Loop(_itemIndex + step, _items.Count);
+            UpdateRows();
+            return;
+        }
+        if (_answers.Count > 0)
+        {
+            _answerIndex = Loop(_answerIndex + step, _answers.Count);
             UpdateRows();
             return;
         }
@@ -109,6 +126,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (row < 0 || row >= Rows.Count) return false;
         if (row == SelectedRow) return true;
         if (_inside) _itemIndex += row - SelectedRow;
+        else if (_answers.Count > 0) _answerIndex = row;
         else Choose(Results[row].Command);
         UpdateRows();
         return false;
@@ -133,7 +151,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     /// </summary>
     public LauncherCommand? Launch()
     {
-        if (!_visible || Selected is null || Calculation is not null) return null;
+        if (!_visible || Selected is null || Answer is not null) return null;
         if (Query.Trim().Length > 0 && Results.Count == 0) return null;
         if (contents?.Invoke(Selected) is not null)
         {
@@ -159,6 +177,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     {
         Query = "";
         Results = [];
+        _answers = [];
+        _answerIndex = 0;
         Calculation = null;
     }
 
@@ -185,6 +205,12 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             Rows = _items.Skip(first).Take(MaxRows)
                 .Select(t => new SceneRow(t.Name, t.Description, planet.Color, t.Action)).ToList();
             SelectedRow = _items.Count == 0 ? -1 : _itemIndex - first;
+            return;
+        }
+        if (_answers.Count > 0)
+        {
+            Rows = _answers.Take(MaxRows).Select(a => new SceneRow(a.Name, a.Description, SelectedPlanet?.Color ?? "#FFFFFF", a.Action)).ToList();
+            SelectedRow = _answerIndex;
             return;
         }
         Rows = Results.Take(MaxRows)

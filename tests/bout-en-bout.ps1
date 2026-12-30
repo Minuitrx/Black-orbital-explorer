@@ -67,7 +67,7 @@ function OuvrirFenetre([string] $programme, [string] $titre) {
 
 function Saisir([string] $texte) {
     foreach ($c in $texte.ToUpperInvariant().ToCharArray()) {
-        $touche = switch ($c) { '*' { 0x6A } '.' { 0xBE } default { [int]$c } }
+        $touche = switch ($c) { '*' { 0x6A } '.' { 0xBE } '/' { 0x6F } default { [int]$c } }
         Appuyer ([byte]$touche)
     }
 }
@@ -162,6 +162,9 @@ try {
 
     Valider '45*2.5'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '112,5' } 3) 'Entrée copie le résultat d''un calcul'
+
+    Valider '10.20.30.40/22'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '10.20.28.0/22' } 3) 'Entrée copie le réseau d''une adresse IP'
 
     Set-Clipboard 'premier'; Start-Sleep -Milliseconds 300
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300

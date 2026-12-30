@@ -318,3 +318,76 @@ public sealed class StorageTests : IDisposable
         Assert.Equal("clean", session.Launch()!.Key);
     }
 }
+
+public class QuickAnswersTests
+{
+    private static string[] Names(string query) => QuickAnswers.For(query).Select(a => a.Name).ToArray();
+
+    [Theory]
+    [InlineData("192.168.1.10/26", "192.168.1.0/26", "255.255.255.192", "192.168.1.1 - 192.168.1.62", "192.168.1.63", "0.0.0.63", "Privée (RFC 1918)")]
+    [InlineData("192.168.1.10 255.255.255.192", "192.168.1.0/26", "255.255.255.192", "192.168.1.1 - 192.168.1.62", "192.168.1.63", "0.0.0.63", "Privée (RFC 1918)")]
+    [InlineData("172.20.5.9/12", "172.16.0.0/12", "255.240.0.0", "172.16.0.1 - 172.31.255.254", "172.31.255.255", "0.15.255.255", "Privée (RFC 1918)")]
+    [InlineData("8.8.8.8/32", "8.8.8.8/32", "255.255.255.255", "8.8.8.8 - 8.8.8.8", "8.8.8.8", "0.0.0.0", "Publique")]
+    [InlineData("10.0.0.4/31", "10.0.0.4/31", "255.255.255.254", "10.0.0.4 - 10.0.0.5", "10.0.0.5", "0.0.0.1", "Privée (RFC 1918)")]
+    [InlineData("1.2.3.4/0", "0.0.0.0/0", "0.0.0.0", "0.0.0.1 - 255.255.255.254", "255.255.255.255", "255.255.255.255", "Publique")]
+    public void Decoupe_un_sous_reseau(string query, params string[] expected) => Assert.Equal(expected, Names(query));
+
+    [Fact]
+    public void Compte_les_adresses() => Assert.Contains("62 adresses", QuickAnswers.For("192.168.1.10/26")[2].Description);
+
+    [Theory]
+    [InlineData("1000 go en to", "1 To")]
+    [InlineData("1 gio en mio", "1 024 Mio")]
+    [InlineData("100 mbit en mo", "12,5 Mo")]
+    [InlineData("1,5 to en go", "1 500 Go")]
+    public void Convertit_une_taille(string query, string expected) => Assert.Equal(expected, Assert.Single(Names(query)).Replace('\u202F', ' ').Replace('\u00A0', ' '));
+
+    [Fact]
+    public void Explique_l_ecart_entre_disque_et_Windows()
+    {
+        Assert.Equal("1 000 Go", Names("1 to")[0].Replace('\u202F', ' ').Replace('\u00A0', ' '));
+        Assert.Equal("931,32 Gio", Names("1 to")[1]);
+    }
+
+    [Theory]
+    [InlineData("0xFF")]
+    [InlineData("0b11111111")]
+    [InlineData("255 hex")]
+    [InlineData("255 en binaire")]
+    public void Change_de_base(string query) => Assert.Equal(["255", "0xFF", "0b11111111"], Names(query));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("dev")]
+    [InlineData("300.1.1.1/24")]
+    [InlineData("10.0.0.1/33")]
+    [InlineData("10.0.0.1 255.0.255.0")]
+    [InlineData("10.0.0.1")]
+    [InlineData("7 zip")]
+    [InlineData("0x11111111111111111")]
+    [InlineData("99999999999999999999999999999 to")]
+    public void Se_tait_sinon(string query) => Assert.Empty(QuickAnswers.For(query));
+
+    [Fact]
+    public void La_reponse_choisie_est_celle_qui_se_copie()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage);
+        session.Show();
+        session.Type("192.168.1.10/26");
+        Assert.Equal("192.168.1.0/26", session.Answer);
+        session.Move(1);
+        Assert.Equal("255.255.255.192", session.Answer);
+        Assert.False(session.SelectRow(3));
+        Assert.Equal("192.168.1.63", session.Answer);
+        session.Move(-4);
+        Assert.Equal("Privée (RFC 1918)", session.Answer);
+        Assert.Null(session.Launch());
+        session.Type("45*2");
+        Assert.Equal("90", session.Answer);
+        session.Type("dev");
+        Assert.Null(session.Answer);
+        session.Hide();
+        Assert.Null(session.Answer);
+    }
+}

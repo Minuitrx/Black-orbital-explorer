@@ -566,9 +566,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void Launch()
     {
-        if (_session.Mode == SceneMode.Horizon && _session.Calculation is { } value)
+        if (_session.Answer is { } answer)
         {
-            Copy(Calculator.FormatForCopy(value));
+            Copy(answer);
             Close();
             return;
         }

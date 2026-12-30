@@ -1,0 +1,140 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace BlackOrbital.Core;
+
+/// <summary>
+/// Réponses immédiates d'administration : sous-réseau IPv4, tailles, bases. Tout est calculé ici, rien ne part sur le réseau.
+/// </summary>
+public static partial class QuickAnswers
+{
+    private const string Copy = "Copier";
+    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+
+    public static IReadOnlyList<PlanetItem> For(string query)
+    {
+        query = query.Trim();
+        return query.Length is 0 or > 64 ? [] : Subnet(query) ?? Size(query) ?? Number(query) ?? [];
+    }
+
+    /// <summary>« 192.168.1.10/26 » ou « 192.168.1.10 255.255.255.192 ».</summary>
+    private static List<PlanetItem>? Subnet(string query)
+    {
+        var match = Cidr().Match(query);
+        if (!match.Success || !TryAddress(match.Groups["ip"].Value, out var address)) return null;
+        int prefix;
+        if (match.Groups["mask"].Success)
+        {
+            if (!TryAddress(match.Groups["mask"].Value, out var typed)) return null;
+            prefix = System.Numerics.BitOperations.PopCount(typed);
+            if (typed != MaskOf(prefix)) return null; // 255.0.255.0 n'est pas un masque
+        }
+        else if (!int.TryParse(match.Groups["prefix"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out prefix) || prefix > 32) return null;
+
+        uint mask = MaskOf(prefix), network = address & mask, broadcast = network | ~mask;
+        // Un /31 relie deux machines et un /32 en désigne une seule : ni réseau ni diffusion à retirer.
+        var pointToPoint = prefix >= 31;
+        uint first = pointToPoint ? network : network + 1, last = pointToPoint ? broadcast : broadcast - 1;
+        var hosts = (long)last - first + 1;
+        return
+        [
+            Row($"{Text(network)}/{prefix}", "Réseau"),
+            Row(Text(mask), "Masque"),
+            Row($"{Text(first)} - {Text(last)}", $"Plage utilisable · {hosts.ToString("#,0", French)} {(hosts > 1 ? "adresses" : "adresse")}"),
+            Row(Text(broadcast), pointToPoint ? "Dernière adresse" : "Diffusion"),
+            Row(Text(~mask), "Masque inversé, pour les ACL"),
+            Row(KindOf(address), "Type d'adresse")
+        ];
+    }
+
+    /// <summary>« 500 go en to », « 1 gio », « 100 mbit en mo ».</summary>
+    private static List<PlanetItem>? Size(string query)
+    {
+        var match = SizeText().Match(query);
+        if (!match.Success || !TryUnit(match.Groups["from"].Value, out var from)) return null;
+        if (!decimal.TryParse(match.Groups["n"].Value.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)) return null;
+        try
+        {
+            var bytes = number * from.Bytes;
+            if (match.Groups["to"].Success)
+                return TryUnit(match.Groups["to"].Value, out var to) ? [Row($"{Write(bytes / to.Bytes)} {to.Name}", $"{Write(number)} {from.Name}")] : null;
+            return
+            [
+                Row($"{Write(bytes / 1_000_000_000)} Go", "Comme l'annonce un fabricant de disque, 1 Go = 1 000 000 000 octets"),
+                Row($"{Write(bytes / 1_073_741_824)} Gio", "Comme l'affiche Windows sous le nom de Go"),
+                Row($"{Write(bytes / 1_000_000)} Mo", "Mégaoctets"),
+                Row($"{Write(bytes)} o", "Octets")
+            ];
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>« 0xff », « 0b1010 » ou « 255 hex ».</summary>
+    private static List<PlanetItem>? Number(string query)
+    {
+        var match = Base().Match(query);
+        if (!match.Success) return null;
+        ulong value;
+        var parsed = match.Groups["hex"].Success ? ulong.TryParse(match.Groups["hex"].Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value)
+            : match.Groups["bin"].Success ? ulong.TryParse(match.Groups["bin"].Value, NumberStyles.AllowBinarySpecifier, CultureInfo.InvariantCulture, out value)
+            : ulong.TryParse(match.Groups["dec"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+        return parsed
+            ? [Row(value.ToString(CultureInfo.InvariantCulture), "Décimal"), Row($"0x{value:X}", "Hexadécimal"), Row($"0b{value:b}", "Binaire")]
+            : null;
+    }
+
+    private static PlanetItem Row(string text, string description) => new(text, description, Copy, text);
+
+    private static uint MaskOf(int prefix) => prefix == 0 ? 0 : uint.MaxValue << (32 - prefix);
+
+    private static string Text(uint address) => $"{address >> 24}.{address >> 16 & 255}.{address >> 8 & 255}.{address & 255}";
+
+    private static bool TryAddress(string text, out uint address)
+    {
+        address = 0;
+        foreach (var part in text.Split('.'))
+        {
+            if (!byte.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var value)) return false;
+            address = address << 8 | value;
+        }
+        return true;
+    }
+
+    private static string KindOf(uint address) => (address >> 24, address >> 16 & 255) switch
+    {
+        (10, _) or (172, >= 16 and <= 31) or (192, 168) => "Privée (RFC 1918)",
+        (127, _) => "Boucle locale",
+        (169, 254) => "Automatique, sans DHCP (APIPA)",
+        (100, >= 64 and <= 127) => "Partagée par l'opérateur (CGNAT)",
+        (>= 224 and <= 239, _) => "Multidiffusion",
+        (0, _) or (>= 240, _) => "Réservée",
+        _ => "Publique"
+    };
+
+    private static string Write(decimal value) => Math.Round(value, value < 10 ? 4 : 2).ToString("#,0.####", French);
+
+    private static bool TryUnit(string text, out (string Name, decimal Bytes) unit)
+    {
+        unit = text.ToLowerInvariant() switch
+        {
+            "o" or "octet" or "octets" => ("o", 1),
+            "ko" => ("Ko", 1e3m), "mo" => ("Mo", 1e6m), "go" => ("Go", 1e9m), "to" => ("To", 1e12m),
+            "kio" => ("Kio", 1024m), "mio" => ("Mio", 1048576m), "gio" => ("Gio", 1073741824m), "tio" => ("Tio", 1099511627776m),
+            "bit" or "bits" => ("bits", .125m), "kbit" => ("Kbit", 125m), "mbit" => ("Mbit", 125e3m), "gbit" => ("Gbit", 125e6m),
+            _ => default
+        };
+        return unit.Name is not null;
+    }
+
+    [GeneratedRegex(@"^(?<ip>\d{1,3}(\.\d{1,3}){3})(\s*/\s*(?<prefix>\d{1,2})|\s+(?<mask>\d{1,3}(\.\d{1,3}){3}))$", RegexOptions.CultureInvariant)]
+    private static partial Regex Cidr();
+
+    [GeneratedRegex(@"^(?<n>\d+([.,]\d+)?)\s*(?<from>[a-z]+)(\s+(en|vers|to)\s+(?<to>[a-z]+))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SizeText();
+
+    [GeneratedRegex(@"^(0x(?<hex>[0-9a-f]{1,16})|0b(?<bin>[01]{1,64})|(?<dec>\d{1,20})\s*(en\s+)?(hex|hexa|bin|binaire))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Base();
+}
