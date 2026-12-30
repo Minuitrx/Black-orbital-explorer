@@ -96,6 +96,21 @@ public class SceneTests
     }
 
     [Fact]
+    public void La_planete_quittee_s_efface_sous_le_texte()
+    {
+        _session.Type("dev");
+        Settle();
+        _session.Escape();
+        Settle();
+        var left = Planet("dev").Index;
+        _session.Type("val");
+        while (_scene.HorizonTextOpacity < .5f) _scene.Advance(Width, Height, 1000.0 / 480, false);
+        Assert.InRange(_scene.Bodies.Single(b => b.Index == left).Dim, 0, .4f);
+        Settle();
+        Assert.True(_scene.Bodies.Single(b => b.Index == left).Dim > .1f);
+    }
+
+    [Fact]
     public void Sans_animation_tout_arrive_en_une_image()
     {
         _session.Type("dev");
