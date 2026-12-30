@@ -72,6 +72,33 @@ public class CatalogTests
     }
 
     [Fact]
+    public void Les_outils_de_Windows_existent_et_ont_une_cle_unique()
+    {
+        var keys = SystemCommands.All.Select(c => c.Command.Key).ToList();
+        Assert.Equal(keys.Count, keys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        // Sous Windows, un nom mal écrit serait retiré en silence : tous ceux-ci doivent y être.
+        Assert.Superset(new HashSet<string>
+        {
+            "taches", "services", "evenements", "periph", "disques", "cartes", "regedit", "compmgmt", "taskschd", "wf", "certmgr", "resmon", "msinfo32",
+            "msconfig", "variables", "gpedit", "secpol", "lusrmgr"
+        }, keys.ToHashSet());
+    }
+
+    [Theory]
+    [InlineData("gpedit", "Stratégie de groupe locale")]
+    [InlineData("pare-feu", "Pare-feu avancé")]
+    [InlineData("planificateur", "Planificateur de tâches")]
+    [InlineData("certif", "Certificats de l’utilisateur")]
+    [InlineData("variables", "Variables d’environnement")]
+    [InlineData("imprim", "Imprimantes et scanners")]
+    public void Une_console_se_trouve_par_son_nom_ou_son_outil(string query, string expected)
+    {
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, new UsageTracker(TimeProvider.System), catalog.Extras);
+        Assert.Equal(expected, engine.Search(query)[0].Command.Name);
+    }
+
+    [Fact]
     public void Le_bouton_dit_ce_qu_il_fait()
     {
         var catalog = new CommandCatalog([Named("dev", new OpenStep("wt"))]);
