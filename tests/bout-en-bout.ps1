@@ -295,7 +295,7 @@ try {
     Valider 'clean'
     Verifier (Attendre { (Compter 'Dossier personnel mesuré') -eq 1 } 30) 'La planète clean mesure le dossier personnel'
     # Le disque du runner contient des centaines de milliers de petits fichiers : la fin peut prendre plusieurs minutes.
-    Verifier (Attendre { (Compter 'gros programmes pesés') -ge 1 -or (Compter 'Disque mesuré') -eq 1 } 60) 'Elle montre ensuite les applis et les jeux au fur et à mesure'
+    Verifier (Attendre { (Compter 'Gros programmes pesés') -ge 1 -or (Compter 'Disque mesuré') -eq 1 } 60) 'Elle montre ensuite les applis et les jeux au fur et à mesure'
     Start-Sleep -Milliseconds 600
     Photographier 'ecran-stockage'
     Appuyer $echap; Appuyer $echap
