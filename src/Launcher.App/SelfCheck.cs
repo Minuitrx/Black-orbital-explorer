@@ -119,6 +119,7 @@ internal sealed class SelfCheck(string folder, bool software)
         var step = $"{width}x{height} à {scale * 100:0} %";
         window.ForcedSize = (width, height);
         window.ForcedScale = scale;
+        window.ForceAnimations = false; // sans carte graphique, animer en 4K prendrait des minutes
         window.Open();
         Check(window.IsOpen && window.PixelSize == (width, height), $"La scène s'ouvre en {step}");
         if (!window.IsOpen) return;
