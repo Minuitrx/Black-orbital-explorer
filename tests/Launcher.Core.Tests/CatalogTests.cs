@@ -375,7 +375,53 @@ public class QuickAnswersTests
     [InlineData("255 en binaire")]
     public void Change_de_base(string query) => Assert.Equal(["255", "0xFF", "0b11111111"], Names(query));
 
+    [Fact]
+    public void Decoupe_un_reseau_en_sous_reseaux()
+    {
+        Assert.Equal(["192.168.1.0/26", "192.168.1.64/26", "192.168.1.128/26", "192.168.1.192/26"], Names("192.168.1.10/24 en /26"));
+        Assert.Equal("192.168.1.65 - 192.168.1.126", QuickAnswers.For("192.168.1.0/24 en 26")[1].Description);
+        Assert.Equal(["10.0.0.0/32", "10.0.0.1/32"], Names("10.0.0.0/31 en /32"));
+        Assert.Equal("255.192.0.0/10", Names("0.0.0.0/0 en /10")[^1]);
+    }
+
     [Theory]
+    [InlineData("port 3389", "3389 · RDP, bureau à distance")]
+    [InlineData("Port ldaps", "636 · LDAPS, Active Directory chiffré")]
+    [InlineData("port telephonie", "5060 · SIP, téléphonie")]
+    public void Retrouve_un_port(string query, string expected) => Assert.Equal(expected, Assert.Single(Names(query)));
+
+    [Theory]
+    [InlineData("chmod 754")]
+    [InlineData("chmod rwxr-xr--")]
+    public void Traduit_des_droits(string query)
+    {
+        var items = QuickAnswers.For(query);
+        Assert.Equal(["754", "rwxr-xr--", "Propriétaire rwx", "Groupe r-x", "Autres r--"], items.Select(i => i.Name));
+        Assert.Equal("lire, exécuter", items[3].Description);
+    }
+
+    [Theory]
+    [InlineData("date 3/1/2027", "dimanche 3 janvier 2027", "Dans 4 jours", "Semaine 53")]
+    [InlineData("date 2026-12-30", "mercredi 30 décembre 2026", "Aujourd'hui", "Semaine 53")]
+    [InlineData("dans 2 semaines", "mercredi 13 janvier 2027", "Dans 14 jours", "Semaine 2")]
+    [InlineData("dans 2 mois", "dimanche 28 février 2027", "Dans 60 jours", "Semaine 8")]
+    [InlineData("il y a 1 an", "mardi 30 décembre 2025", "Il y a 365 jours", "Semaine 1")]
+    public void Calcule_une_date(string query, string day, string gap, string week)
+    {
+        var items = QuickAnswers.Date(query, new DateOnly(2026, 12, 30))!;
+        Assert.Equal((day, gap, week), (items[0].Name, items[0].Description, items[3].Name));
+    }
+
+    [Theory]
+    [InlineData("port 4")]
+    [InlineData("port forza")]
+    [InlineData("chmod 888")]
+    [InlineData("date 31/2/2027")]
+    [InlineData("dans 9999 ans")]
+    [InlineData("il y a 9999 années")]
+    [InlineData("dans 45 minutes")]
+    [InlineData("10.0.0.0/8 en /24")]
+    [InlineData("10.0.0.0/24 en /24")]
     [InlineData("")]
     [InlineData("dev")]
     [InlineData("300.1.1.1/24")]

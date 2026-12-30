@@ -52,6 +52,10 @@ L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les f
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
+- **Un réseau à découper**, comme `192.168.1.0/24 en /26` : chaque sous-réseau avec sa plage.
+- **`port 3389`** ou **`port ldap`** : les ports connus, dans les deux sens.
+- **`chmod 754`** ou **`chmod rwxr-xr--`** : des droits Linux, dans les deux sens.
+- **`dans 45 jours`**, **`il y a 2 mois`** ou **`date 3/1/2027`** : la date, l'écart et le numéro de semaine.
 - **`ip`** : adresse, passerelle, DNS et MAC de ce PC, sans rien envoyer sur le réseau.
 - **`mdp`** ou **`mdp 20`** : un mot de passe aléatoire. Ni l'historique de Windows ni celui du lanceur ne le gardent.
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
