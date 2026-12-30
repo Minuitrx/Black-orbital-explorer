@@ -337,3 +337,50 @@ public class SessionTests
         Assert.Null(_session.Launch());
     }
 }
+
+public class RequestTests
+{
+    private static SearchEngine Engine()
+    {
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", @"C:\a\Spotify.lnk"), new("Les Sims 4", @"C:\a\Sims.lnk"), new("Calculatrice", @"C:\a\c.lnk")])));
+        engine.SetFiles(SearchList.From([new(LauncherCommand.FilePrefix + @"C:\b\Lancer le serveur.bat", "", "Lancer le serveur.bat", "Documents")]));
+        return engine;
+    }
+
+    [Theory]
+    [InlineData("lance spotify", "Spotify")]
+    [InlineData("Lancer Spotify", "Spotify")]
+    [InlineData("ouvre spot", "Spotify")]
+    [InlineData("démarre spotify", "Spotify")]
+    [InlineData("demarre spotfy", "Spotify")]
+    [InlineData("lance-moi spotify", "Spotify")]
+    [InlineData("ouvre la calculatrice", "Calculatrice")]
+    [InlineData("lance les sims", "Les Sims 4")]
+    [InlineData("lance val", "Valorant")]
+    [InlineData("lancer le serveur", "Lancer le serveur.bat")]
+    [InlineData("ouvre github.com", "Ouvrir github.com")]
+    [InlineData(@"ouvre C:\Windows\Temp", @"C:\Windows\Temp")]
+    [InlineData("lance pierre feuille", "Chercher « lance pierre feuille »")]
+    [InlineData("lance", "Journal du lanceur")]
+    [InlineData("spotify", "Spotify")]
+    public void Une_demande_en_toutes_lettres_trouve_la_meme_chose_que_le_nom(string query, string expected) =>
+        Assert.Equal(expected, Engine().Search(query)[0].Command.Name);
+
+    [Theory]
+    [InlineData("lancement")]
+    [InlineData("lance ")]
+    [InlineData("ouvre-boite")]
+    [InlineData("spotify lance")]
+    public void Sans_verbe_en_tete_la_saisie_reste_entiere(string query) => Assert.Null(SearchEngine.TargetOf(query));
+
+    [Fact]
+    public void Les_lettres_du_nom_restent_en_valeur()
+    {
+        var session = new LauncherSession(Engine(), new UsageTracker(new FakeClock()));
+        session.Show();
+        session.Type("lance spot");
+        Assert.Equal((0, 4), (session.Rows[0].Match.Start, session.Rows[0].Match.Length));
+    }
+}

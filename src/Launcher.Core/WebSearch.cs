@@ -16,11 +16,14 @@ public sealed partial class WebSearch(string template)
         template.Length == 0 || template.Contains("{0}", StringComparison.Ordinal)
         && Uri.TryCreate(template.Replace("{0}", "a", StringComparison.Ordinal), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 
-    public LauncherCommand? For(string query)
+    /// <param name="query">Saisie entière, celle qui part au moteur de recherche.</param>
+    /// <param name="target">Ce qui suit le verbe dans « ouvre github.com », ou null.</param>
+    public LauncherCommand? For(string query, string? target = null)
     {
         if (QueryEditor.IsFull(query)) return null; // un très long texte collé n'est pas une recherche, et une adresse coupée ne mène à rien
         query = query.Trim();
-        if (AddressOf(query) is { } address) return new(LauncherCommand.WebPrefix + address, "", $"Ouvrir {query}", "Dans ton navigateur");
+        var place = (target ?? query).Trim();
+        if (AddressOf(place) is { } address) return new(LauncherCommand.WebPrefix + address, "", $"Ouvrir {place}", "Dans ton navigateur");
         if (template.Length == 0 || query.Length < MinLength) return null;
         var url = template.Replace("{0}", Uri.EscapeDataString(query), StringComparison.Ordinal);
         return new(LauncherCommand.WebPrefix + url, "", $"Chercher « {query} »", "Sur le web, dans ton navigateur");

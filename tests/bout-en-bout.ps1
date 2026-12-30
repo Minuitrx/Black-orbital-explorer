@@ -359,8 +359,8 @@ try {
     Verifier (Attendre { (Compter 'Mesure du disque arrêtée') + (Compter 'Disque mesuré') -ge 1 } 5) 'Fermer la scène arrête la mesure'
     Verifier (Test-Path (Join-Path $env:USERPROFILE 'Videos/essai-lourd.bin')) 'Mesurer ne supprime rien'
 
-    Valider 'zorgl'
-    Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) 'Une appli du menu Démarrer se lance et passe devant'
+    Valider 'lance zorgl'
+    Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) '« lance » suivi du nom d''une appli du menu Démarrer la lance et la met devant'
     Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Zorglub ouvert' | Stop-Process
 
     Valider 'val'
