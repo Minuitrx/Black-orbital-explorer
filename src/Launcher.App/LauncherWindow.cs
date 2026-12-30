@@ -470,7 +470,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search));
         _engine.SetApps(_apps);
         _engine.SetFiles(_files);
-        _session = new(_engine, _usage, ContentsOf);
+        _session = new(_engine, _usage, ContentsOf, _isolated ? null : NetworkAnswers.Read);
         _scene = new(_session, _usage);
     }
 
@@ -591,12 +591,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         if (_session.Answer is { } answer)
         {
-            if (_session.IsExample)
+            if (_session.AnswerUse == ItemUse.Try)
             {
                 Type(answer);
                 return;
             }
-            Copy(answer);
+            Copy(answer, _session.AnswerUse == ItemUse.CopySecret);
             Close();
             return;
         }
@@ -653,9 +653,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         }
     }
 
-    private void Copy(string text)
+    private void Copy(string text, bool secret = false)
     {
-        if (!_isolated && !_clipboard.Write(text)) AppFiles.Log("Copie impossible : une autre application bloque le presse-papiers.");
+        if (!_isolated && !_clipboard.Write(text, secret)) AppFiles.Log("Copie impossible : une autre application bloque le presse-papiers.");
     }
 
     private void Explore()

@@ -20,6 +20,8 @@ public static partial class QuickAnswers
         Example("clean", "Ce qui remplit le disque"),
         Example("150+20%", "Un calcul"),
         Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),
+        Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
+        Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
         Example("500 go en to", "Une taille, ou une base avec 0xff"),
         Example("verrouiller", "Une action ou un réglage de Windows"),
         Example("github.com", "Une adresse, ou une recherche web")
@@ -29,7 +31,7 @@ public static partial class QuickAnswers
     {
         query = query.Trim();
         if (query == "?" || query.Equals("aide", StringComparison.OrdinalIgnoreCase)) return s_help;
-        return query.Length is 0 or > 64 ? [] : Subnet(query) ?? Size(query) ?? Number(query) ?? [];
+        return query.Length is 0 or > 64 ? [] : Subnet(query) ?? PasswordMaker.For(query) ?? Size(query) ?? Number(query) ?? [];
     }
 
     /// <summary>« 192.168.1.10/26 » ou « 192.168.1.10 255.255.255.192 ».</summary>
@@ -101,7 +103,7 @@ public static partial class QuickAnswers
             : null;
     }
 
-    private static PlanetItem Example(string text, string description) => new(text, description, "Essayer", text, IsExample: true);
+    private static PlanetItem Example(string text, string description) => new(text, description, "Essayer", text, Use: ItemUse.Try);
 
     private static PlanetItem Row(string text, string description) => new(text, description, Copy, text);
 

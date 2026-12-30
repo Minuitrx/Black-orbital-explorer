@@ -18,6 +18,7 @@ public sealed unsafe class ClipboardWatcher(nint window)
     private static readonly uint s_exclude = PInvoke.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
     private static readonly uint s_ignore = PInvoke.RegisterClipboardFormat("Clipboard Viewer Ignore");
     private static readonly uint s_allowed = PInvoke.RegisterClipboardFormat("CanIncludeInClipboardHistory");
+    private static readonly uint s_cloud = PInvoke.RegisterClipboardFormat("CanUploadToCloudClipboard");
     private bool _listening;
 
     public void Start()
@@ -62,28 +63,35 @@ public sealed unsafe class ClipboardWatcher(nint window)
     }
 
     /// <summary>Place un texte dans le presse-papiers. Retourne faux si une autre appli le bloque.</summary>
-    public bool Write(string text)
+    /// <param name="text">Texte à copier.</param>
+    /// <param name="secret">Vrai pour demander à tous les historiques, celui de Windows et le nôtre compris, de ne pas le garder.</param>
+    public bool Write(string text, bool secret = false)
     {
         if (!Open()) return false;
         try
         {
-            var size = (nuint)(text.Length + 1) * sizeof(char);
-            var handle = PInvoke.GlobalAlloc(GLOBAL_ALLOC_FLAGS.GMEM_MOVEABLE, size);
-            if (handle.IsNull) return false;
-            var data = (char*)PInvoke.GlobalLock(handle);
-            text.CopyTo(new Span<char>(data, text.Length));
-            data[text.Length] = '\0';
-            PInvoke.GlobalUnlock(handle);
             PInvoke.EmptyClipboard();
-            // En cas de succès, la mémoire appartient à Windows : il ne faut plus la libérer.
-            if (!PInvoke.SetClipboardData(UnicodeText, (HANDLE)handle.Value).IsNull) return true;
-            PInvoke.GlobalFree(handle);
-            return false;
+            // Les marques d'abord : si l'une échoue, le secret n'est pas copié du tout.
+            ReadOnlySpan<char> no = "\0\0"; // un entier à 0
+            if (secret && !(Put(s_exclude, no) && Put(s_allowed, no) && Put(s_cloud, no))) return false;
+            return Put(UnicodeText, text + '\0');
         }
         finally
         {
             PInvoke.CloseClipboard();
         }
+    }
+
+    private static bool Put(uint format, ReadOnlySpan<char> content)
+    {
+        var handle = PInvoke.GlobalAlloc(GLOBAL_ALLOC_FLAGS.GMEM_MOVEABLE, (nuint)content.Length * sizeof(char));
+        if (handle.IsNull) return false;
+        content.CopyTo(new Span<char>(PInvoke.GlobalLock(handle), content.Length));
+        PInvoke.GlobalUnlock(handle);
+        // En cas de succès, la mémoire appartient à Windows : il ne faut plus la libérer.
+        if (!PInvoke.SetClipboardData(format, (HANDLE)handle.Value).IsNull) return true;
+        PInvoke.GlobalFree(handle);
+        return false;
     }
 
     private bool Open()

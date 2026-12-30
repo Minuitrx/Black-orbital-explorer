@@ -490,16 +490,16 @@ public class HelpTests
         Assert.Equal((LauncherSession.MaxRows - 1, $"{count} sur {count}", "github.com"), (session.SelectedRow, session.Position, session.Answer));
         session.SelectRow(0);
         Assert.Equal(session.Rows[session.SelectedRow].Name, session.Answer);
-        Assert.True(session.IsExample);
+        Assert.Equal(ItemUse.Try, session.AnswerUse);
 
         foreach (var example in QuickAnswers.For("?"))
         {
             session.Type(example.Value);
-            Assert.False(session.IsExample);
+            Assert.NotEqual(ItemUse.Try, session.AnswerUse);
             Assert.True(session.Answer is not null || session.Rows.Count > 0, example.Value);
         }
         session.Type("45*2");
-        Assert.False(session.IsExample);
+        Assert.NotEqual(ItemUse.Try, session.AnswerUse);
         Assert.Null(session.Position);
     }
 
@@ -555,4 +555,62 @@ public class TypoTests
     [InlineData("firefoxxx")]
     [InlineData("zorgl")]
     public void Mais_pas_deux(string typed) => Assert.Equal(0, FuzzyMatcher.Score(typed, "Mozilla Firefox"));
+}
+
+public class AdminToolTests
+{
+    [Fact]
+    public void Ip_montre_d_abord_la_carte_qui_mene_a_internet()
+    {
+        NetworkCard[] cards =
+        [
+            new("vEthernet", ["172.20.0.1/20"], [], [], "00-15-5D-00-00-01"),
+            new("Ethernet", ["192.168.1.10/24"], ["192.168.1.1"], ["1.1.1.1"], "AA-BB-CC-DD-EE-FF"),
+            new("Wi-Fi", [], [], [], "11-22-33-44-55-66")
+        ];
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage, null, () => NetworkAnswers.Describe("TOUR", cards));
+        session.Show();
+        session.Type("ip");
+        Assert.Equal(["192.168.1.10/24", "192.168.1.1", "1.1.1.1", "AA-BB-CC-DD-EE-FF", "172.20.0.1/20", "00-15-5D-00-00-01", "TOUR"], session.Rows.Select(r => r.Name));
+        Assert.Equal("192.168.1.10", session.Answer);
+    }
+
+    [Fact]
+    public void Ip_repond_meme_sans_reseau()
+    {
+        Assert.Single(NetworkAnswers.Describe("TOUR", []));
+        Assert.NotEmpty(NetworkAnswers.Read());
+    }
+
+    [Theory]
+    [InlineData("mdp", 16)]
+    [InlineData("MDP 24", 24)]
+    [InlineData("mdp 2", 8)]
+    [InlineData("mdp 999", 64)]
+    public void Tire_un_mot_de_passe(string query, int length)
+    {
+        var items = QuickAnswers.For(query);
+        Assert.All(items, i =>
+        {
+            Assert.Equal((length, ItemUse.CopySecret), (i.Value.Length, i.Use));
+            Assert.True(i.Value.Any(char.IsLower) && i.Value.Any(char.IsUpper) && i.Value.Any(char.IsDigit));
+            Assert.DoesNotContain(i.Value, c => "0O1lI".Contains(c));
+        });
+        Assert.Contains(items[0].Value, c => !char.IsLetterOrDigit(c));
+        Assert.All(items[1].Value, c => Assert.True(char.IsLetterOrDigit(c)));
+        Assert.NotEqual(items[0].Value, QuickAnswers.For(query)[0].Value);
+    }
+
+    [Fact]
+    public void Un_mot_de_passe_reste_un_secret_jusqu_a_la_copie()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage);
+        session.Show();
+        session.Type("mdp 20");
+        Assert.Equal(ItemUse.CopySecret, session.AnswerUse);
+        session.Type("45*2");
+        Assert.Equal(ItemUse.Copy, session.AnswerUse);
+    }
 }

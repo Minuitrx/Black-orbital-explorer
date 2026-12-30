@@ -13,7 +13,9 @@ public sealed record SceneRow(string Name, string Description, string Color, str
 /// <param name="engine">Recherche et planètes.</param>
 /// <param name="usage">Compteur d'usage.</param>
 /// <param name="contents">Lignes contenues dans une planète, comme l'historique du presse-papiers. Null si elle n'en contient pas.</param>
-public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Func<LauncherCommand, IReadOnlyList<PlanetItem>?>? contents = null)
+/// <param name="network">Adresses du PC, lues seulement quand on tape « ip ».</param>
+public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Func<LauncherCommand, IReadOnlyList<PlanetItem>?>? contents = null,
+    Func<IReadOnlyList<PlanetItem>>? network = null)
 {
     public const int MaxRows = 7;
     private bool _visible, _inside;
@@ -37,8 +39,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         : Calculation is { } value ? Calculator.FormatForCopy(value)
         : _answers.Count > 0 ? _answers[_answerIndex].Value : null;
 
-    /// <summary>Vrai si <see cref="Answer"/> est un exemple de l'aide : Entrée l'essaie au lieu de le copier.</summary>
-    public bool IsExample => Answer is not null && Calculation is null && _answers[_answerIndex].IsExample;
+    /// <summary>Ce que la touche Entrée doit faire de <see cref="Answer"/>.</summary>
+    public ItemUse AnswerUse => Answer is not null && Calculation is null ? _answers[_answerIndex].Use : ItemUse.Copy;
 
     /// <summary>« 9 sur 14 » quand toutes les lignes ne tiennent pas à l'écran, sinon null.</summary>
     public string? Position
@@ -76,7 +78,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Query = query;
         Leave();
         Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
-        _answers = Calculation is null ? QuickAnswers.For(query) : [];
+        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : QuickAnswers.For(query);
         _answerIndex = 0;
         Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
