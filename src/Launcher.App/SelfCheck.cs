@@ -93,8 +93,8 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Type("erreur 32");
         Settle(window, "code d'erreur");
         Capture(window, "5-erreur");
-        window.Type(@"> Copy-Item C:\Users\moi\Documents\projet\rapport.docx \\srv01\partage\archives -Verbose");
-        for (var i = 0; i < 9; i++) window.PreviousWord();
+        window.Type(@"> Copy-Item C:\Users\moi\Documents\projet\rapport.docx \\srv01\partage\archives\2026 -Verbose; Get-ChildItem \\srv01\partage\archives -Recurse | Measure-Object -Property Length -Sum");
+        for (var i = 0; i < 20; i++) window.PreviousWord();
         Settle(window, "curseur au milieu d'une longue saisie");
         Capture(window, "5-curseur");
         window.Type(@"C:\Windows\Temp");
