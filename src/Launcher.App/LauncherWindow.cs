@@ -132,6 +132,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public void CaptureNow(byte[] pixels)
     {
         var moving = _moving;
+        _renderer?.WaitUntilReady(2000);
         DrawFrame(0, pixels);
         _moving = moving;
     }
@@ -161,6 +162,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             var created = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
 
             StartMotion();
+            _renderer.WaitUntilReady(1000);
             DrawFrame(FirstFrameMs);
             PInvoke.SetWindowPos(_window, default, area.X, area.Y, area.Width, area.Height, SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW);
             PInvoke.SetForegroundWindow(_window);
@@ -185,6 +187,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (_renderer is not { } renderer) return;
         _renderer = null;
         _mouseX = _mouseY = -1;
+        FinishFrame(renderer);
         PInvoke.ShowWindow(_window, SHOW_WINDOW_CMD.SW_HIDE);
         _text.Trim();
         renderer.Dispose();
@@ -192,6 +195,19 @@ internal sealed unsafe class LauncherWindow : IDisposable
         GC.Collect();
         var fluidity = double.IsFinite(_slowestRate) ? $"animation la plus lente {_slowestRate:0} images/s · " : "";
         AppFiles.Log($"Fermeture · {fluidity}mémoire privée {ProcessMeter.PrivateMegabytes():0.0} Mo · références graphiques restantes {LeakedReferences}");
+    }
+
+    private static void FinishFrame(Renderer renderer)
+    {
+        try
+        {
+            if (!renderer.Finish()) AppFiles.Log("La carte graphique n'a pas fini sa dernière image à temps.");
+        }
+        catch (Exception e)
+        {
+            // Carte graphique perdue : il n'y a plus rien à attendre, on libère quand même.
+            AppFiles.Log($"Dernière image abandonnée : {e.Message}");
+        }
     }
 
     /// <summary>Remplace la saisie, comme si elle venait du clavier.</summary>
@@ -236,10 +252,10 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         if (_renderer is not { } renderer) return;
         var ready = renderer.FrameReady;
-        // Le délai évite de rester bloqué si l'écran est éteint.
         var result = PInvoke.MsgWaitForMultipleObjectsEx(1, &ready, 100, QUEUE_STATUS_FLAGS.QS_ALLINPUT,
             MSG_WAIT_FOR_MULTIPLE_OBJECTS_EX_FLAGS.MWMO_INPUTAVAILABLE);
-        if ((uint)result == 1) return; // un message attend : il passe d'abord
+        // Sinon, un message attend et passe d'abord, ou l'écran est éteint et il n'y a rien à dessiner.
+        if (result != WAIT_EVENT.WAIT_OBJECT_0) return;
 
         try
         {

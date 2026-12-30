@@ -64,6 +64,40 @@ internal sealed unsafe class Renderer : IDisposable
     /// <summary>Références restantes sur le périphérique après libération. Doit valoir 0.</summary>
     public uint LeakedReferences { get; private set; }
 
+    /// <summary>Attend que Windows accepte une nouvelle image. Chaque image envoyée doit consommer exactement un signal.</summary>
+    public bool WaitUntilReady(uint milliseconds) => PInvoke.WaitForSingleObject(_frameReady, milliseconds) == WAIT_EVENT.WAIT_OBJECT_0;
+
+    /// <summary>
+    /// Attend la fin de l'image en cours. Obligatoire avant de cacher la fenêtre et de libérer : sinon le moteur graphique
+    /// attend un tampon que Windows ne rendra jamais, et le lanceur se fige.
+    /// </summary>
+    /// <returns>Faux si la carte graphique n'a pas répondu à temps.</returns>
+    public bool Finish()
+    {
+        const int timeoutMs = 2000;
+        if (!WaitUntilReady(timeoutMs)) return false;
+        ID3D11Query* query = null;
+        try
+        {
+            var description = new D3D11_QUERY_DESC { Query = D3D11_QUERY.D3D11_QUERY_EVENT };
+            _device->CreateQuery(&description, &query);
+            _context->End((ID3D11Asynchronous*)query);
+            BOOL done = false;
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            while (true)
+            {
+                _context->GetData((ID3D11Asynchronous*)query, &done, (uint)sizeof(BOOL), 0);
+                if (done) return true;
+                if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds > timeoutMs) return false;
+                Thread.Sleep(0);
+            }
+        }
+        finally
+        {
+            Com.Release(ref query);
+        }
+    }
+
     /// <summary>Dessine la scène, puis prépare la couche de texte. Le texte se dessine entre Begin et End.</summary>
     public void Begin(ReadOnlySpan<float> constants)
     {
@@ -117,10 +151,10 @@ internal sealed unsafe class Renderer : IDisposable
         Com.Release(ref _vertexShader);
         Com.Release(ref _target);
         Com.Release(ref _backBuffer);
+        if (_context != null) _context->Flush();
         if (!_frameReady.IsNull) PInvoke.CloseHandle(_frameReady);
         _frameReady = default;
         Com.Release(ref _swapChain);
-        if (_context != null) _context->Flush();
         Com.Release(ref _context);
         LeakedReferences = Com.Release(ref _device);
     }

@@ -9,7 +9,8 @@ namespace BlackOrbital.App;
 /// </summary>
 internal sealed class SelfCheck(string folder, bool software)
 {
-    private const int Openings = 8;
+    /// <summary>Temps d'ouverture avant fermeture. Couvre une fermeture à n'importe quel moment de l'animation.</summary>
+    private static readonly double[] OpenDurationsMs = [0, 10, 25, 50, 90, 130, 200, 300, 0, 40, 150, 260];
     private const double SettleTimeoutMs = 20_000, IdleMs = 2_000;
     private readonly long _start = System.Diagnostics.Stopwatch.GetTimestamp();
     private bool _failed;
@@ -81,18 +82,18 @@ internal sealed class SelfCheck(string folder, bool software)
         var firstClosed = ProcessMeter.PrivateMegabytes();
 
         var times = new List<double>();
-        for (var i = 0; i < Openings; i++)
+        foreach (var duration in OpenDurationsMs)
         {
             window.Open();
             if (!window.IsOpen) break;
             times.Add(window.LastOpenMs);
-            window.RunFor(300);
+            window.RunFor(duration);
             window.Close();
         }
-        Check(times.Count == Openings, $"La scène se rouvre {Openings} fois");
+        Check(times.Count == OpenDurationsMs.Length, $"La scène se rouvre {OpenDurationsMs.Length} fois, fermée en pleine animation");
         CheckClosed(window, "Tout est libéré après plusieurs ouvertures");
         var memory = ProcessMeter.PrivateMegabytes();
-        Check(memory < firstClosed + 8, $"La mémoire ne grossit pas : {firstClosed:0.0} Mo puis {memory:0.0} Mo après {Openings} ouvertures");
+        Check(memory < firstClosed + 8, $"La mémoire ne grossit pas : {firstClosed:0.0} Mo puis {memory:0.0} Mo après {OpenDurationsMs.Length} ouvertures");
         times.Sort();
         if (times.Count > 0) Note($"Ouverture : médiane {times[times.Count / 2]:0.0} ms, pire {times[^1]:0.0} ms (objectif du brief : moins de 50 ms)");
         Note($"Mémoire privée une fois fermé : {memory:0.0} Mo (objectif du brief : moins de 40 Mo)");
