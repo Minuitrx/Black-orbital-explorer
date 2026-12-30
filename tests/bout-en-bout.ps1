@@ -174,6 +174,13 @@ try {
     Verifier (Attendre { (Compter 'Menu Démarrer lu') -eq 1 }) 'Le menu Démarrer est lu'
     Verifier ((Compter 'Icône refusée') -eq 0) 'L''icône est près de l''horloge'
 
+    $ouvertures = Compter 'Ouverture '
+    $second = Start-Process $Executable -PassThru
+    Verifier (Attendre { (Compter 'Ouverture ') -eq $ouvertures + 1 }) 'Relancer l''exécutable ouvre la scène'
+    Verifier ($second.WaitForExit(5000)) 'Un seul lanceur reste ouvert'
+    Verifier (Attendre { [Natif]::GetForegroundWindow() -eq $fenetre } 5) 'La scène relancée a le clavier'
+    Appuyer $echap
+
     Valider '45*2.5'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '112,5' } 3) 'Entrée copie le résultat d''un calcul'
 
@@ -210,6 +217,18 @@ try {
     Valider 'clip'
     Appuyer $bas; Appuyer $entree
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Une flèche choisit le texte précédent'
+
+    # Entrée gardée enfoncée : Windows répète la touche sans la relâcher. La liste s'ouvre, rien n'est copié.
+    Set-Clipboard 'troisieme'; Start-Sleep -Milliseconds 300
+    Set-Clipboard 'premier'; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Saisir 'clip'
+    $fermetures = Compter 'Fermeture'
+    foreach ($i in 1..6) { [Natif]::keybd_event($entree, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+    [Natif]::keybd_event($entree, 0, 2, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 300
+    Verifier ((Compter 'Fermeture') -eq $fermetures -and [Natif]::IsWindowVisible($fenetre)) 'Garder Entrée enfoncée ne valide pas deux fois'
+    Appuyer $echap; Appuyer $echap; Start-Sleep -Milliseconds 300
 
     Valider 'mdp 20'
     Verifier (Attendre { (Get-Clipboard -Raw).Length -eq 20 } 3) 'Entrée copie un mot de passe de 20 caractères'
@@ -315,6 +334,14 @@ try {
     [Natif]::PostMessage($fenetre, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null
     Verifier (Attendre { $null -eq (DemarrageWindows) } 3) 'Le menu le désactive'
     Verifier (Test-Path (Join-Path $env:LOCALAPPDATA 'Black Orbital Explorer/usage.json')) 'L''usage est enregistré'
+
+    $barre = [Natif]::FindWindow('Shell_TrayWnd', [NullString]::Value)
+    Stop-Process -Name explorer -Force
+    $revenue = { $b = [Natif]::FindWindow('Shell_TrayWnd', [NullString]::Value); $b -ne [IntPtr]::Zero -and $b -ne $barre }
+    # Windows relance l'explorateur tout seul, sauf sur certaines machines de CI.
+    if (-not (Attendre $revenue 10)) { Start-Process explorer.exe; Attendre $revenue 20 | Out-Null }
+    Verifier (Attendre { (Compter 'icône et écoute remises') -ge 1 } 20) 'L''explorateur relancé, l''icône et l''écoute des fenêtres sont remises'
+    Start-Sleep -Seconds 2
 
     Valider 'risque'
     Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero } | Out-Null

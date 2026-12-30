@@ -24,10 +24,12 @@ if (settings.Warning is not null)
 using var single = new Mutex(true, @"Local\BlackOrbitalExplorer", out var first);
 if (!first)
 {
-    var answer = Say($"{AppInfo.Name} tourne déjà. Ouvre-le avec {settings.Hotkey.Label}.\n\nVeux-tu l'arrêter ?",
-        MESSAGEBOX_STYLE.MB_YESNO | MESSAGEBOX_STYLE.MB_ICONQUESTION);
-    if (answer == MESSAGEBOX_RESULT.IDYES)
-        PInvoke.PostMessage(PInvoke.FindWindow(LauncherWindow.ClassName, null), LauncherWindow.QuitMessage, default, default);
+    // Relancé alors qu'il tourne : la scène s'ouvre, comme pour n'importe quelle appli. Au démarrage de Windows, rien à faire.
+    if (args.Contains(StartupSetting.QuietOption)) return 0;
+    PInvoke.AllowSetForegroundWindow(LauncherWindow.AnyProcess);
+    var running = PInvoke.FindWindow(LauncherWindow.ClassName, null);
+    if (running.IsNull || !PInvoke.PostMessage(running, LauncherWindow.OpenMessage, default, default))
+        Say($"{AppInfo.Name} tourne déjà, mais ne répond pas.\n\nQuitte-le avec son icône près de l'horloge, puis relance.", MESSAGEBOX_STYLE.MB_ICONWARNING);
     return 0;
 }
 
