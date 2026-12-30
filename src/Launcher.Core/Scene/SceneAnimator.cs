@@ -14,6 +14,7 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     private const double TextFadeMs = 200;
     private const double StillGap = 0.0015;
     private const double SelectedSize = 0.9;
+    private const double ArrivalTurn = 1.4, ArrivalSize = 0.72;
 
     /// <summary>Position de la caméra, puis ses axes avant et haut.</summary>
     public static readonly (double X, double Y, double Z) Eye = (0, 2.1, 8.5), Forward, Up;
@@ -30,12 +31,14 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     private readonly double[] _rows = new double[SceneLayout.MaxRows];
     private readonly List<SceneBody> _bodies = new(MaxPlanets + 1);
     private readonly double[] _accent = new double[3];
-    private double _rotation = -1.4, _light, _dive, _focusX = double.NaN, _orbitText = 1, _horizonText;
+    private double _rotation = -ArrivalTurn, _light, _dive, _focusX = double.NaN, _orbitText = 1, _horizonText;
+    private readonly double[] _rowHover = new double[SceneLayout.MaxRows];
+    private readonly double[] _buttons = new double[3];
     private double _gap;
 
     private struct PlanetState
     {
-        public double Size, Dim, Hot, Slot;
+        public double Size, Dim, Hot, Slot, Hover;
     }
 
     public IReadOnlyList<LauncherCommand> Planets => _planets;
@@ -54,23 +57,38 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     public (float X, float Y) Center { get; private set; }
     public float Scale { get; private set; }
 
+    /// <summary>Ce qui se trouve sous la souris. L'éclairage suit en douceur au prochain <see cref="Advance"/>.</summary>
+    public SceneHit Hovered { get; set; }
+
+    /// <summary>De 0 à 1, à quel point un élément réagit à la souris.</summary>
+    public float HoverHeat(HitKind kind, int index = 0) => (float)(kind switch
+    {
+        HitKind.Planet => _states[index].Hover,
+        HitKind.Row => _rowHover[index],
+        HitKind.Launch or HitKind.Explore or HitKind.Back => _buttons[ButtonIndex(kind)],
+        _ => 0
+    });
+
     /// <summary>De 0 (ligne normale) à 1 (ligne choisie).</summary>
     public float RowHeat(int row) => (float)_rows[row];
 
-    /// <summary>Repart d'une scène noire, planètes déjà en place. À appeler à chaque ouverture.</summary>
+    /// <summary>Repart d'une scène noire. Les planètes finissent leur tour en arrivant. À appeler à chaque ouverture.</summary>
     public void Restart()
     {
         _light = _dive = _horizonText = 0;
         _orbitText = 1;
         _focusX = double.NaN;
         Array.Clear(_rows);
+        Array.Clear(_rowHover);
+        Array.Clear(_buttons);
+        Hovered = default;
         var selected = SelectedIndex();
-        _rotation = -selected * Math.Tau / Math.Max(1, _planets.Length) - 1.4;
+        _rotation = -selected * Math.Tau / Math.Max(1, _planets.Length) - ArrivalTurn;
         SetAccent(selected);
         for (var i = 0; i < _planets.Length; i++)
         {
             var on = i == selected;
-            _states[i] = new() { Size = on ? SelectedSize : OrbitSize(i), Dim = 1, Hot = on ? 1 : 0, Slot = SlotOf(i, selected) };
+            _states[i] = new() { Size = (on ? SelectedSize : OrbitSize(i)) * ArrivalSize, Dim = 1, Hot = on ? 1 : 0, Slot = SlotOf(i, selected) };
         }
     }
 
@@ -111,6 +129,8 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         Ease(ref _focusX, w / 2 + Math.Min(length * Math.Min(13, w * .02), w * .3), f, 60);
 
         for (var i = 0; i < _rows.Length; i++) Ease(ref _rows[i], i == session.SelectedRow ? 1 : 0, f);
+        for (var i = 0; i < _rowHover.Length; i++) Ease(ref _rowHover[i], Hovered == new SceneHit(HitKind.Row, i) ? 1 : 0, f);
+        for (var i = 0; i < _buttons.Length; i++) Ease(ref _buttons[i], ButtonIndex(Hovered.Kind) == i ? 1 : 0, f);
 
         Place(w, h, selected, f);
         return _gap > StillGap;
@@ -134,9 +154,10 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
             Ease(ref state.Dim, IsListed(i) ? 1 : .18, f);
             Ease(ref state.Hot, on ? 1 : 0, f);
             Ease(ref state.Slot, SlotOf(i, selected), f);
+            Ease(ref state.Hover, Hovered == new SceneHit(HitKind.Planet, i) ? 1 : 0, f);
 
             var angle = i * Math.Tau / _planets.Length + _rotation;
-            var orbit = Project(3 * Math.Sin(angle), 0, 3 * Math.Cos(angle), state.Size, scale, centerX, centerY);
+            var orbit = Project(3 * Math.Sin(angle), 0, 3 * Math.Cos(angle), state.Size * (1 + .07 * state.Hover * (1 - state.Hot)), scale, centerX, centerY);
             var slotX = state.Slot * w;
             var moonY = horizonY + bigRadius - Math.Sqrt(Math.Max(0, bigRadius * bigRadius - slotX * slotX)) - moon * .45;
             var landedRadius = moon * Math.Pow(bigRadius / moon, state.Hot);
@@ -149,12 +170,12 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
             var order = m < .25 ? -orbit.Depth : on ? 99 : -state.Hot;
             _bodies.Add(new(i, (float)Mix(orbit.X, landedX, m), (float)(top + radius), (float)radius, (float)(orbit.Depth - state.Size),
                 (float)state.Hot, (float)state.Dim, (float)glow, Rgb.Parse(_planets[i].Color), Rgb.Parse(_planets[i].Glow),
-                Math.Cos(angle) > 0, order));
+                Math.Cos(angle) > 0, (float)state.Hover, order));
         }
 
         var core = Project(0, 0, 0, .78, scale, centerX, centerY);
         _bodies.Add(new(CoreIndex, (float)core.X, (float)core.Y, (float)(core.Radius * (1 - m)), (float)core.Depth, 0, -1, 0,
-            default, default, false, m < .25 ? -core.Depth : -98));
+            default, default, false, 0, m < .25 ? -core.Depth : -98));
         _bodies.Sort(static (a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Index.CompareTo(b.Index));
     }
 
@@ -178,6 +199,8 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         foreach (var result in session.Results) if (result.Command == _planets[planet]) return true;
         return false;
     }
+
+    private static int ButtonIndex(HitKind kind) => kind switch { HitKind.Launch => 0, HitKind.Explore => 1, HitKind.Back => 2, _ => -1 };
 
     private double OrbitSize(int planet) => usage.PlanetSize(_planets[planet].Id);
 

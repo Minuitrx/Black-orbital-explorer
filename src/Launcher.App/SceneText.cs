@@ -26,7 +26,8 @@ internal static class SceneText
         {
             if (body.Index == SceneAnimator.CoreIndex || scene.Planets[body.Index] == session.SelectedPlanet) continue;
             var top = body.LabelBelow ? body.Y + body.Radius + 5 : body.Y - body.Radius - 24;
-            painter.Write(scene.Planets[body.Index].Key, TextStyle.Regular, 14, new(body.X - 80, top, 160, 19), TextAlign.Center, Label, opacity);
+            painter.Write(scene.Planets[body.Index].Key, TextStyle.Regular, 14, new(body.X - 80, top, 160, 19), TextAlign.Center,
+                Mix(Label, White, body.Hover), opacity);
         }
     }
 
@@ -64,11 +65,11 @@ internal static class SceneText
         painter.Write(selected.Description, TextStyle.Regular, SceneLayout.DescriptionSize, SceneLayout.Description(width, height),
             TextAlign.Center, Soft, opacity);
         var launch = SceneLayout.Launch(width, height);
-        painter.FillPill(launch, scene.Accent, opacity);
+        painter.FillPill(launch, Mix(scene.Accent, White, .3f * scene.HoverHeat(HitKind.Launch)), opacity);
         painter.Write("Lancer", TextStyle.Bold, 17, launch, TextAlign.Center, Black, opacity);
         var explore = SceneLayout.Explore(width, height);
         painter.FillPill(explore, Black, opacity);
-        painter.StrokePill(explore, Border, opacity);
+        painter.StrokePill(explore, Mix(Border, White, scene.HoverHeat(HitKind.Explore)), opacity);
         painter.Write("Explorer", TextStyle.Medium, 17, explore, TextAlign.Center, White, opacity);
     }
 
@@ -76,7 +77,8 @@ internal static class SceneText
     {
         var opacity = scene.HorizonTextOpacity;
         if (opacity <= 0) return;
-        painter.Write("Revenir en orbite", TextStyle.Regular, 16, SceneLayout.Back(width, height), TextAlign.Center, Soft, opacity);
+        painter.Write("Revenir en orbite", TextStyle.Regular, 16, SceneLayout.Back(width, height), TextAlign.Center,
+            Mix(Soft, White, scene.HoverHeat(HitKind.Back)), opacity);
         // Pendant le retour en orbite, les résultats sont déjà vides : il ne reste rien d'autre à écrire.
         if (session.Mode != SceneMode.Horizon) return;
 
@@ -90,7 +92,7 @@ internal static class SceneText
         else if (session.Rows.Count > 0)
         {
             for (var i = 0; i < session.Rows.Count; i++)
-                DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i), scene.RowHeat(i), opacity);
+                DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i), scene.RowHeat(i), scene.HoverHeat(HitKind.Row, i), opacity);
         }
         else if (session.Query.Trim().Length == 0 && session.Selected is { } inside)
         {
@@ -112,21 +114,21 @@ internal static class SceneText
         }
     }
 
-    private static void DrawRow(TextPainter painter, SceneRow content, RectF row, float heat, float opacity)
+    private static void DrawRow(TextPainter painter, SceneRow content, RectF row, float heat, float hover, float opacity)
     {
         const float pillWidth = 86, pillHeight = 38, descriptionHeight = 20;
         var size = SceneLayout.RowSmall + (SceneLayout.RowLarge - SceneLayout.RowSmall) * heat;
         float nameHeight = size * 1.2f, column = row.Width - (pillWidth + 16) * heat;
         var top = row.Y + (row.Height - nameHeight - (descriptionHeight + 3) * heat) / 2;
-        var ink = new Rgb(Mix(Idle.R, 1, heat), Mix(Idle.G, 1, heat), Mix(Idle.B, 1, heat));
+        var ink = Mix(Idle, White, Math.Max(heat, hover));
         painter.Write(content.Name, TextStyle.Medium, SceneLayout.RowLarge, new(row.X, top, column, nameHeight), TextAlign.Left, ink, opacity,
             size / SceneLayout.RowLarge, shorten: true);
         painter.Write(content.Description, TextStyle.Regular, 15, new(row.X, top + nameHeight + 3, column, descriptionHeight), TextAlign.Left, Soft,
             opacity * heat);
         var pill = new RectF(row.Right - pillWidth, row.Y + (row.Height - pillHeight) / 2, pillWidth, pillHeight);
-        painter.FillPill(pill, Rgb.Parse(content.Color), opacity * heat);
+        painter.FillPill(pill, Mix(Rgb.Parse(content.Color), White, .3f * hover), opacity * heat);
         painter.Write(content.Action, TextStyle.Bold, 15, pill, TextAlign.Center, Black, opacity * heat);
     }
 
-    private static float Mix(float a, float b, float t) => a + (b - a) * t;
+    private static Rgb Mix(Rgb a, Rgb b, float t) => new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
 }
