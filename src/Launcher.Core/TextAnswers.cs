@@ -22,7 +22,7 @@ public static partial class QuickAnswers
         if (!match.Success) return null;
         var text = match.Groups["text"].Value;
         // La saisie a une longueur maximale : un texte collé plus long est coupé, et son empreinte serait fausse sans qu'on le sache.
-        var cut = query.Length >= QueryEditor.MaxLength;
+        var cut = QueryEditor.IsFull(query);
         IReadOnlyList<PlanetItem>? rows = match.Groups["tool"].Value.ToLowerInvariant() switch
         {
             "uuid" or "guid" => text.Length == 0 ? Identifier() : null,

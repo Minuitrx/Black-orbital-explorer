@@ -31,6 +31,8 @@ public static partial class QuickAnswers
         Example("uuid", "Un identifiant aléatoire. « epoch » lit une date Unix"),
         Example("500 go en to", "Une taille, ou une base avec 0xff"),
         Example("> ipconfig /all", "Une commande, dans un terminal"),
+        Example("rdp srv01", "Une machine, avec « ssh », « ping », « tnc srv01 3389 »…"),
+        Example("%temp%", "Un emplacement, comme « C:\\Windows » ou « \\\\srv01\\partage »"),
         Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »"),
         Example("verrouiller", "Une action ou un réglage de Windows"),
         Example("github.com", "Une adresse, ou une recherche web")

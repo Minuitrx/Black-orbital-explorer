@@ -13,7 +13,8 @@ public sealed record LauncherCommand(
     string Glow = "#4A22E0",
     IReadOnlyList<string>? Details = null)
 {
-    public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:", TerminalPrefix = "run:";
+    public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:", TerminalPrefix = "run:",
+        PathPrefix = "path:", RemotePrefix = "rdp:";
 
     private readonly string? _verb;
 
@@ -39,12 +40,19 @@ public sealed record LauncherCommand(
     /// <summary>Vrai pour une ligne à lancer dans un terminal.</summary>
     public bool IsTerminal => Id.StartsWith(TerminalPrefix, StringComparison.Ordinal);
 
-    /// <summary>Vrai si la commande contient la saisie ou un titre de fenêtre : ne jamais l'écrire sur le disque.</summary>
-    public bool IsPrivate => IsWeb || IsWindow || IsTerminal;
+    /// <summary>Vrai pour un emplacement tapé, comme « C:\Windows ».</summary>
+    public bool IsPath => Id.StartsWith(PathPrefix, StringComparison.Ordinal);
 
-    /// <summary>« > ipconfig /all ». Null si la saisie n'est pas une ligne de commande.</summary>
+    /// <summary>Vrai pour un bureau à distance.</summary>
+    public bool IsRemote => Id.StartsWith(RemotePrefix, StringComparison.Ordinal);
+
+    /// <summary>Vrai si la commande contient la saisie ou un titre de fenêtre : ne jamais l'écrire sur le disque.</summary>
+    public bool IsPrivate => IsWeb || IsWindow || IsTerminal || IsPath || IsRemote;
+
+    /// <summary>« > ipconfig /all ». Null si la saisie n'est pas une ligne de commande, ou si elle a pu être coupée.</summary>
     public static LauncherCommand? ForTerminal(string query)
     {
+        if (QueryEditor.IsFull(query)) return null; // une commande coupée pourrait viser autre chose
         query = query.Trim();
         if (query.Length < 2 || query[0] != '>') return null;
         var line = query[1..].Trim();

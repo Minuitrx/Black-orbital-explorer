@@ -496,11 +496,11 @@ public class QuickAnswersTests
     public void Un_texte_coupe_par_la_saisie_est_signale(string tool)
     {
         var typed = new QueryEditor();
-        typed.Paste(tool + string.Concat(Enumerable.Repeat("YWFh", 60)));
+        typed.Paste(tool + string.Concat(Enumerable.Repeat("YWFh", 600)));
         var rows = QuickAnswers.For(typed.Text);
         Assert.NotEmpty(rows);
-        Assert.All(rows, r => Assert.Contains("coupé à 128", r.Description));
-        if (tool == "base64 ") Assert.Equal(new string('a', 90), rows[0].Value);
+        Assert.All(rows, r => Assert.Contains($"coupé à {QueryEditor.MaxLength}", r.Description));
+        if (tool == "base64 ") Assert.Equal(new string('a', 762), rows[0].Value);
         Assert.DoesNotContain(QuickAnswers.For(tool + "YWFh"), r => r.Description.Contains("coupé"));
     }
 
@@ -1057,6 +1057,121 @@ public class TerminalTests
     [InlineData(">  ")]
     [InlineData("a > b")]
     public void Sinon_c_est_une_recherche(string query) => Assert.Null(LauncherCommand.ForTerminal(query));
+}
+
+public class DirectCommandTests
+{
+    private static LauncherSession Session(string query, out CommandCatalog catalog, out UsageTracker usage)
+    {
+        usage = new UsageTracker(new FakeClock());
+        catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Ping Pong", "pp.lnk"), new("Ping srv01", "ps.lnk")])));
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type(query);
+        return session;
+    }
+
+    [Theory]
+    [InlineData(@"C:\Windows\Temp", @"C:\Windows\Temp")]
+    [InlineData("c:/Windows/Temp", @"c:\Windows\Temp")]
+    [InlineData("d:", @"d:\")]
+    [InlineData("\"C:\\Program Files (x86)\\Un dossier\"", @"C:\Program Files (x86)\Un dossier")]
+    [InlineData(@"\\srv01\partage$", @"\\srv01\partage$")]
+    [InlineData(@"\\srv01", @"\\srv01")]
+    [InlineData("%appdata%", "%appdata%")]
+    [InlineData(@"%ProgramFiles(x86)%\Steam", @"%ProgramFiles(x86)%\Steam")]
+    [InlineData(@"~\Downloads", @"%USERPROFILE%\Downloads")]
+    [InlineData("shell:startup", "shell:startup")]
+    public void Un_emplacement_s_ouvre_sans_laisser_de_trace(string typed, string target)
+    {
+        var session = Session(typed, out var catalog, out var usage);
+        Assert.Equal("Ouvrir", Assert.Single(session.Rows).Action);
+        Assert.Equal(new CommandAction.OpenPath(target), catalog.ActionOf(session.Launch()!));
+        Assert.True(usage.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("a:b")]
+    [InlineData("c")]
+    [InlineData(@"\seul")]
+    [InlineData("20% de 150")]
+    [InlineData("100%")]
+    [InlineData(@"C:\a|b")]
+    [InlineData("https://github.com")]
+    [InlineData("")]
+    public void Le_reste_n_est_pas_un_emplacement(string typed) => Assert.Null(DirectCommands.Path(typed));
+
+    [Theory]
+    [InlineData("ping srv02", "ping srv02")]
+    [InlineData("Ping 1.1.1.1", "ping 1.1.1.1")]
+    [InlineData("ssh root@10.0.0.5", "ssh root@10.0.0.5")]
+    [InlineData("ssh root@10.0.0.5:2222", "ssh root@10.0.0.5 -p 2222")]
+    [InlineData("ssh pve -p 22", "ssh pve -p 22")]
+    [InlineData("tnc srv-ad.lan 3389", "Test-NetConnection srv-ad.lan -Port 3389")]
+    [InlineData("tnc srv01", "Test-NetConnection srv01")]
+    [InlineData("nslookup github.com", "nslookup github.com")]
+    [InlineData("tracert 8.8.8.8", "tracert 8.8.8.8")]
+    public void Un_outil_reseau_part_dans_un_terminal(string typed, string line)
+    {
+        var session = Session(typed, out var catalog, out var usage);
+        Assert.Equal((line, "Exécuter"), (session.Rows[0].Name, session.Rows[0].Action));
+        Assert.Equal(new CommandAction.Terminal(line), catalog.ActionOf(session.Launch()!));
+        Assert.True(usage.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("rdp srv01", "srv01")]
+    [InlineData("rdp 192.168.1.20:3390", "192.168.1.20:3390")]
+    public void Rdp_ouvre_le_bureau_a_distance(string typed, string host)
+    {
+        var session = Session(typed, out var catalog, out var usage);
+        Assert.Equal("Connecter", session.Rows[0].Action);
+        Assert.Equal(new CommandAction.RemoteDesktop(host), catalog.ActionOf(session.Launch()!));
+        Assert.True(usage.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("ping -t")]
+    [InlineData("ssh -oProxyCommand=calc")]
+    [InlineData("ping srv01; calc")]
+    [InlineData("ping srv01 & calc")]
+    [InlineData("ping $(calc)")]
+    [InlineData("ping `calc`")]
+    [InlineData("rdp srv01 /admin")]
+    [InlineData("rdp bob@srv01")]
+    [InlineData("tnc srv01 70000")]
+    [InlineData("ping")]
+    public void Rien_d_autre_ne_se_glisse_dans_la_commande(string typed) => Assert.Null(DirectCommands.Machine(typed));
+
+    [Fact]
+    public void Une_appli_qui_porte_exactement_ce_nom_passe_avant()
+    {
+        Assert.Equal("app:ps.lnk", Session("ping srv01", out _, out _).Selected!.Id);
+        var session = Session("ping pong", out _, out _);
+        Assert.Equal("app:pp.lnk", session.Selected!.Id);
+    }
+
+    [Theory]
+    [InlineData("> Remove-Item C:\\Users\\")]
+    [InlineData("C:\\Users\\")]
+    [InlineData("https://exemple.fr/")]
+    public void Un_texte_trop_long_n_est_jamais_lance_coupe(string start)
+    {
+        foreach (var end in new[] { "a", "🚀" })
+        {
+            var editor = new QueryEditor();
+            editor.Paste(start + string.Concat(Enumerable.Repeat(end, 3000)));
+            Assert.True(QueryEditor.IsFull(editor.Text));
+            var session = Session(editor.Text, out _, out _);
+            Assert.Empty(session.Rows);
+            Assert.Null(session.Launch());
+        }
+        // En dessous, tout part en entier.
+        var line = "> echo " + new string('a', 900);
+        Assert.Equal(new CommandAction.Terminal(line[2..]), new CommandCatalog([]).ActionOf(Session(line, out _, out _).Launch()!));
+    }
 }
 
 public class OwnFileTests

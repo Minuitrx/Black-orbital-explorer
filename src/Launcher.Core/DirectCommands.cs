@@ -1,0 +1,56 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace BlackOrbital.Core;
+
+/// <summary>
+/// Saisies qui désignent directement un endroit ou une machine : « C:\Windows\Temp », « \\serveur\partage », « rdp srv01 », « ping 1.1.1.1 ».
+/// Rien n'est vérifié pendant la frappe : chercher un serveur enverrait des requêtes sur le réseau à chaque lettre.
+/// </summary>
+public static partial class DirectCommands
+{
+    private const string InTerminal = "Dans un terminal PowerShell";
+
+    /// <summary>Un emplacement de Windows, comme dans la fenêtre Exécuter. Null si la saisie n'en est pas un.</summary>
+    public static LauncherCommand? Path(string query)
+    {
+        if (QueryEditor.IsFull(query)) return null; // un chemin coupé désignerait autre chose
+        var path = query.Trim().Trim('"').Trim(); // « Copier en tant que chemin » ajoute des guillemets
+        if (path.StartsWith("~\\", StringComparison.Ordinal) || path.StartsWith("~/", StringComparison.Ordinal)) path = "%USERPROFILE%" + path[1..];
+        if (!PathText().IsMatch(path)) return null;
+        if (!path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) path = path.Replace('/', '\\');
+        if (path.Length == 2) path += '\\'; // « d: » seul ouvrirait le dernier dossier visité de ce disque
+        return new(LauncherCommand.PathPrefix + path, "", path, path.StartsWith(@"\\", StringComparison.Ordinal) ? "Sur le réseau" : "Sur ce PC");
+    }
+
+    /// <summary>Une connexion ou un test vers une machine. Null si la saisie n'en est pas un.</summary>
+    public static LauncherCommand? Machine(string query)
+    {
+        var match = MachineText().Match(query.Trim());
+        if (!match.Success) return null;
+        string tool = match.Groups["tool"].Value.ToLowerInvariant(), host = match.Groups["host"].Value, user = match.Groups["user"].Value;
+        var hasPort = match.Groups["port"].Success;
+        if (host.Length > 253 || hasPort && !IsPort(match.Groups["port"].Value) || user.Length > 0 && tool != "ssh") return null;
+        var port = match.Groups["port"].Value;
+        return tool switch
+        {
+            "rdp" => new(LauncherCommand.RemotePrefix + host + (hasPort ? $":{port}" : ""), "", $"Bureau à distance vers {host}", hasPort ? $"Port {port}" : "Avec l'outil de Windows")
+                { Verb = "Connecter" },
+            "ssh" => Terminal($"ssh {user}{host}{(hasPort ? $" -p {port}" : "")}"),
+            "tnc" => Terminal($"Test-NetConnection {host}{(hasPort ? $" -Port {port}" : "")}"),
+            _ => hasPort ? null : Terminal($"{tool} {host}")
+        };
+
+        static LauncherCommand Terminal(string line) => new(LauncherCommand.TerminalPrefix + line, "", line, InTerminal);
+        static bool IsPort(string text) => int.Parse(text, CultureInfo.InvariantCulture) is > 0 and <= 65535;
+    }
+
+    [GeneratedRegex(@"^([a-z]:([\\/][^<>|""?*]*)?|\\\\[^\\/<>|""?*]+([\\/][^<>|""?*]*)?|%[a-z_][a-z0-9_()]*%([\\/][^<>|""?*]*)?|shell:[a-z0-9 :{}-]+)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PathText();
+
+    // Lettres, chiffres, point, tiret et souligné seulement, jamais un tiret en tête : rien ici ne peut devenir une option ou une autre commande.
+    [GeneratedRegex(@"^(?<tool>rdp|ssh|ping|tracert|nslookup|tnc)\s+(?<user>[a-z0-9_][a-z0-9._-]*@)?(?<host>[a-z0-9_]([a-z0-9._-]*[a-z0-9_])?)((:|\s+(-p\s+)?)(?<port>\d{1,5}))?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MachineText();
+}

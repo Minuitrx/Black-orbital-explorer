@@ -18,6 +18,7 @@ public sealed partial class WebSearch(string template)
 
     public LauncherCommand? For(string query)
     {
+        if (QueryEditor.IsFull(query)) return null; // un très long texte collé n'est pas une recherche, et une adresse coupée ne mène à rien
         query = query.Trim();
         if (AddressOf(query) is { } address) return new(LauncherCommand.WebPrefix + address, "", $"Ouvrir {query}", "Dans ton navigateur");
         if (template.Length == 0 || query.Length < MinLength) return null;

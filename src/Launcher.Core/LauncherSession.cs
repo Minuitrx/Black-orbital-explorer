@@ -270,7 +270,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.Verb,
                 Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : "",
-                Match: r.Command.IsWeb || r.Command.IsTerminal ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
+                Match: r.Command is { IsPrivate: true, IsWindow: false } ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
             .ToList();
         SelectedRow = -1;
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
