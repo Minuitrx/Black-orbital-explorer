@@ -20,10 +20,10 @@ namespace BlackOrbital.App;
 internal sealed unsafe class LauncherWindow : IDisposable
 {
     public const string ClassName = "BlackOrbitalExplorer";
-    public const uint QuitMessage = PInvoke.WM_APP + 1;
+    public const uint QuitMessage = PInvoke.WM_APP + 1, OpenMessage = PInvoke.WM_APP + 5;
     private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3, StorageReadyMessage = PInvoke.WM_APP + 4;
     private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6, MenuVersion = 7;
-    private const uint AnyProcess = uint.MaxValue; // ASFW_ANY
+    public const uint AnyProcess = uint.MaxValue; // ASFW_ANY
     private const int HotkeyId = 1;
     private static readonly TimeSpan AppsLifetime = TimeSpan.FromMinutes(10);
     private const double FirstFrameMs = 16;
@@ -912,14 +912,18 @@ internal sealed unsafe class LauncherWindow : IDisposable
         }
         if (message == _taskbarMessage)
         {
-            // L'explorateur Windows a redémarré : l'icône est à remettre.
-            if (!_isolated) ShowTray();
+            // L'explorateur Windows a redémarré : l'icône est à remettre. L'écoute des fenêtres aussi, par prudence : la veille en jeu en dépend.
+            if (_isolated) return true;
+            PInvoke.DeregisterShellHookWindow(_window);
+            AppFiles.Log(PInvoke.RegisterShellHookWindow(_window) ? "Barre des tâches relancée : icône et écoute remises." : "Barre des tâches relancée : écoute des fenêtres refusée.");
+            ShowTray();
+            CheckGames();
             return true;
         }
         switch (message)
         {
             case PInvoke.WM_CLIPBOARDUPDATE:
-                if (!_asleep && _clipboard.Read() is { } copied) _history.Add(copied);
+                if (!_asleep && _clipboard.Read(_history.MaxLength) is { } copied) _history.Add(copied);
                 return true;
             case AppsReadyMessage:
                 // Lecture coupée par un jeu : elle est à refaire dès la prochaine ouverture.
@@ -944,6 +948,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 if (IsOpen) Close();
                 else Open();
                 return true;
+            case OpenMessage: // l'exécutable vient d'être relancé
+                Open();
+                return true;
             case QuitMessage:
                 PInvoke.PostQuitMessage(0);
                 return true;
@@ -964,6 +971,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (!IsOpen) return false;
         switch (message)
         {
+            case PInvoke.WM_KEYDOWN when (VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_RETURN && (lParam & 1 << 30) != 0:
+                // Entrée gardée enfoncée : ce qui vient de s'ouvrir ne doit pas être validé dans la foulée.
+                return true;
             case PInvoke.WM_KEYDOWN:
                 KeyDown((VIRTUAL_KEY)wParam);
                 return true;

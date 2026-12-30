@@ -42,7 +42,7 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | `Échap` | Revient en orbite, puis ferme |
 | `F3` | Affiche les mesures |
 
-L'icône près de l'horloge ouvre la scène d'un clic. Un clic droit donne les fichiers à modifier, le démarrage avec Windows (désactivé d'origine) et `Quitter`.
+L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.exe` l'ouvre aussi. Un clic droit donne les fichiers à modifier, le démarrage avec Windows (désactivé d'origine) et `Quitter`.
 
 ## Ce qu'on peut taper
 
