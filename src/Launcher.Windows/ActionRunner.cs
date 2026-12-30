@@ -156,8 +156,20 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
     private static BOOL Collect(HWND window, LPARAM state)
     {
-        if (PInvoke.IsWindowVisible(window)) ((List<nint>)GCHandle.FromIntPtr(state.Value).Target!).Add((nint)window.Value);
+        if (PInvoke.IsWindowVisible(window) && IsOnTaskbar(window)) ((List<nint>)GCHandle.FromIntPtr(state.Value).Target!).Add((nint)window.Value);
         return true;
+    }
+
+    /// <summary>
+    /// Vrai pour une fenêtre qui a son bouton dans la barre des tâches. Le bureau et la barre elle-même appartiennent aussi à
+    /// l'explorateur : leur demander de se fermer proposerait d'éteindre le PC.
+    /// </summary>
+    private static bool IsOnTaskbar(HWND window)
+    {
+        if (window == PInvoke.GetShellWindow()) return false;
+        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        if (style.HasFlag(WINDOW_EX_STYLE.WS_EX_APPWINDOW)) return true;
+        return !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW) && PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_OWNER).IsNull;
     }
 
     private static void Start(string target, string? arguments = null, string? folder = null)
