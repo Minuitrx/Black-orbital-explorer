@@ -72,6 +72,17 @@ public class CatalogTests
     }
 
     [Fact]
+    public void Le_bouton_dit_ce_qu_il_fait()
+    {
+        var catalog = new CommandCatalog([Named("dev", new OpenStep("wt"))]);
+        Assert.Equal(["Configurer", "Lancer", "Lancer", "Configurer", "Ouvrir", "Ouvrir", "Configurer"], catalog.Planets.Select(p => p.Verb));
+        Assert.Equal("Exécuter", LauncherCommand.ForTerminal("> ipconfig")!.Verb);
+        Assert.Equal("Afficher", LauncherCommand.ForWindow(1, "Notes", "notepad").Verb);
+        Assert.Equal("Ouvrir", catalog.Extras.First(e => e.Key == "lock").Verb);
+        Assert.Equal("Lancer", new LauncherCommand(LauncherCommand.AppPrefix + "x", "", "Spotify").Verb);
+    }
+
+    [Fact]
     public void Le_menu_Demarrer_est_nettoye()
     {
         var apps = AppCatalog.Build([

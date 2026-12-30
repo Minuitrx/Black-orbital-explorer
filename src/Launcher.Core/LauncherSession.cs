@@ -255,7 +255,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         }
         Rows = Results.Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
-                r.Command.IsWindow ? "Afficher" : r.Command.IsTerminal ? "Exécuter" : r.Command.IsLeaf && !r.Command.IsApp ? "Ouvrir" : "Lancer",
+                r.Command.Verb,
                 Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : "",
                 Match: r.Command.IsWeb || r.Command.IsTerminal ? default : FuzzyMatcher.Find(Query, r.Command.Name)))
             .ToList();

@@ -71,9 +71,9 @@ public sealed class CommandCatalog
             var command = planet.Key switch
             {
                 "val" => planet with { Description = "Lance le jeu par son raccourci Riot", Details = ["Le lanceur s’endort dès que le jeu s’ouvre"] },
-                ClipboardKey => planet with { Details = ["Rien de copié pour l’instant"] },
-                "clean" => planet with { Description = "Montre ce qui remplit ton disque" },
-                _ => planet with { Description = Missing }
+                ClipboardKey => planet with { Verb = "Ouvrir", Details = ["Rien de copié pour l’instant"] },
+                "clean" => planet with { Verb = "Ouvrir", Description = "Montre ce qui remplit ton disque" },
+                _ => planet with { Verb = "Configurer", Description = Missing, Details = ["Entrée ouvre le fichier où ajouter ses étapes"] }
             };
             _actions[command.Id] = fixedAction ?? (planet.Key == "clean" ? new CommandAction.Storage() : new CommandAction.NotConfigured());
             planets.Add(command);
