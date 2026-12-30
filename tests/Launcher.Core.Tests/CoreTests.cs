@@ -18,6 +18,17 @@ public class CalculatorTests
     [InlineData("(2+3)*-4", "-20")]
     [InlineData("10/4", "2.5")]
     [InlineData("8-3-2", "3")]
+    [InlineData("20% de 150", "30")]
+    [InlineData("150+20%", "180")]
+    [InlineData("150 - 20%", "120")]
+    [InlineData("100+10%+10%", "121")]
+    [InlineData("50%*8", "4")]
+    [InlineData("10+50%*4", "12")]
+    [InlineData("(10+20%)+1", "13")]
+    [InlineData("2^10", "1024")]
+    [InlineData("-2^2", "-4")]
+    [InlineData("2^-1", "0.5")]
+    [InlineData("2^3^2", "512")]
     public void Calcule(string input, string expected)
     {
         Assert.True(Calculator.TryEvaluate(input, out var value));
@@ -33,6 +44,12 @@ public class CalculatorTests
     [InlineData("(1+2")]
     [InlineData("1+")]
     [InlineData("1.2.3+1")]
+    [InlineData("20%")]
+    [InlineData("%5+1")]
+    [InlineData("2^0.5")]
+    [InlineData("9^999")]
+    [InlineData("0^-1")]
+    [InlineData("2^99999999")]
     [InlineData("9999999999999999999999999999*99")]
     public void Refuse(string input) => Assert.False(Calculator.TryEvaluate(input, out _));
 

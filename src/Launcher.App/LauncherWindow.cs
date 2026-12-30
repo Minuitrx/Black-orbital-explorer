@@ -53,6 +53,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private IReadOnlyList<LauncherCommand> _apps = [];
     private volatile IReadOnlyList<LauncherCommand>? _freshApps;
     private DateTime _scenariosDate;
+    private bool _commandsStale;
     private long _appsRead;
     private bool _readingApps;
     private string? _notice, _settingsNotice;
@@ -189,7 +190,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         try
         {
             var area = PlaceWindow();
-            if (!_isolated && AppFiles.ScenariosChangedAt() != _scenariosDate) LoadCommands();
+            if (!_isolated && (_commandsStale || AppFiles.ScenariosChangedAt() != _scenariosDate)) LoadCommands();
             _reducedMotion = !ForceAnimations && !AnimationsEnabled();
             _session.Show();
             _editor.Clear();
@@ -383,7 +384,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _asleep = true;
             Close();
             ReleaseHotkey();
-            if (changed is not null) _settings = changed;
+            if (changed is not null) (_settings, _commandsStale) = (changed, true);
             if (fell) ApplyRest();
             return;
         }
@@ -416,6 +417,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         var previous = _settings.Hotkey;
         _settings = next;
+        _commandsStale = true;
         if (next.Hotkey == previous) return;
         ReleaseHotkey();
         _hotkeyActive = TakeHotkey(next.Hotkey);
@@ -450,9 +452,10 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (!_isolated) _scenariosDate = AppFiles.ScenariosChangedAt();
         foreach (var error in loaded.Errors) AppFiles.Log(error);
         _notice = loaded.Errors.Count == 0 ? null : string.Join(" · ", loaded.Errors);
+        _commandsStale = false;
         var catalog = new CommandCatalog(loaded.Scenarios);
         _catalog = catalog;
-        _engine = new(catalog.Planets, _usage, catalog.Extras);
+        _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search));
         _engine.SetApps(_apps);
         _session = new(_engine, _usage, c => catalog.ActionOf(c) is CommandAction.CopyItem ? _history.Items : null);
         _scene = new(_session, _usage);
@@ -549,6 +552,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 break;
             case CommandAction.Open open:
                 _runner.Open(command.Name, open.Target);
+                break;
+            case CommandAction.Browse web:
+                _runner.Browse(web.Address);
+                break;
+            case CommandAction.Power power:
+                _runner.Power(command.Name, power.Action);
                 break;
             case CommandAction.RunScenario run:
                 _runner.RunScenario(run.Scenario);

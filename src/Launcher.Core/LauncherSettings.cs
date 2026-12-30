@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace BlackOrbital.Core;
 
 /// <summary>Réglages lus au démarrage, puis à chaque changement du fichier. Les jeux ajoutés complètent la liste d'origine : Valorant ne peut pas en être retiré.</summary>
-public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games, string? Warning)
+public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games, string? Warning, string Search = WebSearch.DefaultTemplate)
 {
     public const string DefaultJson = """
         {
@@ -12,7 +12,10 @@ public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games
           "raccourci": "Alt+Espace",
 
           // Noms de processus des autres jeux qui doivent mettre le lanceur en veille. Valorant y est toujours.
-          "jeux": []
+          "jeux": [],
+
+          // Moteur de recherche, {0} est remplacé par ce que tu tapes. "" pour ne jamais proposer le web.
+          "recherche": "https://www.google.com/search?q={0}"
         }
         """;
 
@@ -31,10 +34,12 @@ public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games
         }
 
         var games = GameGuard.Defaults.Concat((file?.Jeux ?? []).Where(g => !string.IsNullOrWhiteSpace(g)).Select(g => g!)).ToList();
-        if (file?.Raccourci is null) return new(Hotkey.Default, games, null);
+        var search = file?.Recherche?.Trim() ?? WebSearch.DefaultTemplate;
+        if (!WebSearch.IsValid(search)) return new(Hotkey.Default, games, "« recherche » doit commencer par https:// et contenir {0}.");
+        if (file?.Raccourci is null) return new(Hotkey.Default, games, null, search);
         return Hotkey.TryParse(file.Raccourci, out var hotkey)
-            ? new(hotkey, games, null)
-            : new(Hotkey.Default, games, $"Raccourci « {file.Raccourci} » incompris.");
+            ? new(hotkey, games, null, search)
+            : new(Hotkey.Default, games, $"Raccourci « {file.Raccourci} » incompris.", search);
     }
 
     /// <summary>
@@ -44,11 +49,11 @@ public sealed record LauncherSettings(Hotkey Hotkey, IReadOnlyList<string> Games
     public LauncherSettings Update(string json)
     {
         var next = Parse(json);
-        return next.Warning is null ? next : next with { Hotkey = Hotkey, Games = Games.Union(next.Games, StringComparer.OrdinalIgnoreCase).ToList() };
+        return next.Warning is null ? next : next with { Hotkey = Hotkey, Search = Search, Games = Games.Union(next.Games, StringComparer.OrdinalIgnoreCase).ToList() };
     }
 }
 
-internal sealed record SettingsFile(string? Raccourci, List<string?>? Jeux);
+internal sealed record SettingsFile(string? Raccourci, List<string?>? Jeux, string? Recherche);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
 [JsonSerializable(typeof(SettingsFile))]

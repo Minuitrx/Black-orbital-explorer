@@ -48,3 +48,5 @@ GetShellWindow
 GetWindow
 GetWindowLong
 WINDOW_EX_STYLE
+LockWorkStation
+SetSuspendState

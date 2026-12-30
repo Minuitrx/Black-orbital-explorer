@@ -13,8 +13,14 @@ public sealed record LauncherCommand(
     string Glow = "#4A22E0",
     IReadOnlyList<string>? Details = null)
 {
-    public const string AppPrefix = "app:";
+    public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:";
 
-    /// <summary>Vrai pour une appli du menu Démarrer : elle n'a pas de planète à elle.</summary>
+    /// <summary>Vrai pour une appli du menu Démarrer.</summary>
     public bool IsApp => Id.StartsWith(AppPrefix, StringComparison.Ordinal);
+
+    /// <summary>Vrai pour une adresse ou une recherche web. Elle contient la saisie : ne jamais l'écrire sur le disque.</summary>
+    public bool IsWeb => Id.StartsWith(WebPrefix, StringComparison.Ordinal);
+
+    /// <summary>Vrai pour une commande sans planète : rien à explorer, et la couleur de la planète choisie.</summary>
+    public bool IsLeaf => IsApp || IsWeb || Id.StartsWith(SystemPrefix, StringComparison.Ordinal);
 }
