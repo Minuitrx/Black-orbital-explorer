@@ -715,6 +715,8 @@ public class ClipboardSearchTests
     [Theory]
     [InlineData("--launch-product=valorant --launch-patchline=live", true)]
     [InlineData("/c \"C:\\Riot Games\\VALORANT.exe\"", true)]
+    [InlineData("&{valorant}", true)]
+    [InlineData("a|VALORANT-Win64-Shipping.exe", true)]
     [InlineData("C:\\Projets\\Metacraft", false)]
     [InlineData("", false)]
     public void Des_arguments_ne_lancent_pas_un_jeu(string arguments, bool refused) =>

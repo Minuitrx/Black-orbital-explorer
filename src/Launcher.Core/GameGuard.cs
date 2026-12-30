@@ -14,7 +14,8 @@ public sealed class GameGuard(IEnumerable<string> gameProcesses)
 
     /// <summary>Vrai si une ligne d'arguments nomme un jeu, comme « --launch-product=valorant ».</summary>
     public bool Mentions(string arguments) =>
-        arguments.Split([' ', '"', '\'', '=', '\\', '/', ',', ';'], StringSplitOptions.RemoveEmptyEntries).Any(word => _games.Contains(Clean(word)));
+        new string(arguments.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(word => _games.Contains(Clean(word)));
 
     private static string Clean(string name)
     {

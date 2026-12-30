@@ -231,6 +231,14 @@ try {
     Verifier (Attendre { Test-Path "$traces/args.txt" }) 'Un scénario donne des arguments à une appli'
     Verifier (Attendre { (Compter 'Ouverture refusée') -eq 1 } 5) 'Un argument qui nomme un jeu est refusé'
 
+    # AltGr relâche son Ctrl avant son Alt. Le lanceur ne doit pas croire Ctrl encore enfoncé.
+    OuvrirScene | Out-Null
+    Saisir 'zyglon'
+    foreach ($geste in @(@(0x11, 0), @($alt, 0), @(0x11, 2), @($alt, 2))) { [Natif]::keybd_event($geste[0], 0, $geste[1], [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 }
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Action terminée : zyglonote') -eq 1 }) "Après AltGr, Entrée ouvre le fichier et pas son dossier"
+    Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*zyglonote*' | Stop-Process -Force
+
     $dossierOuvert = { [Natif]::FindWindow('CabinetWClass', [NullString]::Value) -ne [IntPtr]::Zero }
     OuvrirScene | Out-Null
     Saisir 'zyglon'

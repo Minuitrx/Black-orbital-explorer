@@ -91,6 +91,7 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         if (games.MentionsGame(line))
         {
             log("Commande refusée : elle nomme un jeu, qui passe par son raccourci officiel.");
+            OnShellThread(() => Tell("Cette commande nomme un jeu de ta liste.\n\nLe lanceur n'agit jamais sur un jeu : il passe seulement par son raccourci officiel."), log);
             return;
         }
         var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
@@ -247,5 +248,4 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
         var error = Marshal.GetLastPInvokeError();
         if (error != Cancelled) throw new Win32Exception(error, $"{new Win32Exception(error).Message}\n{target}");
     }
-
-    }
+}

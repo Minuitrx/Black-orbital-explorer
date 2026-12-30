@@ -60,6 +60,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private string? _notice, _settingsNotice;
     private CancellationTokenSource? _storageScan;
     private volatile IReadOnlyList<PlanetItem>? _storage;
+    private readonly Lock _storageGate = new();
 
     private Renderer? _renderer;
     private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
@@ -515,8 +516,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 foreach (var report in StorageProbe.Measure(scan.Token))
                 {
                     var items = report.ToItems();
-                    scan.Token.ThrowIfCancellationRequested();
-                    _storage = items;
+                    lock (_storageGate)
+                    {
+                        // Sous le même verrou que l'oubli : un résultat ne peut pas arriver après la fermeture.
+                        scan.Token.ThrowIfCancellationRequested();
+                        _storage = items;
+                    }
                     AppFiles.Log($"{(report.Programs is null ? "Dossier personnel mesuré" : "Disque mesuré")} en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
                     PInvoke.PostMessage(window, StorageReadyMessage, default, default);
                 }
@@ -530,8 +535,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void ForgetStorage()
     {
-        _storageScan?.Cancel();
-        (_storageScan, _storage) = (null, null);
+        lock (_storageGate)
+        {
+            _storageScan?.Cancel();
+            (_storageScan, _storage) = (null, null);
+        }
     }
 
     /// <summary>Relit le menu Démarrer en arrière-plan, au plus toutes les dix minutes et seulement quand la scène s'ouvre.</summary>
@@ -950,6 +958,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 KeyDown((VIRTUAL_KEY)wParam);
                 return true;
             case PInvoke.WM_KEYUP:
+            case PInvoke.WM_SYSKEYUP: // AltGr, sur un clavier français, est un Ctrl et un Alt : le Ctrl peut être relâché sous cette forme
                 // Suivies par les messages de notre fenêtre : l'état du clavier n'est jamais demandé à Windows.
                 if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_CONTROL) _control = false;
                 if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_SHIFT) _shift = false;
