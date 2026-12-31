@@ -3,8 +3,8 @@ using System.Globalization;
 namespace BlackOrbital.Core;
 
 /// <summary>
-/// Les commandes PowerShell du métier, trouvées avec des mots simples : « débloquer un compte ad », « commande partage ». Entrée copie la commande,
-/// jamais ne la lance : les mots en capitales, comme NOM ou SERVEUR, sont à remplacer d'abord.
+/// Les commandes du métier, Windows, Linux et Cisco, trouvées avec des mots simples : « débloquer un compte ad », « commande partage », « services linux ».
+/// Entrée copie la commande, jamais ne la lance : les mots en capitales, comme NOM ou SERVEUR, sont à remplacer d'abord.
 /// </summary>
 public static class Recipes
 {
@@ -15,7 +15,7 @@ public static class Recipes
 
     private const string Ad = "Module Active Directory", Admin = "En administrateur";
 
-    private static readonly Recipe[] s_recipes =
+    private static readonly Recipe[] s_windows =
     [
         // Active Directory
         new("Débloquer un compte AD", "deverrouiller utilisateur unlock active directory", Ad, "Unlock-ADAccount NOM"),
@@ -72,14 +72,66 @@ public static class Recipes
         new("Autoriser les scripts PowerShell", "execution policy bloque desactive ps1", "Pour ton compte seulement", "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser")
     ];
 
+    private static readonly Recipe[] s_linux =
+    [
+        new("Adresses IP sous Linux", "reseau carte interface voir", "", "ip -br a"),
+        new("Passerelle et routes sous Linux", "reseau route voir table", "", "ip route"),
+        new("Ports à l'écoute sous Linux", "ouvert liste tcp udp ss netstat", "", "sudo ss -tulpn"),
+        new("État d'un service Linux", "voir statut status systemctl systemd demarre", "", "systemctl status NOM"),
+        new("Redémarrer un service Linux", "relancer systemctl systemd", "", "sudo systemctl restart NOM"),
+        new("Lancer un service Linux au démarrage", "activer demarrer enable systemctl systemd", "Et tout de suite", "sudo systemctl enable --now NOM"),
+        new("Services Linux en échec", "liste plante erreur failed systemctl systemd", "", "systemctl --failed"),
+        new("Journal d'un service Linux", "log logs erreur voir journalctl systemd", "", "sudo journalctl -u NOM --since '1 hour ago'"),
+        new("Journal Linux en direct", "log logs suivre temps reel journalctl", "Ctrl + C pour arrêter", "sudo journalctl -f"),
+        new("Espace disque sous Linux", "place libre reste df", "", "df -h"),
+        new("Ce qui remplit un disque Linux", "taille dossier poids place espace du", "", "sudo du -xh --max-depth=1 / | sort -h"),
+        new("Gros fichiers sous Linux", "trouver taille lourd find go", "Plus de 1 Go", "sudo find / -xdev -type f -size +1G -exec ls -lh {} +"),
+        new("Chercher un texte dans des fichiers Linux", "trouver mot dossier grep", "", "grep -rn 'TEXTE' DOSSIER"),
+        new("Mettre à jour Debian ou Ubuntu", "linux mise maj apt paquet update upgrade", "", "sudo apt update && sudo apt upgrade"),
+        new("Version de Linux", "distribution debian ubuntu quelle", "", "cat /etc/os-release"),
+        new("Créer un utilisateur Linux", "ajouter nouveau compte adduser", "Debian et Ubuntu", "sudo adduser NOM"),
+        new("Donner sudo à un utilisateur Linux", "administrateur admin root droit ajouter groupe", "À la prochaine connexion", "sudo usermod -aG sudo NOM"),
+        new("Changer le propriétaire d'un dossier Linux", "droit permission chown fichier", "Sous-dossiers compris", "sudo chown -R NOM:GROUPE DOSSIER"),
+        new("Ouvrir un port du pare-feu Linux", "autoriser regle firewall parefeu ufw", "ufw", "sudo ufw allow 443/tcp"),
+        new("Créer une clé SSH", "linux generer cle publique keygen", "", "ssh-keygen -t ed25519"),
+        new("Installer une clé SSH sur un serveur", "linux copier cle envoyer deposer", "", "ssh-copy-id NOM@SERVEUR"),
+        new("Copier un fichier par SSH", "linux envoyer transferer scp serveur", "", "scp FICHIER NOM@SERVEUR:/DOSSIER/"),
+        new("Monter un partage Windows sous Linux", "smb cifs reseau connecter", "Paquet cifs-utils", "sudo mount -t cifs //SERVEUR/PARTAGE /mnt -o username=NOM"),
+        new("Créer une archive tar.gz", "linux compresser zipper dossier", "", "tar -czf ARCHIVE.tar.gz DOSSIER"),
+        new("Extraire une archive tar.gz", "linux decompresser ouvrir dezipper", "", "tar -xzf ARCHIVE.tar.gz"),
+        new("Tâches planifiées sous Linux", "cron crontab programmer automatique", "« cron */5 * * * * » ici lit une ligne", "crontab -e")
+    ];
+
+    private static readonly Recipe[] s_cisco =
+    [
+        new("État des ports Cisco", "interface switch routeur ip voir brief", "", "show ip interface brief"),
+        new("Liste des VLAN Cisco", "voir switch port", "", "show vlan brief"),
+        new("Trunks Cisco", "voir switch port vlan liste", "", "show interfaces trunk"),
+        new("Table MAC d'un switch Cisco", "adresse trouver port machine", "", "show mac address-table"),
+        new("Voisins d'un switch Cisco", "cdp equipement branche routeur", "", "show cdp neighbors detail"),
+        new("Table de routage Cisco", "route routeur voir", "", "show ip route"),
+        new("Baux DHCP d'un routeur Cisco", "bail voir liste adresse", "", "show ip dhcp binding"),
+        new("Voir la configuration Cisco", "config switch routeur running afficher", "", "show running-config"),
+        new("Enregistrer la configuration Cisco", "config switch routeur sauvegarder write startup", "Sinon elle est perdue au redémarrage", "copy running-config startup-config"),
+        new("Créer un VLAN Cisco", "ajouter switch nouveau", "", "configure terminal\nvlan 10\nname NOM\nend"),
+        new("Mettre un port Cisco dans un VLAN", "access switch interface configurer", "", "configure terminal\ninterface gigabitEthernet 0/1\nswitchport mode access\nswitchport access vlan 10\nend"),
+        new("Mettre un port Cisco en trunk", "switch interface vlan configurer", "", "configure terminal\ninterface gigabitEthernet 0/1\nswitchport mode trunk\nswitchport trunk allowed vlan 10,20\nend"),
+        new("Donner une adresse IP à une interface Cisco", "routeur configurer mettre port", "", "configure terminal\ninterface gigabitEthernet 0/0\nip address 192.168.1.1 255.255.255.0\nno shutdown\nend"),
+        new("Route par défaut Cisco", "routeur statique ajouter passerelle", "", "configure terminal\nip route 0.0.0.0 0.0.0.0 192.168.1.254\nend"),
+        new("Ports Cisco coupés par sécurité", "err disabled errdisable switch bloque", "Un shutdown puis un no shutdown les relance", "show interfaces status err-disabled")
+    ];
+
     // Mots qui ne disent pas quelle commande.
     private static readonly HashSet<string> s_small =
         ["un", "une", "le", "la", "les", "l", "d", "de", "du", "des", "mon", "ma", "mes", "sur", "dans", "a", "au", "aux", "en", "je", "pour", "faire", "fait", "on", "est", "avec", "qui", "et", "par"];
 
-    private static readonly (Recipe Recipe, HashSet<string> Words)[] s_known = [.. s_recipes.Select(r => (r, Split($"{r.Title} {r.Words}").Select(Stem).ToHashSet()))];
+    private static readonly (Recipe Recipe, HashSet<string> Words)[] s_known = [.. s_windows.Concat(s_linux).Concat(s_cisco).Select(r => (r, Split($"{r.Title} {r.Words}").Select(Stem).ToHashSet()))];
 
-    /// <summary>Toutes les commandes, pour les vérifier.</summary>
-    public static IEnumerable<string> Commands => s_recipes.Select(r => r.Command);
+    /// <summary>Les commandes PowerShell, pour les vérifier.</summary>
+    public static IEnumerable<string> Commands => s_windows.Select(r => r.Command);
+
+    /// <summary>Les commandes Linux, pour les vérifier.</summary>
+    public static IEnumerable<string> LinuxCommands => s_linux.Select(r => r.Command);
 
     /// <summary>
     /// Les commandes qui répondent à tous les mots. « commande … » et « comment … » acceptent un seul mot, même commencé. Sans eux, il faut au moins
@@ -100,7 +152,7 @@ public static class Recipes
         // Le titre qui reprend le plus de mots de la demande passe devant.
         var found = s_known.Where(k => stems.All(s => k.Words.Contains(s) || asked && s.Length > 1 && k.Words.Any(w => w.StartsWith(s, StringComparison.Ordinal))))
             .OrderByDescending(k => Split(k.Recipe.Title).Select(Stem).Count(stems.Contains)).Select(k => ToItem(k.Recipe, port)).ToList();
-        return found.Count > 0 && (port is null || found.Any(f => f.Value.Contains($"-LocalPort {port}", StringComparison.Ordinal))) ? found : null;
+        return found.Count > 0 && (port is null || found.Any(f => f.Value.Contains($"-LocalPort {port}", StringComparison.Ordinal) || f.Value.Contains($"allow {port}/", StringComparison.Ordinal))) ? found : null;
     }
 
     private static string[] Split(string text) => FuzzyMatcher.Normalize(text).Split([' ', '\'', '’', '-', '?', '.', ',', '/'], StringSplitOptions.RemoveEmptyEntries);
@@ -114,6 +166,7 @@ public static class Recipes
     }
 
     // La commande s'affiche en entier sous la liste, et Entrée la copie.
-    private static PlanetItem ToItem(Recipe recipe, string? port) => new(recipe.Title, recipe.Note.Length > 0 ? recipe.Note : "Commande PowerShell", "Copier",
-        port is null ? recipe.Command : recipe.Command.Replace("-LocalPort 443", $"-LocalPort {port}", StringComparison.Ordinal).Replace("-LocalPort 8080", $"-LocalPort {port}", StringComparison.Ordinal));
+    private static PlanetItem ToItem(Recipe recipe, string? port) => new(recipe.Title,
+        recipe.Note.Length > 0 ? recipe.Note : s_linux.Contains(recipe) ? "Commande Linux" : s_cisco.Contains(recipe) ? "Commande Cisco" : "Commande PowerShell", "Copier",
+        port is null ? recipe.Command : recipe.Command.Replace("-LocalPort 443", $"-LocalPort {port}", StringComparison.Ordinal).Replace("-LocalPort 8080", $"-LocalPort {port}", StringComparison.Ordinal).Replace("allow 443/", $"allow {port}/", StringComparison.Ordinal));
 }

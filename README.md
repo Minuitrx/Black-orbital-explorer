@@ -89,7 +89,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`ecran 2560x1440 27 pouces 480 hz`** : finesse, format, taille réelle, durée d'une image. **`pile ou face`**, **`dé`** ou **`nombre entre 1 et 100`** : un tirage au sort.
 - **`différence entre tcp et udp`** ou **`gpo vs intune`** : les deux définitions l'une sous l'autre.
 - **`gpu`**, **`ram`** ou **`cpu`** : la fiche du PC, cette ligne en tête.
-- **`débloquer un compte ad`**, **`commande partage`**, **`qui utilise le port 443`** : une cinquantaine de commandes PowerShell du métier. `Entrée` copie la commande, sans la lancer. Les mots en capitales sont à remplacer.
+- **`débloquer un compte ad`**, **`commande partage`**, **`qui utilise le port 443`** : 89 commandes du métier, PowerShell, Linux (`services linux`) et Cisco (`créer un vlan cisco`). `Entrée` copie la commande, sans la lancer. Les mots en capitales sont à remplacer.
 - **`ecran bleu 0x7e`** : ce que dit le code, et où chercher d'abord. **`ecran bleu`** les liste tous.
 - **`192.168.1.10/26 en binaire`** : bit par bit. **`ports ad`** : ce qu'un poste ouvre vers son contrôleur de domaine.
 - **`heure tokyo`** : l'heure dans une grande ville, et l'écart avec ici.

@@ -13,6 +13,12 @@ public class RecipeTests
     [InlineData("comment joindre le domaine ?", "Add-Computer -DomainName DOMAINE -Restart")]
     [InlineData("renommer le pc", "Rename-Computer -NewName NOM -Restart")]
     [InlineData("commande bitlo", "(Get-BitLockerVolume C:).KeyProtector")]
+    [InlineData("adresse ip linux", "ip -br a")]
+    [InlineData("ouvrir un port linux 8080", "sudo ufw allow 8080/tcp")]
+    [InlineData("mettre a jour debian", "sudo apt update && sudo apt upgrade")]
+    [InlineData("enregistrer la config cisco", "copy running-config startup-config")]
+    [InlineData("créer un vlan cisco", "configure terminal\nvlan 10\nname NOM\nend")]
+    [InlineData("ports à l'écoute", "Get-NetTCPConnection -State Listen | Sort-Object LocalPort")] // Windows d'abord
     [InlineData("qui utilise le port 3389", "Get-Process -Id (Get-NetTCPConnection -LocalPort 3389).OwningProcess")]
     public void Trouve_une_commande_avec_des_mots_simples(string typed, string command)
     {
@@ -75,6 +81,20 @@ public class RecipeTests
     [InlineData("0.0.0.64", null)] // pas un masque
     [InlineData("0.0.0.0", null)]
     public void Lit_un_masque_inverse(string typed, string? expected) => Assert.Equal(expected, QuickAnswers.For(typed).FirstOrDefault()?.Name);
+
+    /// <summary>Sous Linux, bash lit chaque commande sans la lancer.</summary>
+    [Fact]
+    public void Chaque_commande_linux_est_ecrite_correctement()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var info = new ProcessStartInfo("bash", ["-n"]) { RedirectStandardInput = true, RedirectStandardError = true };
+        using var shell = Process.Start(info)!;
+        shell.StandardInput.Write(string.Join('\n', Recipes.LinuxCommands) + "\n");
+        shell.StandardInput.Close();
+        Assert.Equal("", shell.StandardError.ReadToEnd());
+        shell.WaitForExit();
+        Assert.Equal(0, shell.ExitCode);
+    }
 
     /// <summary>Sous Windows, PowerShell lit chaque commande sans la lancer : écriture juste, et paramètres connus de la commande.</summary>
     [Fact]
@@ -184,5 +204,19 @@ public class CompareTests
         Assert.Equal("16 Go sur 32 Go", ComputerAnswers.Focus(rows, "ram")[0].Name);
         Assert.Equal("Windows 11", ComputerAnswers.Focus(rows, "pc")[0].Name);
         Assert.Contains(Phrases.Read("quelle est ma carte graphique ?"), m => ComputerAnswers.Asks(m.Query) && m.Query == "carte graphique");
+    }
+}
+
+public class NoteOrFileTests
+{
+    [Theory]
+    [InlineData("notes projet", "notes projet 2026.docx")]
+    [InlineData("note de frais", "de frais", "note de frais mars.pdf")]
+    public void Un_fichier_de_notes_reste_trouvable(string typed, params string[] expected)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var engine = new SearchEngine([], usage);
+        engine.SetFiles(SearchList.From([new LauncherCommand("file:1", "", "notes projet 2026.docx", ""), new LauncherCommand("file:2", "", "note de frais mars.pdf", "")]));
+        Assert.Equal(expected, engine.Search(typed).Select(r => r.Command.Name));
     }
 }
