@@ -1,0 +1,115 @@
+using System.Diagnostics;
+using System.Text;
+using BlackOrbital.Core;
+
+namespace BlackOrbital.Tests;
+
+/// <summary>Commandes PowerShell du métier, codes d'écran bleu, ports d'un domaine et adresses en binaire.</summary>
+public class RecipeTests
+{
+    [Theory]
+    [InlineData("débloquer un compte ad", "Unlock-ADAccount NOM")]
+    [InlineData("débloque le compte", "Unlock-ADAccount NOM")]
+    [InlineData("comment joindre le domaine ?", "Add-Computer -DomainName DOMAINE -Restart")]
+    [InlineData("renommer le pc", "Rename-Computer -NewName NOM -Restart")]
+    [InlineData("commande bitlo", "(Get-BitLockerVolume C:).KeyProtector")]
+    [InlineData("qui utilise le port 3389", "Get-Process -Id (Get-NetTCPConnection -LocalPort 3389).OwningProcess")]
+    public void Trouve_une_commande_avec_des_mots_simples(string typed, string command)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var session = new LauncherSession(new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate)), usage);
+        session.Show();
+        session.Type(typed);
+        Assert.Equal(command, session.Answer);
+        Assert.Equal(command, session.Whole); // elle se lit en entier avant d'être copiée
+    }
+
+    [Theory]
+    [InlineData("compte")] // un seul mot, sans « commande »
+    [InlineData("commande")]
+    [InlineData("powershell")]
+    [InlineData("comment ça marche")]
+    [InlineData("renommer le pc 443")]
+    [InlineData("ordinateur portable")]
+    public void Ne_repond_pas_a_moitie(string typed) => Assert.Null(Recipes.For(typed));
+
+    [Fact]
+    public void Un_fichier_qui_porte_ce_nom_passe_avant()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras);
+        engine.SetFiles(SearchList.From([new LauncherCommand("file:1", "", "renommer le pc.txt", @"C:\a\renommer le pc.txt")]));
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type("renommer le pc");
+        Assert.Equal("renommer le pc.txt", session.Rows[0].Name);
+    }
+
+    [Theory]
+    [InlineData("ecran bleu 0x7e", "0x0000007E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED")]
+    [InlineData("code d'arrêt 0x0000007e", "0x0000007E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED")]
+    [InlineData("code arret 124", "0x00000124 WHEA_UNCORRECTABLE_ERROR")]
+    [InlineData("bsod critical process died", "0x000000EF CRITICAL_PROCESS_DIED")]
+    public void Lit_un_code_d_ecran_bleu(string typed, string start) => Assert.StartsWith(start, QuickAnswers.For(typed)[0].Value);
+
+    [Fact]
+    public void Ecran_bleu_seul_dit_d_abord_ou_lire_le_dernier() => Assert.Contains("Get-WinEvent", QuickAnswers.For("ecran bleu")[0].Value);
+
+    [Fact]
+    public void Les_ports_d_un_domaine_ne_sont_pas_ceux_de_radius()
+    {
+        Assert.Equal(["53", "88", "123", "135", "389", "445", "464", "636", "3268", "3269"], QuickAnswers.For("ports ad").Select(r => r.Value));
+        Assert.Equal(["22"], QuickAnswers.For("port ssh").Select(r => r.Value));
+    }
+
+    [Fact]
+    public void Ecrit_une_adresse_en_binaire() =>
+        Assert.Equal(["11000000.10101000.00000001.00001010", "11111111.11111111.11111111.11000000", "11000000.10101000.00000001.00000000"],
+            QuickAnswers.For("192.168.1.10/26 en binaire").Select(r => r.Value));
+
+    [Theory]
+    [InlineData("0.0.0.63", "/26")]
+    [InlineData("wildcard 0.0.255.255", "/16")]
+    [InlineData("0.0.0.64", null)] // pas un masque
+    [InlineData("0.0.0.0", null)]
+    public void Lit_un_masque_inverse(string typed, string? expected) => Assert.Equal(expected, QuickAnswers.For(typed).FirstOrDefault()?.Name);
+
+    /// <summary>Sous Windows, PowerShell lit chaque commande sans la lancer : écriture juste, et paramètres connus de la commande.</summary>
+    [Fact]
+    public void Chaque_commande_est_ecrite_correctement()
+    {
+        Assert.Equal(Recipes.Commands.Count(), Recipes.Commands.Distinct().Count());
+        if (!OperatingSystem.IsWindows()) return;
+        const string script = """
+            $n = 0
+            foreach ($line in [Console]::In.ReadToEnd() -split "`n") {
+              if (-not $line.Trim()) { continue }
+              $n++; $errors = $null
+              $ast = [Management.Automation.Language.Parser]::ParseInput($line, [ref]$null, [ref]$errors)
+              foreach ($e in $errors) { "FAUTE $($e.Message) : $line" }
+              foreach ($c in $ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true)) {
+                $known = Get-Command $c.GetCommandName() -ErrorAction SilentlyContinue
+                if (-not $known) { "ABSENTE $($c.GetCommandName())"; continue }
+                if ($known.CommandType -notin 'Cmdlet', 'Function') { continue }
+                foreach ($p in $c.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] }) {
+                  if (-not ($known.Parameters.Keys | Where-Object { $_ -like "$($p.ParameterName)*" })) { "FAUTE -$($p.ParameterName) inconnu : $line" }
+                }
+              }
+            }
+            "LUES $n"
+            """;
+        var info = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) }) info.ArgumentList.Add(argument);
+        using var shell = Process.Start(info)!;
+        shell.StandardInput.Write(string.Join('\n', Recipes.Commands));
+        shell.StandardInput.Close();
+        var output = shell.StandardOutput.ReadToEnd();
+        shell.WaitForExit();
+        // Les modules absents du serveur de test, comme Active Directory, ne sont lus que pour leur écriture.
+        Assert.Contains($"LUES {Recipes.Commands.Count()}", output);
+        Assert.DoesNotContain("FAUTE", output);
+        Assert.DoesNotContain(output.Split('\n'), l => l.StartsWith("ABSENTE", StringComparison.Ordinal) && !l.Contains("-AD", StringComparison.Ordinal) && !l.Contains("repadmin", StringComparison.Ordinal));
+    }
+}
