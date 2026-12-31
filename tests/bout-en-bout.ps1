@@ -225,6 +225,23 @@ try {
     Appuyer $bas; Appuyer $entree
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Une flèche choisit le texte précédent'
 
+    Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
+    Valider 'clip'
+    Appuyer 0x11, 0x32
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Ctrl + 2 valide la deuxième ligne'
+    # AltGr est un Ctrl et un Alt : avec un chiffre, il écrit un caractère et ne valide rien.
+    OuvrirScene | Out-Null
+    Saisir '10.20.30.40/22'
+    $fermetures = Compter 'Fermeture'
+    Appuyer 0x11, $alt, 0x32
+    Start-Sleep -Milliseconds 300
+    Verifier ((Compter 'Fermeture') -eq $fermetures) 'AltGr + 2 ne valide rien'
+    Appuyer $echap; Appuyer $echap; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Saisir 'zyglon'
+    Appuyer 0x11, 0x43
+    Verifier (Attendre { (Get-Clipboard -Raw) -like '*\zyglonote.txt' } 3) 'Ctrl + C copie le chemin d''un fichier'
+
     # Entrée gardée enfoncée : Windows répète la touche sans la relâcher. La liste s'ouvre, rien n'est copié.
     Set-Clipboard 'troisieme'; Start-Sleep -Milliseconds 300
     Set-Clipboard 'premier'; Start-Sleep -Milliseconds 300

@@ -137,6 +137,40 @@ public class SessionContentTests
     }
 
     [Fact]
+    public void Le_texte_choisi_se_lit_en_entier()
+    {
+        _clips.AddRange(["court", "première ligne\nfacture 42\nfin", new string('x', 9000)]);
+        _session.Type("clip");
+        Assert.Null(_session.Whole);
+        _session.Launch();
+        Assert.Equal("court", _session.Whole);
+        _session.Move(1);
+        Assert.Equal(_clips[1], _session.Whole);
+        _session.Move(1);
+        Assert.Equal(1500, _session.Whole!.Length);
+        _session.Type("clip facture");
+        Assert.Equal(_clips[1], _session.Whole);
+        _session.Type("192.168.1.1/24");
+        Assert.Null(_session.Whole);
+        _session.Type("spotify");
+        Assert.Null(_session.Whole);
+        _session.Type("> ipconfig /all");
+        Assert.Equal("ipconfig /all", _session.Whole);
+        _session.Type("");
+        Assert.Null(_session.Whole);
+    }
+
+    [Theory]
+    [InlineData("spotify", "s.lnk")]
+    [InlineData(@"C:\Windows", @"C:\Windows")]
+    [InlineData("> ipconfig", "ipconfig")]
+    [InlineData("rdp srv01", "srv01")]
+    [InlineData("meta", null)]
+    [InlineData("volume 30", null)]
+    public void Ctrl_C_copie_ce_que_la_ligne_designe(string query, string? expected) =>
+        Assert.Equal(expected, new CommandCatalog([]).TextOf(_engine.Search(query)[0].Command));
+
+    [Fact]
     public void Valider_le_presse_papiers_ouvre_d_abord_l_historique()
     {
         _clips.AddRange(["b", "a"]);

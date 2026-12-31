@@ -92,10 +92,14 @@ internal sealed unsafe class TextPainter : IDisposable
         _target->SetTransform(&transform);
     }
 
-    /// <summary>Écrit un long texte sur plusieurs lignes, depuis le haut de la zone. Ce qui dépasse en bas est coupé.</summary>
+    /// <summary>Écrit un long texte sur plusieurs lignes, depuis le haut de la zone. Les lignes qui dépassent en bas ne sont pas écrites.</summary>
     public void WriteBlock(string text, TextStyle style, float size, RectF area, Rgb color, float opacity)
     {
-        if (text.Length == 0 || opacity <= 0.002f || area.Height <= 0) return;
+        if (text.Length == 0 || opacity <= 0.002f) return;
+        // Jamais une ligne coupée en deux.
+        var line = Layout("A", style, size).Height;
+        area = area with { Height = (float)Math.Floor(area.Height / line) * line };
+        if (area.Height <= 0) return;
         var layout = (IDWriteTextLayout*)Layout(text, style, size).Layout;
         layout->SetWordWrapping(DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_WRAP);
         layout->SetMaxWidth(area.Width);

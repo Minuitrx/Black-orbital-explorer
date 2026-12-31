@@ -140,6 +140,18 @@ public sealed class CommandCatalog
         return _actions.TryGetValue(command.Id, out var action) ? action : new CommandAction.NotConfigured();
     }
 
+    /// <summary>Ce que Ctrl + C copie pour une ligne : un chemin, une adresse, un titre. Null s'il n'y a rien d'utile à copier.</summary>
+    public string? TextOf(LauncherCommand command) => ActionOf(command) switch
+    {
+        CommandAction.Open open when command.IsApp || command.IsFile => open.Target,
+        CommandAction.OpenPath path => path.Target,
+        CommandAction.Terminal terminal => terminal.Line,
+        CommandAction.Browse web => web.Address,
+        CommandAction.RemoteDesktop remote => remote.Host,
+        CommandAction.SwitchTo => command.Name,
+        _ => null
+    };
+
     private LauncherCommand Add(Scenario scenario)
     {
         var command = scenario.ToCommand() with { Details = scenario.Steps.Select(Describe).ToList() };

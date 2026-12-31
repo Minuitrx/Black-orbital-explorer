@@ -126,6 +126,11 @@ internal sealed class SelfCheck(string folder, bool software)
         Settle(window, "historique");
         Check(window.Session.IsInside && window.Session.Rows.Count == 3, "Entrée sur le presse-papiers ouvre l'historique");
         Capture(window, "6-presse-papiers");
+        window.Session.SelectRow(1);
+        window.HoldControl(true);
+        Settle(window, "texte copié en entier, lignes numérotées");
+        Capture(window, "5-copie-entiere");
+        window.HoldControl(false);
 
         window.PressEscape();
         Check(window.IsOpen && window.Session.Mode == SceneMode.Orbit, "Échap revient en orbite");

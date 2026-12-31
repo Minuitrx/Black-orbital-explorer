@@ -41,6 +41,8 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |
 | `Ctrl + Entrée` | Sur un fichier : le montre dans son dossier |
 | `Ctrl + Maj + Entrée` | Sur une appli : la lance en administrateur, avec la demande de Windows |
+| `Ctrl + 1` à `Ctrl + 7` | Valide directement cette ligne. Les numéros apparaissent tant que `Ctrl` est enfoncé |
+| `Ctrl + C` | Copie le chemin, l'adresse ou le texte de la ligne choisie |
 | `Échap` | Revient en orbite, puis ferme |
 | `F3` | Affiche les mesures |
 
