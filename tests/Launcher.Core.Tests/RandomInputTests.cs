@@ -20,7 +20,7 @@ public class RandomInputTests
         "/128", "/129", "00:1a:2b:3c:4d:5e", "mac ", "racine(", "sqrt", "log(", "ln", "abs", " mod ", "pi", "²", "rdp srv01", "ssh a@b", "8h45", " à ", "h", "ht", "ttc", "€", "semaine ", "jours avant ", "jours depuis ", "noel", "du ", " au ", "feries ", "moyenne ", "somme ", "ascii ", "installe ",
         "ipconfig ", "get-", "net ", "user ", "dns ", "recents ", " : ", ";", "tu peux ", "stp", "mets le son à ", "combien font ", "c'est quoi ", "quelle heure est-il", "l'erreur ", "cherche ", " sur youtube", "va sur ", "le mode ", "joue à ", "?", "ferme bloc", "raid 5 ", "4x4 to", " à 100 mbps", "uac ", "filetime ", "robocopy ", " machines", "masque ", ":22", "“", "”", "»",
         "!", "sin ", "tan ", "90", " en 4", " réseaux", "écran ", "2560x1440", " 27 pouces", " 480 hz", "dé ", "nombre entre ", " et ", "âge ", "3 janvier", "29 fevrier", "lundi", " prochain", " dernier",
-        "vlan", "def ", "10 fois ", " divisé par ", " moins ", "la moitié de ", "% de réduction sur ", " en décimal", "build = ", "C:\\", "teste le port ", " sur srv01", "commande ", "comment ", "compte ", "ad", " partage", "ecran bleu ", "0x7e", "whea", " en binaire", "0.0.0.63", "wildcard ", "mes ", "~\\", "%temp%", "? "
+        "vlan", "def ", "10 fois ", " divisé par ", " moins ", "la moitié de ", "% de réduction sur ", " en décimal", "build = ", "C:\\", "teste le port ", " sur srv01", " gbps", "100 mbps", " en mo/s", "commande ", "comment ", "compte ", "ad", " partage", "ecran bleu ", "0x7e", "whea", " en binaire", "0.0.0.63", "wildcard ", "mes ", "~\\", "%temp%", "? "
     ];
 
     private static string Query(Random random) => string.Concat(Enumerable.Range(0, random.Next(1, 8)).Select(_ => s_pieces[random.Next(s_pieces.Length)]));

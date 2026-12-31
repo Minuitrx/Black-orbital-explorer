@@ -66,9 +66,17 @@ public class RecipeTests
     [Fact]
     public void Les_ports_d_un_domaine_ne_sont_pas_ceux_de_radius()
     {
-        Assert.Equal(["53", "88", "123", "135", "389", "445", "464", "636", "3268", "3269"], QuickAnswers.For("ports ad").Select(r => r.Value));
+        Assert.Equal(["53", "88", "123", "135", "389", "445", "464", "636", "3268", "3269", "49152-65535"], QuickAnswers.For("ports ad").Select(r => r.Value));
+        Assert.Equal(["135", "49152-65535"], QuickAnswers.For("port rpc").Select(r => r.Value));
         Assert.Equal(["22"], QuickAnswers.For("port ssh").Select(r => r.Value));
     }
+
+    [Theory]
+    [InlineData("100 mbps en mo/s", "12,5 Mo/s", "100 Mbit/s", "80 s")]
+    [InlineData("2,5 Gbit/s", "312,5 Mo/s", "2,5 Gbit/s", "3,2 s")]
+    [InlineData("550 MB/s", "4,4 Gbit/s", "550 Mo/s", "1,82 s")]
+    [InlineData("7000 mo/s", "56 Gbit/s", "7 Go/s", "0,14 s")]
+    public void Convertit_un_debit(string typed, params string[] expected) => Assert.Equal(expected, QuickAnswers.For(typed).Select(r => r.Value.Replace(' ', ' ').Replace(' ', ' ')));
 
     [Fact]
     public void Ecrit_une_adresse_en_binaire() =>

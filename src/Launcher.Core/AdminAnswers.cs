@@ -44,6 +44,8 @@ public static partial class QuickAnswers
                 ? FuzzyMatcher.Normalize(p.Name).Split([' ', ',', '(', ')']).Any(w => w == wanted || w == wanted + "s") : FuzzyMatcher.Normalize(p.Name).Contains(wanted, StringComparison.Ordinal))
             .Select(p => new PlanetItem($"{p.Port} · {p.Name}", p.Protocol.ToUpperInvariant().Replace(" ET ", " et "), Copy, p.Port.ToString(CultureInfo.InvariantCulture)))
             .ToList();
+        // Oubliés dans une règle de pare-feu, ils bloquent l'ouverture de session et les stratégies de groupe.
+        if (domain.Length > 0 || wanted is "rpc" or "rpc dynamique") found.Add(new("49152 à 65535 · RPC, ports dynamiques", "TCP", Copy, "49152-65535"));
         return found.Count > 0 ? found : null;
     }
 
