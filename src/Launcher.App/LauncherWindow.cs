@@ -50,8 +50,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private SearchEngine _engine;
     private LauncherSession _session;
     private SceneAnimator _scene;
-    private SearchList _apps = SearchList.Empty, _files = SearchList.Empty;
-    private volatile SearchList? _freshApps, _freshFiles;
+    private SearchList _apps = SearchList.Empty, _files = SearchList.Empty, _recent = SearchList.Empty;
+    private volatile SearchList? _freshApps, _freshFiles, _freshRecent;
     private CancellationTokenSource _reading = new();
     private DateTime _scenariosDate;
     private bool _commandsStale, _environmentStale;
@@ -142,7 +142,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         CheckGames();
         if (!_asleep && !_hotkeyActive) return false;
         ApplyRest();
-        if (!_asleep) RefreshApps();
+        if (!_asleep) RefreshApps(AppsLifetime);
         return true;
     }
 
@@ -214,7 +214,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _slowestRate = double.PositiveInfinity;
             AppFiles.Log(_openMeasures);
             RefreshEnvironment();
-            RefreshApps();
+            RefreshApps(AppsLifetime);
         }
         catch (Exception e)
         {
@@ -509,8 +509,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private void ForgetFilesIfAsked(bool before)
     {
         if (_settings.Files == before) return;
-        _files = SearchList.Empty;
+        _files = _recent = SearchList.Empty;
         _engine.SetFiles(_files);
+        _engine.SetRecent(_recent);
         _appsRead = 0;
     }
 
@@ -547,6 +548,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search, _settings.Sites), Copied);
         _engine.SetApps(_apps);
         _engine.SetFiles(_files);
+        _engine.SetRecent(_recent);
         _session = new(_engine, _usage, ContentsOf, FromMachine);
         _scene = new(_session, _usage);
     }
@@ -614,10 +616,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
         }
     }
 
-    /// <summary>Relit le menu Démarrer en arrière-plan, au plus toutes les dix minutes et seulement quand la scène s'ouvre.</summary>
-    private void RefreshApps()
+    /// <summary>Relit le menu Démarrer et les noms de fichiers en arrière-plan, seulement quand la scène est ouverte.</summary>
+    /// <param name="lifetime">Âge à partir duquel la dernière lecture ne suffit plus.</param>
+    private void RefreshApps(TimeSpan lifetime)
     {
-        if (_readingApps || _appsRead != 0 && Stopwatch.GetElapsedTime(_appsRead) < AppsLifetime) return;
+        if (_readingApps || _appsRead != 0 && Stopwatch.GetElapsedTime(_appsRead) < lifetime) return;
         _readingApps = true;
         var window = _window;
         var withFiles = _settings.Files && !_isolated;
@@ -633,7 +636,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 if (!withFiles) return;
                 Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
                 start = Stopwatch.GetTimestamp();
-                _freshFiles = SearchList.From(FileIndex.Read(PersonalFolders.All, stop));
+                var recent = new List<LauncherCommand>();
+                _freshFiles = SearchList.From(FileIndex.Read(PersonalFolders.All, stop, recent));
+                _freshRecent = SearchList.From(recent);
                 AppFiles.Log($"Fichiers personnels lus : {_freshFiles.Count} noms en {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
             }
             catch (OperationCanceledException)
@@ -686,6 +691,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _windowsKnown = true;
         }
         _session.Type(_editor.Text);
+        // Un fichier téléchargé il y a une minute doit y être : la liste est relue, puis se complète toute seule.
+        if (!_isolated && SearchEngine.AsksRecent(_editor.Text)) RefreshApps(TimeSpan.FromSeconds(15));
         StartMotion();
     }
 
@@ -1120,9 +1127,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 (_readingApps, _appsRead) = (false, _reading.IsCancellationRequested ? 0 : Stopwatch.GetTimestamp());
                 _apps = _freshApps ?? _apps;
                 _files = _settings.Files ? _freshFiles ?? _files : SearchList.Empty;
-                (_freshApps, _freshFiles) = (null, null);
+                _recent = _settings.Files ? _freshRecent ?? _recent : SearchList.Empty;
+                (_freshApps, _freshFiles, _freshRecent) = (null, null, null);
                 _engine.SetApps(_apps);
                 _engine.SetFiles(_files);
+                _engine.SetRecent(_recent);
                 // Quelques lettres ont pu être tapées pendant la lecture : leurs résultats se complètent.
                 if (_session.Refresh()) StartMotion();
                 return true;

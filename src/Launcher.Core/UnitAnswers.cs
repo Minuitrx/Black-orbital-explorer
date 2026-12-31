@@ -66,7 +66,7 @@ public static partial class QuickAnswers
             var gap = there.GetUtcOffset(now) - here.GetUtcOffset(now);
             var hours = gap.Duration() is { Minutes: > 0 } part ? $"{(int)part.TotalHours} h {part.Minutes:00}" : $"{(int)gap.Duration().TotalHours} h";
             var difference = gap == TimeSpan.Zero ? "même heure qu’ici" : $"{hours} de {(gap > TimeSpan.Zero ? "plus" : "moins")} qu’ici";
-            rows.Add(new($"{local.ToString("HH:mm", CultureInfo.InvariantCulture)} à {city}", $"{local.ToString("dddd d MMMM", French)} · {difference}", Copy, local.ToString("HH:mm", CultureInfo.InvariantCulture)));
+            rows.Add(new($"{local.ToString("HH:mm", CultureInfo.InvariantCulture)} à {city}", $"{Ordinal(local.ToString("dddd d MMMM", French))} · {difference}", Copy, local.ToString("HH:mm", CultureInfo.InvariantCulture)));
         }
         return rows.Count > 0 ? rows : null;
     }

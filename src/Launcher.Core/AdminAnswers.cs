@@ -113,7 +113,7 @@ public static partial class QuickAnswers
         var days = $"{Math.Abs(gap).ToString("#,0", French)} {(Math.Abs(gap) > 1 ? "jours" : "jour")}";
         return
         [
-            Row(day.ToString("dddd d MMMM yyyy", French), gap switch { 0 => "Aujourd'hui", 1 => "Demain", -1 => "Hier", > 0 => $"Dans {days}", _ => $"Il y a {days}" }),
+            Row(Ordinal(day.ToString("dddd d MMMM yyyy", French)), gap switch { 0 => "Aujourd'hui", 1 => "Demain", -1 => "Hier", > 0 => $"Dans {days}", _ => $"Il y a {days}" }),
             Row(day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), "Date courte"),
             Row(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "Date triable, pour un nom de fichier"),
             Row($"Semaine {ISOWeek.GetWeekOfYear(day.ToDateTime(default))}", $"Numéro de semaine en {ISOWeek.GetYear(day.ToDateTime(default))}")

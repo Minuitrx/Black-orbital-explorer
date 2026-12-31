@@ -16,26 +16,38 @@ public static class SystemCommands
         Power("reboot", "Redémarrer", "Après confirmation", PowerAction.Restart),
         Power("off", "Éteindre", "Après confirmation", PowerAction.ShutDown),
 
-        Open("capture", "Capture d’écran", "Choisis une zone", "ms-screenclip:"),
-        Open("ecran", "Affichage", "Résolution, fréquence, échelle", "ms-settings:display"),
-        Open("son", "Son", "Sortie, micro, volume", "ms-settings:sound"),
-        Open("wifi", "Réseau et Internet", "Wi-Fi, Ethernet, VPN", "ms-settings:network-status"),
+        Open("capture", "Capture d’écran", "Choisis une zone", "ms-screenclip:", "screenshot"),
+        Open("ecran", "Affichage", "Résolution, fréquence, échelle", "ms-settings:display", "moniteur", "resolution", "hdr"),
+        Open("son", "Son", "Sortie, micro, volume", "ms-settings:sound", "audio", "haut-parleurs", "casque", "micro"),
+        Open("wifi", "Réseau et Internet", "Wi-Fi, Ethernet, VPN", "ms-settings:network-status", "internet", "ethernet"),
         Open("bt", "Bluetooth et appareils", "Casque, souris, manette", "ms-settings:bluetooth"),
-        Open("maj", "Mises à jour de Windows", "Cherche et installe", "ms-settings:windowsupdate"),
-        Open("applis", "Applications installées", "Modifier ou désinstaller", "ms-settings:appsfeatures"),
+        Open("maj", "Mises à jour de Windows", "Cherche et installe", "ms-settings:windowsupdate", "windows update"),
+        Open("applis", "Applications installées", "Modifier ou désinstaller", "ms-settings:appsfeatures", "desinstaller", "programmes", "appwiz"),
         Open("demarrage", "Applications au démarrage", "Ce qui se lance avec Windows", "ms-settings:startupapps"),
-        Open("imprimantes", "Imprimantes et scanners", "Ajouter ou retirer une imprimante", "ms-settings:printers"),
+        Open("imprimantes", "Imprimantes et scanners", "Ajouter ou retirer une imprimante", "ms-settings:printers", "printers"),
         Open("heure", "Date et heure", "Fuseau et synchronisation", "ms-settings:dateandtime"),
-        Open("comptes", "Autres utilisateurs", "Comptes de ce PC", "ms-settings:otherusers"),
-        Open("antivirus", "Sécurité Windows", "Antivirus et pare-feu", "windowsdefender:"),
+        Open("comptes", "Autres utilisateurs", "Comptes de ce PC", "ms-settings:otherusers", "utilisateurs"),
+        Open("antivirus", "Sécurité Windows", "Antivirus et pare-feu", "windowsdefender:", "defender"),
+        Open("couleurs", "Couleurs de Windows", "Mode sombre ou clair", "ms-settings:colors", "mode sombre", "mode clair", "theme"),
+        Open("fond", "Fond d’écran", "Image, couleur ou diaporama", "ms-settings:personalization-background", "wallpaper"),
+        Open("alimentation", "Alimentation et mise en veille", "Quand l’écran et le PC s’endorment", "ms-settings:powersleep", "energie", "batterie"),
+        Open("notifs", "Notifications", "Applis autorisées, ne pas déranger", "ms-settings:notifications", "ne pas deranger"),
+        Open("souris", "Souris", "Vitesse, boutons, défilement", "ms-settings:mousetouchpad"),
+        Open("defaut", "Applications par défaut", "Navigateur, photos, PDF", "ms-settings:defaultapps", "navigateur par defaut"),
+        Open("stockage", "Stockage", "Place utilisée et nettoyage de Windows", "ms-settings:storagesense"),
+        Open("vpn", "VPN", "Ajouter ou connecter un VPN", "ms-settings:network-vpn"),
+        Open("proxy", "Proxy", "Serveur et script de configuration", "ms-settings:network-proxy"),
+        Open("depannage", "Résolution des problèmes", "Les outils de réparation de Windows", "ms-settings:troubleshoot"),
+        Open("recuperation", "Récupération", "Réinitialiser, démarrage avancé", "ms-settings:recovery", "reinitialiser"),
+        Open("activation", "Activation de Windows", "État et clé de produit", "ms-settings:activation", "licence"),
         Open("infos", "Informations système", "Nom du PC, version de Windows", "ms-settings:about"),
 
-        Open("taches", "Gestionnaire des tâches", "Processus et performances", "taskmgr.exe"),
+        Open("taches", "Gestionnaire des tâches", "Processus et performances", "taskmgr.exe", "processus"),
         Open("services", "Services", "Console d’administration", "services.msc"),
         Open("evenements", "Observateur d’événements", "Journaux de Windows", "eventvwr.msc"),
         Open("periph", "Gestionnaire de périphériques", "Pilotes et matériel", "devmgmt.msc"),
-        Open("disques", "Gestion des disques", "Partitions et volumes", "diskmgmt.msc"),
-        Open("cartes", "Connexions réseau", "Cartes et adresses IP", "ncpa.cpl"),
+        Open("disques", "Gestion des disques", "Partitions et volumes", "diskmgmt.msc", "partitions"),
+        Open("cartes", "Connexions réseau", "Cartes et adresses IP", "ncpa.cpl", "carte reseau"),
         Open("regedit", "Éditeur du Registre", "À manier avec prudence", "regedit.exe"),
         Open("compmgmt", "Gestion de l’ordinateur", "Disques, services et journaux réunis", "compmgmt.msc"),
         Open("taskschd", "Planificateur de tâches", "Tâches automatiques", "taskschd.msc"),
@@ -49,6 +61,24 @@ public static class SystemCommands
         Open("secpol", "Stratégie de sécurité locale", "Mots de passe, audit et droits", "secpol.msc"),
         Open("lusrmgr", "Utilisateurs et groupes locaux", "Comptes locaux et leurs groupes", "lusrmgr.msc"),
 
+        Open("dl", "Téléchargements", "Ton dossier", "shell:Downloads", "downloads"),
+        Open("docs", "Documents", "Ton dossier", "shell:Personal"),
+        Open("bureau", "Bureau", "Le dossier, pas l’écran", "shell:Desktop", "desktop"),
+        Open("images", "Images", "Ton dossier", "shell:My Pictures", "photos"),
+        Open("captures", "Dossier des captures d’écran", "Dans tes images", "shell:Screenshots", "screenshots"),
+        Open("corbeille", "Corbeille", "Voir ou récupérer ce qui a été supprimé", "shell:RecycleBinFolder", "poubelle"),
+        Open("appdata", "AppData", "Les réglages de tes applis", "shell:AppData"),
+        Open("temp", "Fichiers temporaires", "Le dossier Temp de ta session", "%TEMP%\\"),
+        Open("autostart", "Dossier de démarrage", "Un raccourci posé ici se lance avec Windows", "shell:Startup"),
+        Open("etc", "Dossier du fichier hosts", "À modifier en administrateur", @"%SystemRoot%\System32\drivers\etc\", "hosts"),
+
+        Tool("flushdns", "Vider le cache DNS", "ipconfig /flushdns"),
+        Tool("gpupdate", "Appliquer les stratégies de groupe", "gpupdate /force"),
+        Tool("sfc", "Réparer les fichiers de Windows", "sfc /scannow", admin: true),
+        Tool("dism", "Réparer l’image de Windows", "DISM /Online /Cleanup-Image /RestoreHealth", admin: true),
+        Tool("chkdsk", "Vérifier le disque, sans rien modifier", "chkdsk", admin: true),
+        Tool("upgrade", "Applis à mettre à jour", "winget upgrade", aliases: "mise a jour des applis"),
+
         Edit("scenarios", "Modifier les scénarios", "Ce que lancent tes planètes", OwnFile.Scenarios),
         Edit("reglages", "Modifier les réglages du lanceur", "Raccourci, jeux, recherche web, fichiers", OwnFile.Settings),
         Edit("notes", "Mes notes", "Les lignes ajoutées avec « note … »", OwnFile.Notes),
@@ -60,7 +90,7 @@ public static class SystemCommands
     {
         if (!OperatingSystem.IsWindows()) return [.. all];
         string[] folders = [Environment.SystemDirectory, Environment.GetFolderPath(Environment.SpecialFolder.Windows)];
-        return all.Where(c => c.Item2 is not CommandAction.Open open || open.Target.Contains(':') || folders.Any(f => File.Exists(Path.Combine(f, open.Target)))).ToList();
+        return all.Where(c => c.Item2 is not CommandAction.Open open || open.Target.Contains(':') || open.Target.StartsWith('%') || folders.Any(f => File.Exists(Path.Combine(f, open.Target)))).ToList();
     }
 
     private static (LauncherCommand, CommandAction) Power(string key, string name, string description, PowerAction action) =>
@@ -69,6 +99,14 @@ public static class SystemCommands
     private static (LauncherCommand, CommandAction) Edit(string key, string name, string description, OwnFile file) =>
         (new(LauncherCommand.SystemPrefix + key, key, name, description), new CommandAction.Edit(file));
 
-    private static (LauncherCommand, CommandAction) Open(string key, string name, string description, string target) =>
-        (new(LauncherCommand.SystemPrefix + key, key, name, description), new CommandAction.Open(target));
+    /// <summary>Un outil se trouve aussi par le nom de son fichier : « eventvwr », « ncpa », « devmgmt ».</summary>
+    private static (LauncherCommand, CommandAction) Open(string key, string name, string description, string target, params string[] aliases)
+    {
+        if (System.IO.Path.GetExtension(target) is ".exe" or ".msc" or ".cpl") aliases = [.. aliases, System.IO.Path.GetFileNameWithoutExtension(target)];
+        return (new(LauncherCommand.SystemPrefix + key, key, name, description) { Aliases = aliases }, new CommandAction.Open(target));
+    }
+
+    /// <summary>Une commande toute prête, lancée dans un terminal qui reste ouvert.</summary>
+    private static (LauncherCommand, CommandAction) Tool(string key, string name, string line, bool admin = false, params string[] aliases) =>
+        (new(LauncherCommand.SystemPrefix + key, key, name, admin ? $"{line} · Ctrl + Maj + Entrée, en administrateur" : line) { Verb = "Exécuter", Aliases = aliases }, new CommandAction.Terminal(line));
 }

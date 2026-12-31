@@ -37,12 +37,35 @@ public static partial class DirectCommands
             "rdp" => new(LauncherCommand.RemotePrefix + host + (hasPort ? $":{port}" : ""), "", $"Bureau à distance vers {host}", hasPort ? $"Port {port}" : "Avec l'outil de Windows")
                 { Verb = "Connecter" },
             "ssh" => Terminal($"ssh {user}{host}{(hasPort ? $" -p {port}" : "")}"),
+            "dns" => hasPort ? null : Terminal($"Resolve-DnsName {host}"),
+            "traceroute" => hasPort ? null : Terminal($"tracert {host}"),
             "tnc" => Terminal($"Test-NetConnection {host}{(hasPort ? $" -Port {port}" : "")}"),
             _ => hasPort ? null : Terminal($"{tool} {host}")
         };
 
         static LauncherCommand Terminal(string line) => new(LauncherCommand.TerminalPrefix + line, "", line, InTerminal);
         static bool IsPort(string text) => int.Parse(text, CultureInfo.InvariantCulture) is > 0 and <= 65535;
+    }
+
+    /// <summary>« ipconfig /all » ou « Get-Service » : un outil de Windows reconnu à son nom, comme après le signe >. Null sinon.</summary>
+    public static LauncherCommand? Tool(string query)
+    {
+        if (QueryEditor.IsFull(query) || !ToolText().IsMatch(query)) return null;
+        var line = query.Trim();
+        return new(LauncherCommand.TerminalPrefix + line, "", line, $"{InTerminal}. Ctrl + Maj + Entrée : en administrateur");
+    }
+
+    /// <summary>« installe vlc » : winget l'installe ou le cherche, sous les yeux de l'utilisateur. Vide si la saisie n'en parle pas.</summary>
+    public static IReadOnlyList<LauncherCommand> Install(string query)
+    {
+        var match = InstallText().Match(query);
+        if (!match.Success || QueryEditor.IsFull(query)) return [];
+        var name = match.Groups["name"].Value.Trim();
+        var quoted = name.Contains(' ') ? $"\"{name}\"" : name;
+        return [Winget("install", $"Installer {name}", "Installer"), Winget("search", $"Chercher {name} dans winget", "Chercher")];
+
+        LauncherCommand Winget(string what, string title, string verb) =>
+            new($"{LauncherCommand.TerminalPrefix}winget {what} {quoted}", "", title, $"winget {what} {quoted}, dans un terminal") { Verb = verb };
     }
 
     /// <summary>« hash C:\iso\win.iso » : l'empreinte SHA-256 d'un fichier, à comparer à celle du site. Null si la saisie n'en est pas un.</summary>
@@ -92,8 +115,17 @@ public static partial class DirectCommands
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PathText();
 
+    // Des mots courants, comme « net » ou « route », doivent être suivis d'une vraie option. « sc » manque exprès : dans PowerShell, il écrit un fichier.
+    [GeneratedRegex(@"^\s*((ipconfig|systeminfo|netstat|whoami|hostname|gpresult|gpupdate|sfc|dism|chkdsk|robocopy|getmac|pathping|nbtstat|netsh|winget|tasklist|quser|nltest|klist|certutil|w32tm|wevtutil|powercfg|driverquery|schtasks|dcdiag|repadmin|arp|wsl)(\.exe)?(\s.*)?|net\s+(user|use|view|share|start|stop|localgroup|group|accounts|session|statistics|time)\b.*|route\s+(print|add|delete|change)\b.*|(get|test|resolve|find|measure)-[a-z]+(\s.*)?)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ToolText();
+
+    // Rien qui puisse devenir une option ou une autre commande.
+    [GeneratedRegex(@"^\s*installer?\s+((le|la|les)\s+|l['’])?(?<name>[\p{L}0-9][\p{L}0-9 .+_-]{0,60})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex InstallText();
+
     // Lettres, chiffres, point, tiret et souligné seulement, jamais un tiret en tête : rien ici ne peut devenir une option ou une autre commande.
-    [GeneratedRegex(@"^(?<tool>rdp|ssh|ping|tracert|nslookup|tnc)\s+(?<user>[a-z0-9_][a-z0-9._-]*@)?(?<host>[a-z0-9_]([a-z0-9._-]*[a-z0-9_])?)((:|\s+(-p\s+)?)(?<port>\d{1,5}))?$",
+    [GeneratedRegex(@"^(?<tool>rdp|ssh|ping|tracert|traceroute|nslookup|dns|tnc)\s+(?<user>[a-z0-9_][a-z0-9._-]*@)?(?<host>[a-z0-9_]([a-z0-9._-]*[a-z0-9_])?)((:|\s+(-p\s+)?)(?<port>\d{1,5}))?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MachineText();
 }

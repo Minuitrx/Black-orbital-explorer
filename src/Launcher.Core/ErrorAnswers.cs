@@ -96,6 +96,8 @@ public static partial class QuickAnswers
     private static PlanetItem Sentence(string text, string description)
     {
         if (text.Length <= TitleLength) return Row(text, description);
+        // « Accès interdit : le programme a planté » se coupe mieux aux deux-points qu'au milieu de la phrase.
+        if (text.IndexOf(" : ", StringComparison.Ordinal) is > 0 and <= TitleLength and var colon) return new(text[..colon], text[(colon + 3)..], Copy, text);
         var cut = text.LastIndexOf(' ', TitleLength);
         return cut <= 0 ? Row(text, description) : new(text[..cut], text[(cut + 1)..], Copy, text);
     }

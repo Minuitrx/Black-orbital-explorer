@@ -28,6 +28,9 @@ public sealed record LauncherCommand(
         init => _verb = value;
     }
 
+    /// <summary>Autres noms qui trouvent la commande sans être affichés, comme « eventvwr ».</summary>
+    public IReadOnlyList<string> Aliases { get; init; } = [];
+
     /// <summary>Vrai pour une appli du menu Démarrer.</summary>
     public bool IsApp => Id.StartsWith(AppPrefix, StringComparison.Ordinal);
 

@@ -9,7 +9,7 @@ public sealed class SearchList
 {
     public static readonly SearchList Empty = From([]);
 
-    internal readonly record struct Entry(LauncherCommand Command, string Key, string Name, ulong Letters);
+    internal readonly record struct Entry(LauncherCommand Command, string Key, string Name, ulong Letters, string[] Aliases);
 
     internal Entry[] Entries { get; private init; } = [];
     public int Count => Entries.Length;
@@ -19,7 +19,8 @@ public sealed class SearchList
         Entries = commands.Select(c =>
         {
             string key = FuzzyMatcher.Normalize(c.Key), name = FuzzyMatcher.Normalize(c.Name);
-            return new Entry(c, key, name, FuzzyMatcher.LettersOf(key) | FuzzyMatcher.LettersOf(name));
+            string[] aliases = c.Aliases.Count == 0 ? [] : [.. c.Aliases.Select(FuzzyMatcher.Normalize)];
+            return new Entry(c, key, name, aliases.Aggregate(FuzzyMatcher.LettersOf(key) | FuzzyMatcher.LettersOf(name), (all, a) => all | FuzzyMatcher.LettersOf(a)), aliases);
         }).ToArray()
     };
 }
@@ -39,7 +40,7 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
 
     private readonly SearchList _commands = SearchList.From(planets.Concat(extras ?? []));
     private readonly List<LauncherCommand> _known = [.. planets, .. extras ?? []];
-    private SearchList _apps = SearchList.Empty, _windows = SearchList.Empty, _files = SearchList.Empty, _closable = SearchList.Empty;
+    private SearchList _apps = SearchList.Empty, _windows = SearchList.Empty, _files = SearchList.Empty, _closable = SearchList.Empty, _recent = SearchList.Empty;
 
     /// <summary>Commandes posées sur l'orbite.</summary>
     public IReadOnlyList<LauncherCommand> Planets => planets;
@@ -58,6 +59,25 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
     /// <summary>Remplace la liste des fichiers personnels.</summary>
     public void SetFiles(SearchList files) => _files = files;
 
+    /// <summary>Remplace la liste des derniers fichiers modifiés, du plus récent au plus ancien.</summary>
+    public void SetRecent(SearchList recent) => _recent = recent;
+
+    /// <summary>Vrai pour « recents » ou « recents pdf ».</summary>
+    public static bool AsksRecent(string query) => RecentText().IsMatch(FuzzyMatcher.Normalize(query));
+
+    [GeneratedRegex(@"^(fichiers? )?recents?(\s+(?<what>.*))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex RecentText();
+
+    /// <summary>« recents pdf » : les derniers fichiers dont le nom ou le dossier contient tous ces mots. Vide si ce n'est pas demandé.</summary>
+    private List<SearchResult> Latest(string typed, int limit)
+    {
+        var match = RecentText().Match(typed);
+        if (!match.Success) return [];
+        var words = match.Groups["what"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return _recent.Entries.Where(e => words.All(w => e.Name.Contains(w, StringComparison.Ordinal) || FuzzyMatcher.Normalize(e.Command.Description).Contains(w, StringComparison.Ordinal)))
+            .Take(limit).Select(e => new SearchResult(e.Command, 200)).ToList();
+    }
+
     /// <summary>Ce qu'il faut ouvrir dans une demande en toutes lettres : « spotify » pour « lance spotify » ou « ouvre-moi l'appli ». Null sans verbe.</summary>
     public static string? TargetOf(string query) => Request().Match(query) is { Success: true } match ? match.Groups["target"].Value : null;
 
@@ -75,10 +95,11 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if ((LauncherCommand.ForTerminal(query) ?? DirectCommands.Path(target ?? query)) is { } line) return [new(line, 200)];
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
+        if (Latest(typed, limit) is { Count: > 0 } latest) return latest;
         // La phrase entière compte aussi : un fichier peut s'appeler « Lancer le serveur ».
         var wanted = target is null ? "" : FuzzyMatcher.Normalize(target);
         var direct = DirectCommands.Machine(target ?? query) is { } machine ? [machine] : DirectCommands.Hash(query) is { } hash ? [hash] : DirectCommands.Note(query) is { } note ? [note]
-            : web?.OnSite(query) is { } site ? [site] : DirectCommands.Volume(query);
+            : web?.OnSite(query) is { } site ? [site] : DirectCommands.Tool(query) is { } tool ? [tool] : DirectCommands.Install(query) is { Count: > 0 } install ? install : DirectCommands.Volume(query);
         if (ToClose(query, limit) is { Count: > 0 } closing) return closing;
         var found = Find(typed, wanted, limit, direct, [(_commands, 1), (_apps, 1), (_windows, WindowWeight), (_files, FileWeight)]);
         // Toujours en dernier, et jamais à la place d'un vrai résultat.
@@ -172,6 +193,10 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         // Le raccourci exact gagne toujours, même contre une appli très utilisée.
         if (entry.Key.Length > 0 && typed == entry.Key) return (200, 200);
         var text = Math.Max(FuzzyMatcher.ScoreNormalized(typed, entry.Key), FuzzyMatcher.ScoreNormalized(typed, entry.Name));
+        // Un autre nom, comme « eventvwr », ne compte que tapé depuis son début : il ne se voit pas dans la ligne.
+        foreach (var alias in entry.Aliases)
+            if (alias == typed) return (200, 200);
+            else if (typed.Length > 2 && alias.StartsWith(typed, StringComparison.Ordinal)) text = Math.Max(text, FuzzyMatcher.ScoreNormalized(typed, alias));
         return (text, text <= 0 ? 0 : text + MaxUsageBonus * (1 - Math.Exp(-usage.WeightOf(entry.Command.Id) / 5)));
     }
 }

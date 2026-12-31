@@ -504,7 +504,7 @@ public class DailyAnswersTests
     [InlineData("heure londres", "11:30 à Londres", "1 h de moins")]
     [InlineData("heure madrid", "12:30 à Madrid", "même heure")]
     [InlineData("heure reunion", "15:30 à La Réunion", "3 h de plus")]
-    [InlineData("heure auckland", "00:30 à Auckland", "vendredi 1 janvier")]
+    [InlineData("heure auckland", "00:30 à Auckland", "vendredi 1er janvier")]
     public void L_heure_d_une_ville_tient_compte_de_la_date(string query, string name, string description)
     {
         var row = QuickAnswers.TimeIn(query, new(2026, 12, 31, 12, 30, 0, TimeSpan.FromHours(1)), TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"))![0];
@@ -960,5 +960,165 @@ public class CareTests
                     Assert.True(Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)) - a.Radius - b.Radius > 4, $"{scene.Planets[a.Index].Key} touche {scene.Planets[b.Index].Key}");
             session.Move(1);
         }
+    }
+}
+
+/// <summary>Une journée de technicien : ce qui se tape sans réfléchir doit répondre.</summary>
+public class WorkdayTests
+{
+    private static readonly DateOnly s_today = new(2026, 12, 31);
+    private static readonly SearchEngine s_engine = Engine();
+
+    private static SearchEngine Engine()
+    {
+        var catalog = new CommandCatalog([]);
+        return new(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+    }
+
+    private static string First(string query) => QuickAnswers.For(query) is { Count: > 0 } rows ? $"{rows[0].Name} · {rows[0].Description}" : "";
+
+    [Theory]
+    [InlineData("0x80004005")]
+    [InlineData(" 0x80070005")]
+    [InlineData("0X10")]
+    [InlineData("0x10 + 0x20")]
+    public void Un_code_hexadecimal_n_est_pas_une_multiplication(string query) => Assert.False(Calculator.TryEvaluate(query, out _));
+
+    [Theory]
+    [InlineData("10x8", 80)]
+    [InlineData("0 x 8", 0)]
+    [InlineData("100x20", 2000)]
+    [InlineData("12 : 4", 3)]
+    public void Les_vraies_multiplications_restent(string query, int expected)
+    {
+        Assert.True(Calculator.TryEvaluate(query, out var value));
+        Assert.Equal(expected, value);
+        Assert.False(Calculator.TryEvaluate("10:30", out _));
+    }
+
+    [Theory]
+    [InlineData("8h45 à 12h30", "3h45 · Durée")]
+    [InlineData("8:45-12:30", "3h45 · Durée")]
+    [InlineData("de 8h45 à 12h30 et de 13h30 à 17h15", "7h30 · Total de 2 plages")]
+    [InlineData("8h-12h + 13h-17h", "8h00 · Total de 2 plages")]
+    [InlineData("22h à 6h", "8h00 · Durée, en passant minuit")]
+    [InlineData("14h30 - 2h15", "12h15 · Différence")]
+    [InlineData("14h30 + 2h15", "16h45 · Total")]
+    [InlineData("35h + 1h30 - 45 min", "35h45 · Total")]
+    [InlineData("1h30", "1h30 · Durée")]
+    [InlineData("8h75 à 9h", "")]
+    [InlineData("25h à 26h", "")]
+    [InlineData("1h - 2h + 3h - 9h", "7h00 · Total de 2 plages")]
+    public void Compte_les_heures(string query, string expected) => Assert.Equal(expected, First(query));
+
+    [Theory]
+    [InlineData("100 ht", "120,00 € TTC", "120,00")]
+    [InlineData("120 ttc", "100,00 € HT", "100,00")]
+    [InlineData("19,99€ ttc", "16,66 € HT", "16,66")]
+    [InlineData("100 ht à 8,5%", "108,50 € TTC", "108,50")]
+    [InlineData("moyenne 12 15 18", "15", "15")]
+    [InlineData("somme 1500 ; 500,5", "2 000,5", "2000,5")]
+    [InlineData("hex 255", "255", "255")]
+    [InlineData("ascii A", "A", "A")]
+    [InlineData("ascii 233", "é", "é")]
+    [InlineData("ascii 7", "7", "7")]
+    public void Calcule_le_quotidien(string query, string name, string copied)
+    {
+        var row = QuickAnswers.For(query)[0];
+        Assert.Equal(name, row.Name.Replace('\u202F', ' ').Replace('\u00A0', ' '));
+        Assert.Equal(copied, row.Value);
+    }
+
+    [Theory]
+    [InlineData("semaine", "Semaine 53")]
+    [InlineData("semaine 2", "Du 11 janvier au 17 janvier 2027")]
+    [InlineData("semaine 50", "Du 7 décembre au 13 décembre 2026")]
+    [InlineData("semaine 12 2026", "Du 16 mars au 22 mars 2026")]
+    [InlineData("demain", "vendredi 1er janvier 2027")]
+    [InlineData("jours avant noël", "359 jours")]
+    [InlineData("jours avant le nouvel an", "1 jour")]
+    [InlineData("jours depuis noel", "6 jours")]
+    [InlineData("jours avant 14/7/2027", "195 jours")]
+    [InlineData("du 4/1/2027 au 29/1/2027", "26 jours")]
+    [InlineData("feries", "vendredi 1er janvier 2027")]
+    public void Compte_les_jours(string query, string expected) => Assert.Equal(expected, QuickAnswers.Calendar(query, s_today)![0].Name);
+
+    [Theory]
+    [InlineData("semaine 54")]
+    [InlineData("semaine 0")]
+    [InlineData("semaine 53 2027")]
+    [InlineData("jours avant 1/1/2020")]
+    [InlineData("jours avant zorglub")]
+    [InlineData("du 31/2/2027 au 1/3/2027")]
+    [InlineData("semaines")]
+    public void Un_calendrier_impossible_ne_repond_pas(string query) => Assert.Null(QuickAnswers.Calendar(query, s_today));
+
+    [Fact]
+    public void Les_jours_ouvres_sautent_les_week_ends_et_les_feries()
+    {
+        Assert.Equal("20 jours ouvrés", QuickAnswers.Calendar("du 4/1/2027 au 29/1/2027", s_today)![1].Name);
+        // Mai 2027 : 21 jours de semaine, moins l'Ascension et le lundi de Pentecôte. Le 1er et le 8 tombent un samedi.
+        Assert.Equal("19 jours ouvrés", QuickAnswers.Calendar("du 1/5/2027 au 31/5/2027", s_today)![1].Name);
+        Assert.Equal(["Jour de l'an", "Lundi de Pâques", "Fête du travail", "Ascension", "Victoire de 1945", "Lundi de Pentecôte", "Fête nationale", "Assomption", "Toussaint", "Armistice de 1918", "Noël"],
+            QuickAnswers.Calendar("feries 2027", s_today)!.Select(d => d.Description));
+        // Dates de Pâques connues : 2024, 2025, 2026 et 2038, l'une des plus tardives.
+        foreach (var (year, day) in new[] { (2024, "lundi 1er avril"), (2025, "lundi 21 avril"), (2026, "lundi 6 avril"), (2038, "lundi 26 avril") })
+            Assert.StartsWith(day, QuickAnswers.Calendar($"feries {year}", s_today)!.Single(d => d.Description == "Lundi de Pâques").Name);
+    }
+
+    [Theory]
+    [InlineData("eventvwr", "Observateur d’événements")]
+    [InlineData("ncpa", "Connexions réseau")]
+    [InlineData("devmgmt", "Gestionnaire de périphériques")]
+    [InlineData("taskmgr", "Gestionnaire des tâches")]
+    [InlineData("diskm", "Gestion des disques")]
+    [InlineData("mode sombre", "Couleurs de Windows")]
+    [InlineData("desinstaller", "Applications installées")]
+    [InlineData("telechargements", "Téléchargements")]
+    [InlineData("hosts", "Dossier du fichier hosts")]
+    [InlineData("flushdns", "Vider le cache DNS")]
+    [InlineData("net", "Réseau et Internet")]
+    [InlineData("corbeille", "Corbeille")]
+    public void Un_outil_se_trouve_par_le_nom_que_tout_le_monde_tape(string query, string expected) => Assert.Equal(expected, s_engine.Search(query)[0].Command.Name);
+
+    [Theory]
+    [InlineData("ipconfig /all", "ipconfig /all")]
+    [InlineData("Get-Service spooler", "Get-Service spooler")]
+    [InlineData("net user adam", "net user adam")]
+    [InlineData("route print", "route print")]
+    [InlineData("dns github.com", "Resolve-DnsName github.com")]
+    [InlineData("traceroute 1.1.1.1", "tracert 1.1.1.1")]
+    [InlineData("installe vlc", "winget install vlc")]
+    [InlineData("installer visual studio code", "winget install \"visual studio code\"")]
+    public void Un_outil_de_Windows_se_lance_a_son_nom(string query, string line)
+    {
+        var command = s_engine.Search(query)[0].Command;
+        Assert.Equal(new CommandAction.Terminal(line), new CommandCatalog([]).ActionOf(command));
+        Assert.True(command.IsPrivate); // la ligne tapée ne s'écrit jamais sur le disque
+    }
+
+    [Theory]
+    [InlineData("sc query")] // un alias de PowerShell qui écrit un fichier
+    [InlineData("route")]
+    [InlineData("routeur salon")]
+    [InlineData("network")]
+    [InlineData("remove-item c:")]
+    [InlineData("stop-computer")]
+    [InlineData("shutdown /s")]
+    [InlineData("format c:")]
+    [InlineData("installe vlc; calc")]
+    [InlineData("installe --force")]
+    [InlineData("installe a & b")]
+    [InlineData("installe a \"b")]
+    public void Rien_de_dangereux_ne_part_sans_le_signe(string query) => Assert.DoesNotContain(s_engine.Search(query), r => r.Command.IsTerminal);
+
+    [Fact]
+    public void Une_commande_toute_prete_dit_quand_il_faut_les_droits()
+    {
+        var sfc = s_engine.Search("sfc")[0].Command;
+        Assert.Equal(new CommandAction.Terminal("sfc /scannow"), new CommandCatalog([]).ActionOf(sfc));
+        Assert.Contains("administrateur", sfc.Description);
+        Assert.Equal("Exécuter", sfc.Verb);
+        Assert.True(sfc.IsCounted);
     }
 }
