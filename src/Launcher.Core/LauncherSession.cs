@@ -38,6 +38,12 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     public LauncherCommand? SelectedPlanet { get; private set; } = Favorite(engine, usage);
     public decimal? Calculation { get; private set; }
 
+    /// <summary>Calcul complet quand la saisie prolonge le précédent : « 54*2 » pour « *2 ». Null sinon.</summary>
+    public string? Continued { get; private set; }
+
+    /// <summary>Dernier résultat affiché, gardé en mémoire seulement.</summary>
+    private decimal? _last;
+
     /// <summary>Réponses à copier, comme un sous-réseau. Elles prennent la place des résultats.</summary>
     private IReadOnlyList<PlanetItem> _answers = [];
     private int _answerIndex;
@@ -111,7 +117,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Query = query;
         Leave();
         var read = Understand(query);
-        (Calculation, _answers, _fromClipboard, Results) = (read.Calculation, read.Answers, read.FromClipboard, read.Results);
+        (Calculation, Continued, _answers, _fromClipboard, Results) = (read.Calculation, read.Continued, read.Answers, read.FromClipboard, read.Results);
         _answerIndex = 0;
         // De « #ff8 » à « #ff8a1f », deux lettres ne forment pas une couleur : la teinte reste, sinon l'horizon clignoterait.
         Tint = _fromClipboard ? null : ColorAnswers.Read(Meaning) ?? (Tint is { } tint && ColorAnswers.IsUnfinished(query) ? tint : null);
@@ -123,7 +129,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     }
 
     /// <summary>Ce qu'une saisie donne : un calcul, des réponses, ou des résultats.</summary>
-    private readonly record struct Reading(decimal? Calculation, IReadOnlyList<PlanetItem> Answers, bool FromClipboard, IReadOnlyList<SearchResult> Results)
+    private readonly record struct Reading(decimal? Calculation, IReadOnlyList<PlanetItem> Answers, bool FromClipboard, IReadOnlyList<SearchResult> Results, string? Continued = null)
     {
         /// <summary>Vrai si la saisie a été comprise telle quelle : il n'y a pas de phrase à traduire.</summary>
         public bool IsDirect => HasAnswer || Results.Count > 0 && Results[0].Score >= SearchEngine.DirectScore;
@@ -132,11 +138,16 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
 
     private Reading Read(string query, bool search = true)
     {
+        if (Continue(query) is { } longer && Calculator.TryEvaluate(longer, out var next)) return new(next, [], false, [], longer);
         if (Calculator.TryEvaluate(query, out var value)) return new(value, [], false, []);
         var copied = InClipboard(query);
         var answers = machine?.Invoke(query) ?? copied ?? QuickAnswers.For(query);
         return new(null, answers, copied is not null, search && answers.Count == 0 ? engine.Search(query, MaxRows) : []);
     }
+
+    /// <summary>« *2 » après un résultat de 54 : « 54*2 ». Un « - » reste le signe d'un nombre négatif.</summary>
+    private string? Continue(string query) => _last is not { } last || query.TrimStart() is not ['*' or '/' or '+' or '^' or '×' or '÷', _, ..] rest ? null
+        : last < 0 ? $"({Calculator.FormatForCopy(last)}){rest.TrimEnd()}" : Calculator.FormatForCopy(last) + rest.TrimEnd();
 
     /// <summary>Lit la saisie telle quelle, puis comme une phrase si elle ne dit rien de précis. Ce qui a été compris reste dans <see cref="Meaning"/>.</summary>
     private Reading Understand(string query)
@@ -319,7 +330,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         _fromClipboard = false;
         Tint = null;
         _answerIndex = 0;
-        Calculation = null;
+        _last = Calculation ?? _last;
+        (Calculation, Continued) = (null, null);
     }
 
     private void Leave()

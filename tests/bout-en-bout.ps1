@@ -205,6 +205,8 @@ try {
     Appuyer 0x11, 0x56
     Appuyer $entree
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '96' } 3) 'Une phrase simple donne sa réponse'
+    Valider '*2'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '192' } 3) 'Un calcul repart du dernier résultat'
 
     OuvrirScene | Out-Null
     Saisir '10.20.30.40/22'
