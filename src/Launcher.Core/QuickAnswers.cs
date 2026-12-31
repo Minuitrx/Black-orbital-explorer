@@ -73,7 +73,7 @@ public static partial class QuickAnswers
             Example("uac 66050", "Un compte Active Directory : désactivé, verrouillé, mot de passe sans fin…"),
             Example("lastlogon 133485408000000000", "Une date Active Directory en clair"),
             Example("robocopy 3", "Le code de sortie de robocopy, en clair"),
-            Example("commande partage", "Les commandes PowerShell du métier : « débloquer un compte ad », « commande wifi »"),
+            Example("commande partage", "Les commandes du métier : « débloquer un compte ad », « services linux », « vlan cisco »"),
             Example("ecran bleu 0x7e", "Un code d'arrêt de Windows, et où chercher d'abord"),
             Example("raid 5 4x4 to", "La place utile d'un RAID, et les pannes qu'il supporte"),
             Example("> ipconfig /all", "Une commande, dans un terminal"),

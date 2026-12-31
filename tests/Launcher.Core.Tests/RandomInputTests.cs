@@ -95,7 +95,8 @@ public class RandomInputTests
             if (query.Length > 2 && random.Next(3) == 0) query = query.Remove(random.Next(1, query.Length), 1);
             if (random.Next(3) == 0) query = query.Insert(random.Next(1, query.Length), "x");
             if (random.Next(4) == 0) query += " " + words[random.Next(words.Length)];
-            if (FuzzyMatcher.Normalize(query).Length < 3) continue;
+            // « note projet », avec un s perdu au hasard, demande une note : ce n'est plus une recherche.
+            if (FuzzyMatcher.Normalize(query).Length < 3 || DirectCommands.Note(query) is not null) continue;
 
             var all = files.Select(f => (f.Name, Score: FuzzyMatcher.Score(query, f.Name))).Where(f => f.Score > 0).ToList();
             if (all.Any(f => f.Score >= FuzzyMatcher.Contained)) all.RemoveAll(f => f.Score < FuzzyMatcher.Contained);
