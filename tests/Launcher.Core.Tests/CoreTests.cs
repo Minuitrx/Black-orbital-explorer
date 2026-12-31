@@ -1342,10 +1342,38 @@ public class PhraseTests
     [InlineData("la moitié de 75", "37,5")]
     [InlineData("racine carrée de 144", "12")]
     [InlineData("3/4 en %", "75")]
+    [InlineData("10 fois 5", "50")]
+    [InlineData("combien font 12 divisé par 4 ?", "3")]
+    [InlineData("20% de réduction sur 80 €", "64")]
+    [InlineData("ff en décimal", "255")]
+    [InlineData("1010 en décimal", "10")]
     public void Calcule_aussi_en_toutes_lettres(string typed, string expected)
     {
         _session.Type(typed);
         Assert.Equal(expected, _session.Answer);
+    }
+
+    [Theory]
+    [InlineData("ecran 2560x1440 27 pouces 480 hz", "108,8 ppp", "16:9", "2,08 ms")]
+    [InlineData("3440 x 1440 34\"", "109,7 ppp", "21:9", "79,7 x 33,3 cm")]
+    [InlineData("écran 1920x1200", "16:10", "2,3 millions de pixels", "2,3 millions de pixels")]
+    public void Decrit_un_ecran(string typed, string first, string second, string last)
+    {
+        var rows = QuickAnswers.For(typed);
+        Assert.Equal((first, second, last), (rows[0].Name, rows[1].Name, rows[^1].Name));
+    }
+
+    [Fact]
+    public void Un_tirage_reste_dans_ses_bornes()
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            Assert.InRange(int.Parse(QuickAnswers.For("nombre entre 10 et 3")[0].Name), 3, 10);
+            Assert.InRange(int.Parse(QuickAnswers.For("lance un dé")[0].Name), 1, 6);
+        }
+        Assert.Contains(QuickAnswers.For("pile ou face")[0].Name, new[] { "Pile", "Face" });
+        Assert.Empty(QuickAnswers.For("de")); // un mot, pas un dé
+        Assert.Empty(QuickAnswers.For("dé 1"));
     }
 
     [Theory]
@@ -1519,7 +1547,8 @@ public class FolderViewTests
     public void Une_planete_se_regle_en_parcourant_les_dossiers()
     {
         var names = Names(@"build = C:\");
-        Assert.Equal([@"C:\", @"C:\"], names[..2]); // le compiler, ou l'ouvrir
+        Assert.Equal([@"C:\", @"C:\"], names[..2]);
+        Assert.Equal(["Compiler", "Ouvrir"], _session.Rows.Take(2).Select(r => r.Aside));
         Assert.Equal(names.Length, names.Skip(1).Distinct().Count() + 1);
         Assert.Null(_session.Completion); // on y est déjà
         _session.SelectRow(2);

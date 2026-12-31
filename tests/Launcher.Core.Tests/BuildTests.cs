@@ -59,6 +59,7 @@ public class BuildTests
         Assert.Equal(["1 erreur", "grave", "petit"], items.Select(i => i.Name));
         Assert.Equal("À 14:05 · en 3,2 s · 1 avertissement · Entrée recommence", items[0].Description);
         Assert.Equal(("b.cs, ligne 2 · CS1002", "Ouvrir", @"C:\projet\b.cs|2"), (items[1].Description, items[1].Action, items[1].Value));
+        Assert.Equal(["", "b.cs, ligne 2", "a.cs, ligne 1"], items.Select(i => i.Aside));
         Assert.Equal("Avertissement · a.cs, ligne 1 · CS0168", items[2].Description);
         Assert.Equal("CS1002 : grave\nC:\\projet\\b.cs(2)", items[1].Full);
     }

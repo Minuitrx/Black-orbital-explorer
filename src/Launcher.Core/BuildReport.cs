@@ -51,6 +51,7 @@ public sealed record BuildReport(DateTime At, TimeSpan Took, int ExitCode, IRead
         var message = problem.Message.Length == 0 ? problem.Code : problem.Message;
         return new(message, string.Join(" · ", parts.Where(p => p.Length > 0)), problem.File.Length > 0 ? "Ouvrir" : "", problem.File.Length > 0 ? $"{problem.File}|{problem.Line}" : "")
         {
+            Aside = place.Length > 0 ? place : problem.Code,
             Full = string.Join('\n', new[] { problem.Code.Length > 0 ? $"{problem.Code} : {message}" : message, problem.File.Length > 0 ? problem.File + (problem.Line > 0 ? $"({problem.Line})" : "") : "" }.Where(l => l.Length > 0))
         };
     }

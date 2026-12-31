@@ -85,6 +85,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`base64 texte`**, **`sha256 texte`**, **`url texte`**, **`uuid`** ou **`epoch 1735689600`** : les petits outils qu'on cherche d'habitude sur un site web. Ici, le texte ne quitte pas le PC. `base64` décode aussi, y compris une commande `powershell -EncodedCommand`.
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
 - **Une mesure** : `27 pouces en cm`, `350 f en c`, `100 km/h en mph`, ou `10 km` seul pour les unités courantes.
+- **`ecran 2560x1440 27 pouces 480 hz`** : finesse, format, taille réelle, durée d'une image. **`pile ou face`**, **`dé`** ou **`nombre entre 1 et 100`** : un tirage au sort.
 - **`heure tokyo`** : l'heure dans une grande ville, et l'écart avec ici.
 - **Une couleur**, comme `#ff8a1f`, `rgb(255, 138, 31)` ou `hsl 29 100 56` : l'horizon prend cette couleur, et `Entrée` la copie sous l'écriture choisie.
 - **`note rappeler Paul`** : une ligne datée dans `Documents\Notes rapides.txt`. **`notes`** ouvre ce fichier.

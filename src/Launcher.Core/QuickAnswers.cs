@@ -44,6 +44,8 @@ public static partial class QuickAnswers
             Example("27 pouces en cm", "Une longueur, une masse, une vitesse, une température…"),
             Example("500 go en to", "Une taille, ou une base avec 0xff"),
             Example("10 go à 100 mbps", "La durée d'une copie"),
+            Example("ecran 2560x1440 27 pouces", "Un écran : finesse, format, taille. « 480 hz » donne la durée d'une image"),
+            Example("nombre entre 1 et 100", "Un tirage au sort, avec « pile ou face » et « dé »"),
             Example("#ff8a1f", "Une couleur, montrée en grand et réécrite"),
             Example("dans 45 jours", "Une date, comme « 3/1/2027 », « lundi prochain » ou « il y a 2 mois »"),
             Example("jours avant noel", "Des jours comptés, ouvrés aussi. « du 4/1/2027 au 29/1/2027 », « feries », « semaine 12 »"),
@@ -102,7 +104,7 @@ public static partial class QuickAnswers
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
             : Subnet(query) ?? Mask(query) ?? Raid(query) ?? Transfer(query) ?? AccountControl(query) ?? FileTime(query, TimeZoneInfo.Local) ?? Robocopy(query) ?? Memo(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Now(query, DateTimeOffset.Now) ?? Hours(query)
-                ?? Tax(query) ?? Series(query) ?? Character(query) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
+                ?? Screen(query) ?? Chance(query) ?? Tax(query) ?? Series(query) ?? Character(query) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }
 
