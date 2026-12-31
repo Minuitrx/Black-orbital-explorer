@@ -1213,7 +1213,7 @@ public class PhraseTests
     [InlineData("combien font 12*8", "12*8")]
     [InlineData("convertis 10 km en miles", "10 km en miles")]
     [InlineData("c'est quoi mon adresse ip ?", "ip")]
-    [InlineData("quelle carte graphique j'ai", "pc")]
+    [InlineData("quelle carte graphique j'ai", "carte graphique")]
     [InlineData("génère un mot de passe de 24 caractères", "mdp 24")]
     [InlineData("joue à Valorant", "lance Valorant")]
     [InlineData("je veux jouer à valorant", "lance valorant")]
@@ -1228,7 +1228,7 @@ public class PhraseTests
     [InlineData("combien de km en 10 miles ?", "10 miles en km")]
     [InlineData("c'est quand Pâques ?", "jours avant Pâques")]
     [InlineData("mets un minuteur de 5 minutes", "horloge")]
-    [InlineData("quel est mon processeur ?", "pc")]
+    [InlineData("quel est mon processeur ?", "processeur")]
     [InlineData("active le mode avion", "avion")]
     public void Comprend_une_phrase(string typed, string meaning)
     {
@@ -1247,6 +1247,7 @@ public class PhraseTests
     [InlineData("je veux aller sur YouTube", "https://youtube.com/")]
     [InlineData("ouvre youtube et cherche lofi girl", "https://www.youtube.com/results?search_query=lofi%20girl")]
     [InlineData("traduis Bonjour en anglais", "https://translate.google.com/?sl=auto&tl=en&text=Bonjour")]
+    [InlineData("bonjour en anglais", "https://translate.google.com/?sl=auto&tl=en&text=bonjour")]
     [InlineData("traduis en espagnol bonne année", "https://translate.google.com/?sl=auto&tl=es&text=bonne%20ann%C3%A9e")]
     public void Une_demande_de_page_ouvre_la_bonne(string typed, string address)
     {

@@ -593,7 +593,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (TextTools.Asks(query)) return Copied() is { } text ? TextTools.For(text) : null;
         if (_isolated) return null;
         if (NetworkAnswers.Asks(query)) return NetworkAnswers.Read();
-        return ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
+        return ComputerAnswers.Asks(query) ? ComputerAnswers.Focus(ComputerProbe.Read(), query) : null;
     }
 
     private IReadOnlyList<PlanetItem>? ContentsOf(LauncherCommand command) => _catalog.ActionOf(command) switch

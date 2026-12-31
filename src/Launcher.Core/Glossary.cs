@@ -1,10 +1,12 @@
+using System.Text.RegularExpressions;
+
 namespace BlackOrbital.Core;
 
 /// <summary>
 /// Un petit glossaire d'administration : « vlan », « c'est quoi le dhcp ». Écrit ici à la main, donc disponible sans réseau. Il ne répond qu'aux mots de
 /// sa liste : le reste part en recherche web.
 /// </summary>
-public static class Glossary
+public static partial class Glossary
 {
     /// <param name="Names">Façons de l'écrire, séparées par « | ». La première s'affiche.</param>
     private sealed record Term(string Names, string Short, string Text);
@@ -133,6 +135,8 @@ public static class Glossary
     /// <summary>La définition d'un terme de la liste, avec ou sans article. Null si le mot n'y est pas.</summary>
     public static IReadOnlyList<PlanetItem>? For(string query)
     {
+        // « différence entre tcp et udp » ou « tcp vs udp » : les deux définitions, l'une sous l'autre.
+        if (Pair().Match(Key(query)) is { Success: true } pair && For(pair.Groups["a"].Value) is { } first && For(pair.Groups["b"].Value) is { } second && first[0] != second[0]) return [.. first, .. second];
         if (query.Length is < 2 or > 48) return null;
         var key = Key(query);
         foreach (var start in (ReadOnlySpan<string>)["le ", "la ", "les ", "l'", "un ", "une ", "du ", "des "])
@@ -143,6 +147,9 @@ public static class Glossary
             }
         return s_byName.TryGetValue(key, out var found) || key.EndsWith('s') && s_byName.TryGetValue(key[..^1], out found) ? [found] : null;
     }
+
+    [GeneratedRegex(@"^((quelle est )?(la )?differences? (entre )?)?(?<a>\S.{0,46}?) (vs|ou|et|contre) (?<b>\S.{0,46}?)[ ?!.]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex Pair();
 
     private static string Key(string name) => FuzzyMatcher.Normalize(name);
 

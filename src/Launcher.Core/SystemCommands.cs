@@ -20,6 +20,8 @@ public static class SystemCommands
 
         Open("capture", "Capture d’écran", "Choisis une zone", "ms-screenclip:", "screenshot"),
         Open("ecran", "Affichage", "Résolution, fréquence, échelle", "ms-settings:display", "moniteur", "resolution", "hdr", "luminosite"),
+        Open("frequence", "Fréquence de l’écran", "Hz et profondeur de couleur, écran par écran", "ms-settings:display-advanced", "frequence ecran", "hz", "taux de rafraichissement", "rafraichissement"),
+        Open("camera", "Caméra", "Applis autorisées à filmer", "ms-settings:privacy-webcam", "webcam"),
         Open("son", "Son", "Sortie, micro, volume", "ms-settings:sound", "audio", "haut-parleurs", "casque", "micro"),
         Open("wifi", "Réseau et Internet", "Wi-Fi, Ethernet, VPN", "ms-settings:network-status", "internet", "ethernet"),
         Open("bt", "Bluetooth et appareils", "Casque, souris, manette", "ms-settings:bluetooth"),
@@ -34,7 +36,7 @@ public static class SystemCommands
         Open("fond", "Fond d’écran", "Image, couleur ou diaporama", "ms-settings:personalization-background", "wallpaper"),
         Open("alimentation", "Alimentation et mise en veille", "Quand l’écran et le PC s’endorment", "ms-settings:powersleep", "energie", "batterie"),
         Open("notifs", "Notifications", "Applis autorisées, ne pas déranger", "ms-settings:notifications", "ne pas deranger"),
-        Open("souris", "Souris", "Vitesse, boutons, défilement", "ms-settings:mousetouchpad"),
+        Open("souris", "Souris", "Vitesse, boutons, défilement", "ms-settings:mousetouchpad", "sensibilite souris", "sensibilite de la souris"),
         Open("clavier", "Saisie et clavier", "Correction, suggestions, claviers", "ms-settings:typing"),
         Open("langue", "Langue et région", "Langue de Windows, clavier, formats", "ms-settings:regionlanguage", "region"),
         Open("veilleuse", "Éclairage nocturne", "Moins de bleu le soir", "ms-settings:nightlight", "night light", "lumiere bleue"),
@@ -80,6 +82,7 @@ public static class SystemCommands
         Open("appdata", "AppData", "Les réglages de tes applis", "shell:AppData"),
         Open("temp", "Fichiers temporaires", "Le dossier Temp de ta session", "%TEMP%\\"),
         Open("autostart", "Dossier de démarrage", "Un raccourci posé ici se lance avec Windows", "shell:Startup"),
+        Open("system32", "System32", "Le dossier de Windows, à ne pas modifier", @"%SystemRoot%\System32\"),
         Open("etc", "Dossier du fichier hosts", "À modifier en administrateur", @"%SystemRoot%\System32\drivers\etc\", "hosts"),
 
         Tool("flushdns", "Vider le cache DNS", "ipconfig /flushdns"),

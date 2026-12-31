@@ -161,6 +161,7 @@ public static partial class QuickAnswers
     /// <summary>Aide-mémoire fixes : « osi », « rj45 » et « fsmo ».</summary>
     private static IReadOnlyList<PlanetItem>? Memo(string query) => query.ToLowerInvariant() switch
     {
+        ['c', 'o', 'u', 'c', 'h', 'e', ' ', >= '1' and <= '7' and var layer] => [Memo("osi")![7 - (layer - '0')]],
         "osi" or "modele osi" or "modèle osi" or "couches osi" =>
         [
             Row("7 · Application", "HTTP, DNS, DHCP, SMB, LDAP, SMTP"), Row("6 · Présentation", "Chiffrement, encodage, compression : TLS, JPEG"),

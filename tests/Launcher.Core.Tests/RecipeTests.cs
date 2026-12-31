@@ -150,3 +150,38 @@ public class QueryHistoryTests
         Assert.Equal("a", typed.Previous("b"));
     }
 }
+
+public class CompareTests
+{
+    [Theory]
+    [InlineData("différence entre tcp et udp", "TCP", "UDP")]
+    [InlineData("gpo vs intune", "GPO", "Intune")]
+    [InlineData("quelle est la différence entre un nas et un san ?", "NAS", "SAN")]
+    public void Compare_deux_mots_du_metier(string typed, string first, string second)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var session = new LauncherSession(new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate)), usage);
+        session.Show();
+        session.Type(typed);
+        Assert.Equal(2, session.Rows.Count);
+        Assert.StartsWith(first + " ·", session.Rows[0].Name);
+        Assert.StartsWith(second + " ·", session.Rows[1].Name);
+    }
+
+    [Theory]
+    [InlineData("tcp et spotify")]
+    [InlineData("ssl vs tls")] // le même terme
+    [InlineData("vs")]
+    public void Ne_compare_que_deux_mots_connus(string typed) => Assert.Null(Glossary.For(typed));
+
+    [Fact]
+    public void Une_piece_du_pc_passe_en_tete()
+    {
+        PlanetItem[] rows = [new("Windows 11", "Version 25H2", "", ""), new("RX 6800", "Carte graphique · pilote 32", "", ""), new("16 Go sur 32 Go", "Mémoire utilisée", "", "")];
+        Assert.Equal("RX 6800", ComputerAnswers.Focus(rows, "GPU")[0].Name);
+        Assert.Equal("16 Go sur 32 Go", ComputerAnswers.Focus(rows, "ram")[0].Name);
+        Assert.Equal("Windows 11", ComputerAnswers.Focus(rows, "pc")[0].Name);
+        Assert.Contains(Phrases.Read("quelle est ma carte graphique ?"), m => ComputerAnswers.Asks(m.Query) && m.Query == "carte graphique");
+    }
+}
