@@ -30,6 +30,20 @@ public sealed unsafe class TrayIcon(nint window, uint message) : IDisposable
         return PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data) || PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_ADD, &data);
     }
 
+    /// <summary>Un clic sur l'avis de <see cref="Tell"/>.</summary>
+    public const uint TipClicked = PInvoke.WM_USER + 5; // NIN_BALLOONUSERCLICK
+
+    /// <summary>Un avis de Windows, sans son. Windows le garde pour lui quand « Ne pas déranger » est actif.</summary>
+    public bool Tell(string title, string text)
+    {
+        var data = Describe();
+        data.uFlags = NOTIFY_ICON_DATA_FLAGS.NIF_INFO;
+        data.dwInfoFlags = NOTIFY_ICON_INFOTIP_FLAGS.NIIF_NOSOUND | NOTIFY_ICON_INFOTIP_FLAGS.NIIF_RESPECT_QUIET_TIME;
+        data.szInfoTitle = title;
+        data.szInfo = text;
+        return PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data);
+    }
+
     public void ShowMenu(IEnumerable<MenuEntry> entries)
     {
         var menu = PInvoke.CreatePopupMenu();

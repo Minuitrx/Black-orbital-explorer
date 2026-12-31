@@ -66,6 +66,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <summary>Dernière compilation de chaque planète. Le résultat est vide tant qu'elle tourne.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (BuildStep Step, DateTime Since, IReadOnlyList<PlanetItem>? Result)> _builds = new();
 
+    /// <summary>Dernière planète qui a fini de compiler.</summary>
+    private volatile LauncherCommand? _finished;
+
     private Renderer? _renderer;
     private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
     private int _pixelWidth, _pixelHeight;
@@ -615,11 +618,30 @@ internal sealed unsafe class LauncherWindow : IDisposable
         {
             var report = BuildRunner.Run(build.Step);
             _builds[planet.Id] = (build.Step, report.At, report.ToItems());
+            _finished = planet;
             // Ni le projet ni ses erreurs n'entrent dans le journal.
             AppFiles.Log($"Compilation finie en {report.Took.TotalSeconds:0.0} s, code {report.ExitCode}, {report.Errors} erreur(s).");
             PInvoke.PostMessage(window, BuildReadyMessage, default, default);
         }, AppFiles.Log);
         if (_session.Refresh()) StartMotion();
+    }
+
+    /// <summary>Une compilation finie pendant que la scène est fermée : un avis de Windows le dit. Jamais pendant un jeu.</summary>
+    private void TellBuild()
+    {
+        if (_asleep || _finished is not { } planet || !_builds.TryGetValue(planet.Id, out var last) || last.Result is not { } result) return;
+        AppFiles.Log(_tray.Tell(planet.Name, $"{result[0].Name}. Clique pour voir le résultat.") ? "Avis de compilation affiché." : "Avis de compilation refusé par Windows.");
+    }
+
+    /// <summary>Un clic sur l'avis ouvre la planète qui a compilé.</summary>
+    private void OpenFinished()
+    {
+        Open();
+        if (!IsOpen || _finished is not { } planet || _engine.Planets.Concat(_catalog.Extras).FirstOrDefault(p => p.Id == planet.Id) is not { } shown) return;
+        Type(shown.Key);
+        if (_session.Selected?.Id != shown.Id) return;
+        _session.Enter();
+        FollowSession();
     }
 
     /// <summary>Mesure le disque la première fois qu'on entre dans la planète. S'arrête dès que la scène se ferme, donc dès qu'un jeu démarre.</summary>
@@ -973,6 +995,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private void TrayClick(uint mouse)
     {
         if (mouse == PInvoke.WM_LBUTTONUP) Open();
+        else if (mouse == TrayIcon.TipClicked) OpenFinished();
         else if (mouse == PInvoke.WM_RBUTTONUP)
             _tray.ShowMenu(
             [
@@ -1203,6 +1226,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 _engine.SetRecent(_recent);
                 // Quelques lettres ont pu être tapées pendant la lecture : leurs résultats se complètent.
                 if (_session.Refresh()) StartMotion();
+                return true;
+            case BuildReadyMessage when !IsOpen:
+                TellBuild();
                 return true;
             case StorageReadyMessage or BuildReadyMessage:
                 if (_session.Refresh()) StartMotion();
