@@ -65,3 +65,4 @@ IMMDeviceEnumerator
 IMMDevice
 IAudioEndpointVolume
 GlobalMemoryStatusEx
+WM_USER

@@ -479,6 +479,7 @@ try {
     Verifier ([Natif]::IsWindowVisible($fenetre)) 'La scène reste ouverte pendant la compilation'
     Appuyer $echap; Appuyer $echap
     Verifier (Attendre { (Compter 'code 1, 1 erreur(s)') -eq 1 } 90) 'La compilation continue scène fermée, et trouve la faute'
+    Verifier (Attendre { (Compter 'Avis de compilation affiché') -eq 1 } 5) 'Un avis de Windows dit que c''est fini'
     Valider 'build'
     Start-Sleep -Milliseconds 300
     Appuyer 0x28
