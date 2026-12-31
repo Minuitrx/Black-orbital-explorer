@@ -726,7 +726,7 @@ public sealed class FileIndexTests : IDisposable
 
         var engine = new SearchEngine(new CommandCatalog([]).Planets, new UsageTracker(new FakeClock()));
         engine.SetRecent(SearchList.From(recent));
-        Assert.Equal(recent.Take(7), engine.Search("récents").Select(r => r.Command));
+        Assert.Equal(recent, engine.Search("récents").Select(r => r.Command));
         Assert.All(engine.Search("recents pdf"), r => Assert.EndsWith(".pdf", r.Command.Name));
         Assert.Equal("fichier 100.pdf", engine.Search("recents 100")[0].Command.Name);
         Assert.Empty(engine.Search("recents zorglub"));

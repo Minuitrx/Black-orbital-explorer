@@ -1458,6 +1458,28 @@ public class FolderViewTests
     }
 
     [Fact]
+    public void Un_long_dossier_defile()
+    {
+        var files = Enumerable.Range(1, 30).Select(i => new FolderEntry($"f{i:00}.txt", false, false, 1, default)).ToList();
+        var catalog = new CommandCatalog([]);
+        var usage = new UsageTracker(_clock);
+        var session = new LauncherSession(new(catalog.Planets, usage, folders: new FolderView(_ => files, _clock)), usage);
+        session.Show();
+        session.Type(@"C:\");
+        Assert.Equal(("1 sur 31", 0, LauncherSession.MaxRows), (session.Position, session.SelectedRow, session.Rows.Count));
+        for (var i = 0; i < 9; i++) session.Move(1);
+        Assert.Equal(("10 sur 31", "f09.txt", "f03.txt"), (session.Position, session.Rows[session.SelectedRow].Name, session.Rows[0].Name));
+        Assert.False(session.SelectRow(2)); // un clic vise la ligne vue, pas la troisième du dossier
+        Assert.Equal("f05.txt", session.Selected!.Name);
+        session.Page(1);
+        Assert.Equal("f12.txt", session.Selected!.Name);
+        session.Page(9);
+        Assert.Equal(("31 sur 31", "f30.txt"), (session.Position, session.Selected!.Name));
+        session.Move(1);
+        Assert.Equal((@"C:\", 0), (session.Selected!.Name, session.SelectedRow));
+    }
+
+    [Fact]
     public void Tab_entre_aussi_dans_une_variable_de_windows()
     {
         Names("%temp%");

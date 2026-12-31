@@ -40,7 +40,7 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | `Ctrl + V` | Colle dans la saisie, première ligne seulement |
 | `Tab` | Plonge dans la planète choisie, ou entre dans le dossier choisi |
 | `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |
-| `Ctrl + Entrée` | Sur un fichier : le montre dans son dossier |
+| `Ctrl + Entrée` | Sur un fichier ou un chemin : le montre dans son dossier |
 | `Ctrl + Maj + Entrée` | Sur une appli : la lance en administrateur, avec la demande de Windows |
 | `Ctrl + 1` à `Ctrl + 7` | Valide directement cette ligne. Les numéros apparaissent tant que `Ctrl` est enfoncé |
 | `Ctrl + C` | Copie le chemin, l'adresse ou le texte de la ligne choisie |
@@ -57,7 +57,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`?`** : la liste de tout ce qui marche, avec un exemple à essayer. `? réseau` ne garde que ce qui en parle.
 - **Une phrase simple**, comme `mets le son à 30`, `quelle heure est-il à Tokyo ?`, `combien font 12*8`, `c'est quoi l'erreur 0x80070005`, `traduis bonjour en anglais` ou `lofi sur youtube`. Ce sont des tournures écrites dans le lanceur : aucune IA, rien n'est envoyé. Une phrase qu'il ne connaît pas reste une recherche.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
-- **`recents`** : tes derniers fichiers modifiés ou téléchargés. `recents pdf` les filtre par nom, dossier ou type.
+- **`recents`** : tes derniers fichiers modifiés ou téléchargés. `recents pdf` les filtre par nom, dossier ou type. La liste défile, jusqu'aux 200 derniers.
 - **`eventvwr`**, **`ncpa`**, **`mode sombre`**, **`corbeille`** : un outil, un réglage ou un dossier de Windows se trouve aussi par son nom courant.
 - **`installe vlc`** : lance `winget install vlc` dans un terminal, ou cherche le nom exact.
 - **`ferme spotify`** : demande à ses fenêtres de se fermer, comme un clic sur la croix. Cherche dans les titres et les noms d'applis, jamais dans un jeu.
