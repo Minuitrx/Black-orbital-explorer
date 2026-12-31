@@ -39,7 +39,7 @@ public static partial class QuickAnswers
         if (!decimal.TryParse(match.Groups["n"].Value.Replace(',', '.'), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)) return null;
         try
         {
-            var typed = $"{Write(number)} {from.Name}";
+            var typed = $"{Write(number)} {Named(from, number)}";
             if (match.Groups["to"].Success)
                 return s_units.TryGetValue(FuzzyMatcher.Normalize(match.Groups["to"].Value), out var to) && to.Kind == from.Kind ? [Converted(to, typed)] : null;
             return s_usual[from.Kind].Select(u => s_units[u]).Where(u => u != from).Select(u => Converted(u, typed)).ToList();
@@ -49,7 +49,10 @@ public static partial class QuickAnswers
             return null;
         }
 
-        PlanetItem Converted(Unit to, string typed) => Row($"{Write((number * from.Factor + from.Offset - to.Offset) / to.Factor)} {to.Name}", typed);
+        PlanetItem Converted(Unit to, string typed) => (number * from.Factor + from.Offset - to.Offset) / to.Factor is var value ? Row($"{Write(value)} {Named(to, value)}", typed) : throw new System.Diagnostics.UnreachableException();
+
+        // « 1 semaine », « 1,5 jour » : le pluriel commence à deux.
+        static string Named(Unit unit, decimal value) => value is > -2 and < 2 && unit.Name is [_, _, .., 's'] ? unit.Name[..^1] : unit.Name;
     }
 
     /// <summary>« heure tokyo » : l'heure là-bas et l'écart avec ici. Le début du nom suffit.</summary>

@@ -180,6 +180,13 @@ public static partial class QuickAnswers
         }
         // Une fête par son début, « noel » ou « nouvel an » : la prochaine, ou la dernière passée.
         var all = Holidays(today.Year - 1).Concat(Holidays(today.Year)).Concat(Holidays(today.Year + 1)).Where(h => text.Length > 3 && Named(h.Name, text));
+        // « noel 2028 » : cette année-là, passée ou non.
+        if (text.Length > 8 && text[^5] == ' ' && int.TryParse(text[^4..], NumberStyles.None, CultureInfo.InvariantCulture, out var asked))
+        {
+            var feast = text[..^5];
+            day = feast == "paques" && asked is >= 1583 and <= 9998 ? Easter(asked) : Holidays(asked).Where(h => Named(h.Name, feast)).Select(h => h.Day).FirstOrDefault();
+            return day != default;
+        }
         // Le dimanche de Pâques n'est pas férié, mais c'est lui qu'on cherche.
         if (text == "paques") all = Enumerable.Range(today.Year - 1, 3).Select(year => (Easter(year), "Pâques"));
         day = (past ? all.Where(h => h.Day <= today).Select(h => h.Day).DefaultIfEmpty().Max() : all.Where(h => h.Day >= today).Select(h => h.Day).DefaultIfEmpty().Min());
