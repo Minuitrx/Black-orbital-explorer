@@ -89,7 +89,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     {
         get
         {
-            var (index, count) = IsInside ? (_itemIndex, _items.Count) : (_answerIndex, _answers.Count);
+            var (index, count) = IsInside ? (_itemIndex, _items.Count) : _answers.Count > 0 ? (_answerIndex, _answers.Count) : (ResultIndex, Results.Count);
             return count > MaxRows ? $"{index + 1} sur {count}" : null;
         }
     }
@@ -170,7 +170,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             // Une demande de page web garde une seule ligne web. Sinon, la recherche de la phrase entière reste en dernier.
             var found = read.Results.Where(r => !r.Command.IsWeb || r.Score > 0 || web).ToList();
             if (web && found.FindIndex(r => r.Command.IsWeb) is >= 0 and var first) found.RemoveAll(r => r.Command.IsWeb && r != found[first]);
-            return read with { Results = named.Concat(found).Concat(web ? [] : typed.Results).DistinctBy(r => r.Command.Id).Take(MaxRows).ToList() };
+            return read with { Results = named.Concat(found).Concat(web ? [] : typed.Results).DistinctBy(r => r.Command.Id).Take(Math.Max(MaxRows, read.Results.Count)).ToList() };
         }
         return typed;
     }
@@ -199,14 +199,25 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         UpdateRows();
     }
 
+    /// <summary>Place de la ligne choisie parmi tous les résultats, ou -1.</summary>
+    private int ResultIndex
+    {
+        get
+        {
+            for (var i = 0; i < Results.Count; i++) if (Results[i].Command == Selected) return i;
+            return -1;
+        }
+    }
+
     /// <summary>Avance ou recule d'un écran dans une longue liste, et s'arrête au bout. Ailleurs, ne fait rien.</summary>
     public void Page(int direction)
     {
-        var (index, count) = _inside ? (_itemIndex, _items.Count) : (_answerIndex, _answers.Count);
+        var (index, count) = _inside ? (_itemIndex, _items.Count) : _answers.Count > 0 ? (_answerIndex, _answers.Count) : (ResultIndex, Results.Count);
         if (count == 0) return;
         index = Math.Clamp(index + direction * MaxRows, 0, count - 1);
         if (_inside) _itemIndex = index;
-        else _answerIndex = index;
+        else if (_answers.Count > 0) _answerIndex = index;
+        else Choose(Results[index].Command);
         UpdateRows();
     }
 
@@ -263,7 +274,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (row == SelectedRow) return true;
         if (_inside) _itemIndex += row - SelectedRow;
         else if (_answers.Count > 0) _answerIndex += row - SelectedRow;
-        else Choose(Results[row].Command);
+        else Choose(Results[Math.Max(ResultIndex, 0) - Math.Max(SelectedRow, 0) + row].Command);
         UpdateRows();
         return false;
     }
@@ -369,14 +380,15 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             SelectedRow = _answerIndex - top;
             return;
         }
-        Rows = Results.Take(MaxRows)
+        var chosen = ResultIndex;
+        var above = Math.Max(0, chosen - MaxRows + 1);
+        Rows = Results.Skip(above).Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.Verb,
                 Aside: r.Command.IsFile || r.Command.IsWindow || r.Command.IsPath && Results.Count > 1 ? r.Command.Description : "",
                 Match: r.Command is { IsPrivate: true, IsWindow: false } ? default : Match(r.Command.Name)))
             .ToList();
-        SelectedRow = -1;
-        for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
+        SelectedRow = chosen < 0 ? -1 : chosen - above;
     }
 
     /// <summary>Lettres à mettre en valeur dans un nom. Pour « lance spotify », ce sont celles de « spotify ».</summary>

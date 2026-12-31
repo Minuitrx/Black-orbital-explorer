@@ -35,8 +35,14 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
     private const double WindowWeight = .95, FileWeight = .78;
     private const int MinFileQuery = 3;
 
+    // « dev » trouve « devmgmt », mais après les noms qui montrent vraiment ces lettres.
+    private const double AliasWeight = .85;
+
     // Sous un nom exact (100), au-dessus d'un simple début de nom (90) : l'appli « Ping Pong » reste accessible.
     internal const double DirectScore = 95;
+
+    // Un dossier et les derniers fichiers se parcourent : ils dépassent l'écran, contrairement à une recherche.
+    private const int MaxBrowsed = 500;
 
     private readonly SearchList _commands = SearchList.From(planets.Concat(extras ?? []));
     private readonly List<LauncherCommand> _known = [.. planets, .. extras ?? []];
@@ -93,10 +99,10 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (AssignmentIn(query) is { } assignment) return Offers(assignment, limit);
         var target = TargetOf(query);
         if (LauncherCommand.ForTerminal(query) is { } line) return [new(line, 200)];
-        if (DirectCommands.Path(target ?? query) is { } place) return (folders?.Rows(place, limit) ?? [place]).Select(c => new SearchResult(c, 200)).ToList();
+        if (DirectCommands.Path(target ?? query) is { } place) return (folders?.Rows(place, MaxBrowsed) ?? [place]).Select(c => new SearchResult(c, 200)).ToList();
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
-        if (Latest(typed, limit) is { Count: > 0 } latest) return latest;
+        if (Latest(typed, MaxBrowsed) is { Count: > 0 } latest) return latest;
         // La phrase entière compte aussi : un fichier peut s'appeler « Lancer le serveur ».
         var wanted = target is null ? "" : FuzzyMatcher.Normalize(target);
         var direct = DirectCommands.Machine(target ?? query) is { } machine ? [machine] : DirectCommands.Hash(query) is { } hash ? [hash] : DirectCommands.Note(query) is { } note ? [note]
@@ -197,7 +203,7 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         // Un autre nom, comme « eventvwr », ne compte que tapé depuis son début : il ne se voit pas dans la ligne.
         foreach (var alias in entry.Aliases)
             if (alias == typed) return (200, 200);
-            else if (typed.Length > 2 && alias.StartsWith(typed, StringComparison.Ordinal)) text = Math.Max(text, FuzzyMatcher.ScoreNormalized(typed, alias));
+            else if (typed.Length > 2 && alias.StartsWith(typed, StringComparison.Ordinal)) text = Math.Max(text, FuzzyMatcher.ScoreNormalized(typed, alias) * AliasWeight);
         return (text, text <= 0 ? 0 : text + MaxUsageBonus * (1 - Math.Exp(-usage.WeightOf(entry.Command.Id) / 5)));
     }
 }

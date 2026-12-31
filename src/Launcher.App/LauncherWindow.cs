@@ -759,6 +759,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
             _runner.Terminal(elevated.Line, admin: true);
             return;
         }
+        if (!_isolated && control && !shift && _catalog.ActionOf(command) is CommandAction.OpenPath { Target: [_, ':', '\\', _, ..] } place)
+        {
+            _runner.Reveal(place.Target.TrimEnd('\\'));
+            return;
+        }
         if (!_isolated && control && _catalog.ActionOf(command) is CommandAction.Open open)
         {
             if (command.IsFile)
