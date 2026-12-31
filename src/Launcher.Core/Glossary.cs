@@ -157,6 +157,6 @@ public static partial class Glossary
     private static PlanetItem ToItem(Term term)
     {
         var name = term.Names.Split('|')[0];
-        return new($"{name} · {term.Short}", "Entrée copie la définition", "Copier", $"{name} : {term.Text}");
+        return new(name, term.Short, "Copier", $"{name} : {term.Text}");
     }
 }
