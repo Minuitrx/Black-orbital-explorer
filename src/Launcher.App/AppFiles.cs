@@ -23,6 +23,38 @@ internal static class AppFiles
     public static string JournalPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.Name, "journal.txt");
 
+    /// <summary>Notes rapides, dans Documents : elles sont à l'utilisateur, pas au lanceur.</summary>
+    public static string NotesPath { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Notes rapides.txt");
+
+    /// <summary>Ajoute une ligne datée aux notes. Son texte n'entre pas dans le journal.</summary>
+    public static bool AddNote(string text)
+    {
+        try
+        {
+            File.AppendAllText(NotesPath, $"{DateTime.Now:dd/MM/yyyy HH:mm}  {text}{Environment.NewLine}", Encoding.UTF8);
+            Log("Note ajoutée.");
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Note non enregistrée : {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Crée le fichier de notes s'il n'existe pas : le Bloc-notes demanderait quoi en faire.</summary>
+    public static void EnsureNotes()
+    {
+        try
+        {
+            if (!File.Exists(NotesPath)) File.WriteAllText(NotesPath, "", Encoding.UTF8);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Notes inaccessibles : {e.Message}");
+        }
+    }
+
     /// <summary>Lit les réglages, et crée le fichier au premier lancement pour qu'il soit facile à modifier.</summary>
     public static LauncherSettings LoadSettings()
     {

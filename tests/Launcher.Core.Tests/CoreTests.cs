@@ -444,3 +444,126 @@ public class WindowAndVolumeTests
     [InlineData("volumes 30")]
     public void Un_volume_impossible_n_est_pas_propose(string query) => Assert.DoesNotContain(_engine.Search(query), r => r.Command.IsVolume);
 }
+
+public class DailyAnswersTests
+{
+    [Theory]
+    [InlineData("#ff8a1f", "#FF8A1F", "rgb(255, 138, 31)", "hsl(29, 100%, 56%)")]
+    [InlineData("#F80", "#FF8800", "rgb(255, 136, 0)", "hsl(32, 100%, 50%)")]
+    [InlineData("rgb(255, 138, 31)", "#FF8A1F", "rgb(255, 138, 31)", "hsl(29, 100%, 56%)")]
+    [InlineData("rgb 0 0 0", "#000000", "rgb(0, 0, 0)", "hsl(0, 0%, 0%)")]
+    [InlineData("hsl(120, 100%, 25%)", "#008000", "rgb(0, 128, 0)", "hsl(120, 100%, 25%)")]
+    [InlineData("hsl 240 100 50", "#0000FF", "rgb(0, 0, 255)", "hsl(240, 100%, 50%)")]
+    public void Une_couleur_se_reecrit(string query, params string[] expected) => Assert.Equal(expected, QuickAnswers.For(query).Take(3).Select(r => r.Value));
+
+    [Theory]
+    [InlineData("#ff8")]
+    [InlineData("#ff8a1")]
+    [InlineData("rgb(256, 0, 0)")]
+    [InlineData("hsl 361 0 0")]
+    [InlineData("#zzzzzz")]
+    public void Une_couleur_incomplete_ne_plante_pas(string query) => Assert.Equal(query == "#ff8", ColorAnswers.Read(query) is not null);
+
+    [Fact]
+    public void Le_contraste_suit_le_W3C()
+    {
+        Assert.Equal(21, ColorAnswers.Contrast(new(0, 0, 0), new(1, 1, 1)), 3);
+        Assert.Equal("Texte noir", ColorAnswers.For("#19FF8C")![4].Name);
+        Assert.Equal("Texte blanc", ColorAnswers.For("#0000ff")![4].Name);
+    }
+
+    [Theory]
+    [InlineData("27 pouces en cm", "68,58 cm")]
+    [InlineData("180 cm en pieds", "5,9055 pieds")]
+    [InlineData("10 miles en km", "16,09 km")]
+    [InlineData("70 kg en livres", "154,32 livres")]
+    [InlineData("100 km/h en mph", "62,14 mph")]
+    [InlineData("350 f en c", "176,67 °C")]
+    [InlineData("-40 °c en °f", "-40 °F")]
+    [InlineData("0 c en k", "273,15 K")]
+    [InlineData("90 min en h", "1,5 h")]
+    [InlineData("2 gallons en litres", "7,5708 L")]
+    [InlineData("500 go en to", "0,5 To")]
+    public void Une_mesure_se_convertit(string query, string expected) => Assert.Equal(expected, Assert.Single(QuickAnswers.For(query)).Value);
+
+    [Theory]
+    [InlineData("10 km en kg")]
+    [InlineData("10 bananes")]
+    [InlineData("10 km en zorgs")]
+    [InlineData("99999999999999999999999999999 km en mm")]
+    public void Une_conversion_impossible_ne_repond_pas(string query) => Assert.Empty(QuickAnswers.For(query));
+
+    [Fact]
+    public void Sans_unite_d_arrivee_les_plus_courantes_sont_donnees() =>
+        Assert.Equal(["2,54 m", "254 cm", "0,0025 km", "8,3333 pieds", "0,0016 miles"], QuickAnswers.For("100 pouces").Select(r => r.Value));
+
+    [Theory]
+    [InlineData("heure tokyo", "20:30 à Tokyo", "8 h de plus")]
+    [InlineData("heure à new york", "06:30 à New York", "6 h de moins")]
+    [InlineData("heure new delhi", "17:00 à New Delhi", "4 h 30 de plus")]
+    [InlineData("heure londres", "11:30 à Londres", "1 h de moins")]
+    [InlineData("heure madrid", "12:30 à Madrid", "même heure")]
+    [InlineData("heure reunion", "15:30 à La Réunion", "3 h de plus")]
+    [InlineData("heure auckland", "00:30 à Auckland", "vendredi 1 janvier")]
+    public void L_heure_d_une_ville_tient_compte_de_la_date(string query, string name, string description)
+    {
+        var row = QuickAnswers.TimeIn(query, new(2026, 12, 31, 12, 30, 0, TimeSpan.FromHours(1)), TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"))![0];
+        Assert.Equal(name, row.Name);
+        Assert.Contains(description, row.Description);
+    }
+
+    [Fact]
+    public void Toutes_les_villes_ont_un_fuseau_connu()
+    {
+        foreach (var letter in "abcdefghijklmnopqrstuvwxyz")
+            foreach (var row in QuickAnswers.TimeIn($"heure {letter}", DateTimeOffset.UtcNow, TimeZoneInfo.Utc) ?? []) Assert.Matches(@"^\d\d:\d\d$", row.Value);
+        Assert.Null(QuickAnswers.TimeIn("heure zorglub", DateTimeOffset.UtcNow, TimeZoneInfo.Utc));
+        Assert.Null(QuickAnswers.TimeIn("heure", DateTimeOffset.UtcNow, TimeZoneInfo.Utc));
+    }
+
+    [Fact]
+    public void Le_PC_se_decrit_et_se_copie_en_entier()
+    {
+        const long go = 1024L * 1024 * 1024;
+        var rows = ComputerAnswers.Describe(new("TOUR", "moi", "Windows 11 Pro", "25H2 · 26200.1", TimeSpan.FromHours(50), 12 * go, 32 * go, "Ryzen 7", "RX 6800", "32.0.1", "", "", "C:", 100 * go, 1000 * go));
+        Assert.Equal(["Windows 11 Pro", "Ryzen 7", "RX 6800", "12 Go sur 32 Go", "100 Go libres sur 1,0 To", "2 j 2 h", "TOUR", "moi", "Tout copier"], rows.Select(r => r.Name));
+        Assert.Equal((.375f, .9f), (rows[3].Share, rows[4].Share));
+        Assert.Contains("Processeur : Ryzen 7", rows[^1].Value);
+        Assert.DoesNotContain("Tout copier", rows[^1].Value);
+    }
+
+    [Fact]
+    public void Une_note_garde_son_texte_exact_et_reste_privee()
+    {
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras);
+        var row = engine.Search("Note Rappeler Paul : 14h, salle É")[0].Command;
+        Assert.Equal(new CommandAction.Note("Rappeler Paul : 14h, salle É"), catalog.ActionOf(row));
+        Assert.True(row is { IsPrivate: true, IsCounted: false, Verb: "Noter" });
+        Assert.Equal("notes", engine.Search("notes")[0].Command.Key);
+        Assert.Null(DirectCommands.Note("note "));
+        Assert.Null(DirectCommands.Note("note " + new string('x', QueryEditor.MaxLength)));
+    }
+
+    [Fact]
+    public void L_horizon_prend_la_couleur_tapee_puis_rend_la_sienne()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(BuiltInCommands.All, usage), usage);
+        var scene = new SceneAnimator(session, usage);
+        session.Show();
+        scene.Restart();
+        session.Type("#00ff00");
+        Assert.Equal("#00FF00", session.Rows[0].Color);
+        while (scene.Advance(1920, 1080, 16, false)) { }
+        var horizon = scene.Bodies.First(b => b.Hot > .9f);
+        Assert.True(horizon.Color is { R: < .01f, G: > .99f, B: < .01f } && scene.Accent.G > .99f);
+        Assert.All(scene.Bodies.Where(b => b.Hot < .1f && b.Index != SceneAnimator.CoreIndex), b => Assert.Equal(Rgb.Parse(scene.Planets[b.Index].Color), b.Color));
+        session.Type("#050505"); // trop sombre pour porter le texte noir d'un bouton
+        Assert.Equal(session.SelectedPlanet!.Color, session.Rows[0].Color);
+        session.Escape();
+        Assert.Null(session.Tint);
+        while (scene.Advance(1920, 1080, 16, false)) { }
+        Assert.Equal(Rgb.Parse(session.SelectedPlanet!.Color).G, scene.Bodies.First(b => b.Hot > .9f).Color.G, .01f);
+    }
+}

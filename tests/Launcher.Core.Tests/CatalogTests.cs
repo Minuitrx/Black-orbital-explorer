@@ -904,7 +904,7 @@ public class AdminToolTests
             new("Wi-Fi", [], [], [], "11-22-33-44-55-66")
         ];
         var usage = new UsageTracker(new FakeClock());
-        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage, null, () => NetworkAnswers.Describe("TOUR", cards));
+        var session = new LauncherSession(new SearchEngine(new CommandCatalog([]).Planets, usage), usage, null, q => NetworkAnswers.Asks(q) ? NetworkAnswers.Describe("TOUR", cards) : null);
         session.Show();
         session.Type("ip");
         Assert.Equal(["192.168.1.10/24", "192.168.1.1", "1.1.1.1", "AA-BB-CC-DD-EE-FF", "172.20.0.1/20", "00-15-5D-00-00-01", "TOUR"], session.Rows.Select(r => r.Name));

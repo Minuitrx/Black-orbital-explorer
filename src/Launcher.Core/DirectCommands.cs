@@ -45,6 +45,15 @@ public static partial class DirectCommands
         static bool IsPort(string text) => int.Parse(text, CultureInfo.InvariantCulture) is > 0 and <= 65535;
     }
 
+    /// <summary>« note rappeler Paul » : une ligne à ajouter aux notes. Null sans texte, ou s'il a pu être coupé.</summary>
+    public static LauncherCommand? Note(string query)
+    {
+        const string word = "note ";
+        query = query.TrimStart();
+        if (QueryEditor.IsFull(query) || !query.StartsWith(word, StringComparison.OrdinalIgnoreCase) || query[word.Length..].Trim() is not { Length: > 0 } text) return null;
+        return new(LauncherCommand.NotePrefix + text, "", text, "Ajouté à tes notes, avec la date") { Verb = "Noter" };
+    }
+
     /// <summary>« volume 30 », « volume +10 », « muet », ou « volume » seul pour choisir. Vide si la saisie ne parle pas du son.</summary>
     public static IReadOnlyList<LauncherCommand> Volume(string query)
     {

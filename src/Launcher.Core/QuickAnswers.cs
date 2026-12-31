@@ -32,6 +32,11 @@ public static partial class QuickAnswers
         Example("base64 bonjour", "Du texte encodé ou décodé, avec « sha256 » et « url »"),
         Example("uuid", "Un identifiant aléatoire. « epoch » lit une date Unix"),
         Example("500 go en to", "Une taille, ou une base avec 0xff"),
+        Example("27 pouces en cm", "Une longueur, une masse, une vitesse, une température…"),
+        Example("heure tokyo", "L'heure dans une grande ville"),
+        Example("#ff8a1f", "Une couleur, montrée en grand et réécrite"),
+        Example("note rappeler Paul", "Une ligne ajoutée à tes notes. « notes » les ouvre"),
+        Example("pc", "Ce PC : processeur, mémoire, version de Windows"),
         Example("> ipconfig /all", "Une commande, dans un terminal"),
         Example("rdp srv01", "Une machine, avec « ssh », « ping », « tnc srv01 3389 »…"),
         Example("%temp%", "Un emplacement, comme « C:\\Windows » ou « \\\\srv01\\partage »"),
@@ -47,7 +52,8 @@ public static partial class QuickAnswers
         if (query == "?" || query.Equals("aide", StringComparison.OrdinalIgnoreCase)) return s_help;
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
-            : Subnet(query) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Number(query) ?? [];
+            : Subnet(query) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
+                ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }
 
     /// <summary>« 192.168.1.10/26 » ou « 192.168.1.10 255.255.255.192 ».</summary>

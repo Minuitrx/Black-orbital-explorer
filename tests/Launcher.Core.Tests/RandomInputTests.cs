@@ -24,7 +24,7 @@ public class RandomInputTests
         usage = new UsageTracker(TimeProvider.System);
         var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
         engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", @"C:\a\Spotify.lnk"), new("Éditeur 🚀", @"C:\a\e.lnk"), new("a", @"C:\a\a.lnk")])));
-        return new(engine, usage, _ => null, () => [new("10.0.0.1", "Adresse", "Copier", "10.0.0.1")]);
+        return new(engine, usage, _ => null, q => NetworkAnswers.Asks(q) ? [new("10.0.0.1", "Adresse", "Copier", "10.0.0.1")] : null);
     }
 
     [Fact]

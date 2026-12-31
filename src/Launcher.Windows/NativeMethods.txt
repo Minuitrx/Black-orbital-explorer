@@ -64,3 +64,4 @@ MMDeviceEnumerator
 IMMDeviceEnumerator
 IMMDevice
 IAudioEndpointVolume
+GlobalMemoryStatusEx

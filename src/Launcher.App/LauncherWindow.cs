@@ -542,9 +542,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search));
         _engine.SetApps(_apps);
         _engine.SetFiles(_files);
-        _session = new(_engine, _usage, ContentsOf, _isolated ? null : NetworkAnswers.Read);
+        _session = new(_engine, _usage, ContentsOf, _isolated ? null : FromMachine);
         _scene = new(_session, _usage);
     }
+
+    private static IReadOnlyList<PlanetItem>? FromMachine(string query) =>
+        NetworkAnswers.Asks(query) ? NetworkAnswers.Read() : ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
 
     private IReadOnlyList<PlanetItem>? ContentsOf(LauncherCommand command) => _catalog.ActionOf(command) switch
     {
@@ -806,11 +809,18 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case CommandAction.Browse web:
                 _runner.Browse(web.Address);
                 break;
+            case CommandAction.Note note:
+                if (AppFiles.AddNote(note.Text)) break;
+                Copy(note.Text);
+                ActionRunner.OnShellThread(() => ActionRunner.Tell($"La note n'a pas pu être enregistrée dans :\n{AppFiles.NotesPath}\n\nElle est copiée : tu peux la coller ailleurs."), AppFiles.Log);
+                break;
             case CommandAction.Edit edit:
+                if (edit.File == OwnFile.Notes) AppFiles.EnsureNotes();
                 _runner.Edit(edit.File switch
                 {
                     OwnFile.Scenarios => AppFiles.ScenariosPath,
                     OwnFile.Settings => AppFiles.SettingsPath,
+                    OwnFile.Notes => AppFiles.NotesPath,
                     _ => AppFiles.JournalPath
                 });
                 break;

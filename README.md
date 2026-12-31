@@ -67,6 +67,11 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`mdp`** ou **`mdp 20`** : un mot de passe aléatoire. Ni l'historique de Windows ni celui du lanceur ne le gardent.
 - **`base64 texte`**, **`sha256 texte`**, **`url texte`**, **`uuid`** ou **`epoch 1735689600`** : les petits outils qu'on cherche d'habitude sur un site web. Ici, le texte ne quitte pas le PC. `base64` décode aussi, y compris une commande `powershell -EncodedCommand`.
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
+- **Une mesure** : `27 pouces en cm`, `350 f en c`, `100 km/h en mph`, ou `10 km` seul pour les unités courantes.
+- **`heure tokyo`** : l'heure dans une grande ville, et l'écart avec ici.
+- **Une couleur**, comme `#ff8a1f`, `rgb(255, 138, 31)` ou `hsl 29 100 56` : l'horizon prend cette couleur, et `Entrée` la copie sous l'écriture choisie.
+- **`note rappeler Paul`** : une ligne datée dans `Documents\Notes rapides.txt`. **`notes`** ouvre ce fichier.
+- **`pc`** : version de Windows, processeur, carte graphique et pilote, mémoire, disque, BIOS… La dernière ligne copie tout, pour un ticket.
 - **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
 - **Un emplacement**, comme `C:\Windows\Temp`, `\\srv01\partage`, `%appdata%`, `~\Downloads` ou `shell:startup` : comme la fenêtre Exécuter de Windows. Les guillemets de « Copier en tant que chemin » sont acceptés. Rien n'est cherché sur le réseau avant `Entrée`.
 - **Une machine** : `rdp srv01` ouvre le Bureau à distance. `ssh root@10.0.0.5`, `ping srv01`, `tracert`, `nslookup` et `tnc srv01 3389` (test d'un port) s'ouvrent dans un terminal.

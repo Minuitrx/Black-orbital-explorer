@@ -3,7 +3,7 @@ namespace BlackOrbital.Core;
 public enum PowerAction { Lock, Sleep, SignOut, Restart, ShutDown }
 
 /// <summary>Fichiers du lanceur que l'utilisateur peut modifier ou lire.</summary>
-public enum OwnFile { Scenarios, Settings, Journal }
+public enum OwnFile { Scenarios, Settings, Journal, Notes }
 
 /// <summary>Actions de Windows et outils d'administration, trouvés par la recherche.</summary>
 public static class SystemCommands
@@ -51,6 +51,7 @@ public static class SystemCommands
 
         Edit("scenarios", "Modifier les scénarios", "Ce que lancent tes planètes", OwnFile.Scenarios),
         Edit("reglages", "Modifier les réglages du lanceur", "Raccourci, jeux, recherche web, fichiers", OwnFile.Settings),
+        Edit("notes", "Mes notes", "Les lignes ajoutées avec « note … »", OwnFile.Notes),
         Edit("journal", "Journal du lanceur", "Actions, mesures et erreurs", OwnFile.Journal)
     ]);
 

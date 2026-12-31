@@ -35,6 +35,9 @@ public abstract record CommandAction
     /// <param name="Percent">Volume voulu, ou écart si <paramref name="Relative"/> est vrai. Null : coupe ou remet le son.</param>
     public sealed record Volume(int? Percent, bool Relative) : CommandAction;
 
+    /// <summary>Ajoute une ligne aux notes. Elle n'est jamais journalisée.</summary>
+    public sealed record Note(string Text) : CommandAction;
+
     /// <summary>Montre ce qui remplit le disque. Aucun fichier n'est supprimé par le lanceur.</summary>
     public sealed record Storage : CommandAction;
 
@@ -122,6 +125,7 @@ public sealed class CommandCatalog
             var colon = rest.IndexOf(':');
             return new CommandAction.Assign(rest[..colon], command.Name, rest[(colon + 1)..], sign == '+');
         }
+        if (command.IsNote) return new CommandAction.Note(command.Id[LauncherCommand.NotePrefix.Length..]);
         if (command.IsVolume)
         {
             var level = command.Id[LauncherCommand.VolumePrefix.Length..];

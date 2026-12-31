@@ -93,6 +93,9 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Type("erreur 32");
         Settle(window, "code d'erreur");
         Capture(window, "5-erreur");
+        window.Type("#19c8ff");
+        Settle(window, "l'horizon prend la couleur tapée");
+        Capture(window, "5-couleur");
         window.Type(@"> Copy-Item C:\Users\moi\Documents\projet\rapport.docx \\srv01\partage\archives\2026 -Verbose; Get-ChildItem \\srv01\partage\archives -Recurse | Measure-Object -Property Length -Sum");
         for (var i = 0; i < 20; i++) window.PreviousWord();
         Settle(window, "curseur au milieu d'une longue saisie");
@@ -158,6 +161,9 @@ internal sealed class SelfCheck(string folder, bool software)
         if (times.Count > 0) Note($"Ouverture : médiane {times[times.Count / 2]:0.0} ms, pire {times[^1]:0.0} ms (objectif du brief : moins de 50 ms)");
         Note($"Mémoire privée une fois fermé : {memory:0.0} Mo (objectif du brief : moins de 40 Mo)");
 
+        var facts = BlackOrbital.Windows.ComputerProbe.Read();
+        AppFiles.Log($"Ce PC : {string.Join(" ; ", facts.Take(facts.Count - 3).Select(f => $"{f.Description} = {f.Name}"))}");
+        Check(facts[0].Name.StartsWith("Windows", StringComparison.Ordinal) && facts.Count(f => f.Share > 0) == 2, "Les informations du PC se lisent");
         var denied = QuickAnswers.For("erreur 0x80070005");
         Check(denied.Count == 3 && denied[1].Name == "5", $"Un code d'erreur est traduit par Windows : « {(denied.Count > 0 ? denied[0].Name : "")} »");
         CheckEndurance(window);
