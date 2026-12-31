@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace BlackOrbital.Core;
 
-/// <summary>Calcule + - * / ^, les pourcentages et les parenthèses. Aucun code n'est évalué : la saisie est lue caractère par caractère.</summary>
+/// <summary>Calcule + - * / ^ mod, les pourcentages, les parenthèses, racine, log, ln, abs, arrondi et pi. Aucun code n'est évalué : la saisie est lue caractère par caractère.</summary>
 public static class Calculator
 {
     private const int MaxLength = 128;
@@ -12,8 +12,9 @@ public static class Calculator
         value = 0;
         if (input.Length > MaxLength) return false;
         var text = string.Concat(input.Where(c => !char.IsWhiteSpace(c)))
-            .Replace(',', '.').Replace('x', '*').Replace('X', '*').Replace('×', '*').Replace('÷', '/').Replace("%de", "%*", StringComparison.OrdinalIgnoreCase);
-        if (text.Length == 0 || text.Any(c => !char.IsAsciiDigit(c) && !"+-*/().^%".Contains(c))) return false;
+            .Replace(',', '.').Replace('x', '*').Replace('X', '*').Replace('×', '*').Replace('÷', '/').Replace("%de", "%*", StringComparison.OrdinalIgnoreCase)
+            .Replace("²", "^2").Replace("³", "^3").Replace("√", "racine").Replace("π", "pi").ToLowerInvariant();
+        if (text.Length == 0 || text.Any(c => !char.IsAsciiDigit(c) && !char.IsAsciiLetterLower(c) && !"+-*/().^%".Contains(c))) return false;
 
         var parser = new Parser(text);
         try
@@ -41,6 +42,13 @@ public static class Calculator
         private int _i;
         public bool HasOperator { get; private set; }
         public bool AtEnd => _i == text.Length;
+
+        private string Word()
+        {
+            var start = _i;
+            while (!AtEnd && char.IsAsciiLetterLower(text[_i])) _i++;
+            return text[start.._i];
+        }
 
         private bool Take(char c)
         {
@@ -73,6 +81,12 @@ public static class Calculator
             {
                 if (Take('*')) value *= Factor(out _);
                 else if (Take('/')) value /= Factor(out _);
+                else if (string.CompareOrdinal(text, _i, "mod", 0, 3) == 0)
+                {
+                    _i += 3;
+                    var divisor = Factor(out _);
+                    value -= divisor * Math.Floor(value / divisor); // du signe du diviseur, comme dans un tableur
+                }
                 else
                 {
                     _percentAlone = percent;
@@ -112,6 +126,22 @@ public static class Calculator
                 var inner = Sum();
                 _percentAlone = false;
                 return Take(')') ? inner : throw new FormatException();
+            }
+            if (!AtEnd && char.IsAsciiLetterLower(text[_i]))
+            {
+                var word = Word();
+                if (word == "pi") return (decimal)Math.PI;
+                HasOperator = true;
+                var number = Atom();
+                return word switch
+                {
+                    "racine" or "sqrt" when number >= 0 => (decimal)Math.Sqrt((double)number),
+                    "log" => (decimal)Math.Log10((double)number),
+                    "ln" => (decimal)Math.Log((double)number),
+                    "abs" => Math.Abs(number),
+                    "arrondi" or "round" => Math.Round(number, MidpointRounding.AwayFromZero),
+                    _ => throw new FormatException()
+                };
             }
             var start = _i;
             while (!AtEnd && (char.IsAsciiDigit(text[_i]) || text[_i] == '.')) _i++;
