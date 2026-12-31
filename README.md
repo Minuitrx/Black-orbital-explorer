@@ -25,7 +25,7 @@ Un seul fichier, `BlackOrbital.exe`, rien à installer.
 - **Version publiée** : page **Releases**, avec son empreinte SHA-256. Pour la vérifier : `(Get-FileHash .\BlackOrbital.exe).Hash`.
 - **Dernière compilation** : onglet **Actions**, dernière compilation verte de `main`, artefact **BlackOrbital**.
 
-La version et le commit d'origine sont dans le menu de l'icône et dans le journal. Pour publier une version, pousse un tag `v` suivi du numéro, comme `v1.0.0` : la CI compile, teste, puis publie seulement si tout est vert.
+La version et le commit d'origine sont dans le menu de l'icône et dans le journal. Pour publier une version, pousse un tag `v` suivi du numéro, comme `v1.0.0` : la CI compile, teste, puis publie seulement si tout est vert. Le texte de la page vient de `docs/versions/v1.0.0.md`, ou de la liste des changements si ce fichier manque.
 L'exécutable n'est pas signé : Windows peut afficher un avertissement au premier lancement.
 
 ## Touches

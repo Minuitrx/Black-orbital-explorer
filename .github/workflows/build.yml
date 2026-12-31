@@ -75,6 +75,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/versions
       - uses: actions/download-artifact@v4
         with:
           name: BlackOrbital
@@ -86,4 +89,7 @@ jobs:
           sha256sum BlackOrbital.exe | tee BlackOrbital.exe.sha256
           options=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" BlackOrbital.exe BlackOrbital.exe.sha256 --verify-tag --generate-notes --title "Black Orbital Explorer ${GITHUB_REF_NAME#v}" "${options[@]}"
+          # Une note écrite à la main, sinon la liste des changements faite par GitHub.
+          notes="docs/versions/$GITHUB_REF_NAME.md"
+          if [[ -f "$notes" ]]; then options+=(--notes-file "$notes"); else options+=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" BlackOrbital.exe BlackOrbital.exe.sha256 --verify-tag --title "Black Orbital Explorer ${GITHUB_REF_NAME#v}" "${options[@]}"
