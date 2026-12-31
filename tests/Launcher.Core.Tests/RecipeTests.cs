@@ -136,7 +136,9 @@ public class QueryHistoryTests
     {
         var typed = new QueryHistory(2);
         foreach (var query in new[] { "a", "b", "a", "c" }) typed.Add(query);
-        Assert.Equal<string?>(["c", "a", null], [ typed.Previous(""), typed.Previous("c"), typed.Previous("a") ]);
+        Assert.Equal("c", typed.Previous(""));
+        Assert.Equal("a", typed.Previous("c"));
+        Assert.Null(typed.Previous("a"));
     }
 
     [Fact]
