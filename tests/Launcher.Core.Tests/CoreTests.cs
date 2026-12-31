@@ -1303,3 +1303,90 @@ public class PhraseTests
         Assert.Equal(new CommandAction.Open("shell:RecycleBinFolder"), catalog.ActionOf(_session.Results[0].Command));
     }
 }
+
+/// <summary>Masques, RAID, durées de copie, Active Directory et robocopy.</summary>
+public class WorkshopTests
+{
+    [Theory]
+    [InlineData("/26", "/26", "255.255.255.192", "62 adresses utilisables")]
+    [InlineData("masque /30", "/30", "255.255.255.252", "2 adresses utilisables")]
+    [InlineData("/31", "/31", "255.255.255.254", "2 adresses utilisables")]
+    [InlineData("/32", "/32", "255.255.255.255", "1 adresse utilisable")]
+    [InlineData("255.255.254.0", "/23", "255.255.254.0", "510 adresses utilisables")]
+    [InlineData("1 machine", "/30", "255.255.255.252", "2 adresses utilisables")]
+    [InlineData("50 machines", "/26", "255.255.255.192", "62 adresses utilisables")]
+    [InlineData("62 hôtes", "/26", "255.255.255.192", "62 adresses utilisables")]
+    [InlineData("63 hotes", "/25", "255.255.255.128", "126 adresses utilisables")]
+    [InlineData("masque pour 1 000 postes", "/22", "255.255.252.0", "1 022 adresses utilisables")]
+    public void Donne_le_masque(string typed, string prefix, string mask, string usable) =>
+        Assert.Equal([prefix, mask, usable], QuickAnswers.For(typed).Take(3).Select(r => r.Name.Replace('\u202f', ' ').Replace('\u00a0', ' ')));
+
+    [Theory]
+    [InlineData("/33")]
+    [InlineData("255.0.255.0")]
+    [InlineData("0 machine")]
+    [InlineData("9999999999 machines")]
+    [InlineData("raid 7 4x4 to")]
+    [InlineData("10 go à 0 mbps")]
+    [InlineData("uac 0")]
+    [InlineData("robocopy 99")]
+    [InlineData("filetime 9223372036854775806")]
+    public void Refuse_ce_qui_n_a_pas_de_sens(string typed) => Assert.Empty(QuickAnswers.For(typed));
+
+    [Theory]
+    [InlineData("raid 0 2x500 go", "1 000 Go utiles")]
+    [InlineData("raid 1 3x4 to", "4 To utiles")]
+    [InlineData("raid 5 4x4 to", "12 To utiles")]
+    [InlineData("raid6 6 disques de 8to", "32 To utiles")]
+    [InlineData("raid 10 4x4 to", "8 To utiles")]
+    [InlineData("raid 5 2x4 to", "Il faut au moins 3 disques")]
+    [InlineData("raid 10 5x4 to", "Il faut un nombre pair de disques")]
+    public void Donne_la_place_d_un_raid(string typed, string expected) => Assert.Equal(expected, QuickAnswers.For(typed)[0].Name.Replace('\u202f', ' ').Replace('\u00a0', ' '));
+
+    [Theory]
+    [InlineData("10 go à 100 mbps", "13 min 20 s")]
+    [InlineData("1 to a 1 gbit/s", "2 h 13 min")]
+    [InlineData("500 mo à 12,5 mo/s", "40 s")]
+    [InlineData("100 to à 10 mbps", "925 j 22 h")]
+    [InlineData("1 ko à 1 gbps", "Moins d’une seconde")]
+    public void Donne_la_duree_d_une_copie(string typed, string expected) => Assert.Equal(expected, QuickAnswers.For(typed)[0].Name);
+
+    [Fact]
+    public void Lit_un_compte_active_directory()
+    {
+        Assert.Equal(["Compte désactivé", "Compte d’utilisateur ordinaire", "Le mot de passe n’expire jamais"], QuickAnswers.For("uac 66050").Select(r => r.Name));
+        Assert.Equal("Autres drapeaux : 1", QuickAnswers.For("useraccountcontrol: 513")[^1].Name);
+        var paris = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
+        Assert.Equal(["01/01/2024 01:00:00", "2024-01-01 00:00:00 UTC", "1704067200"], QuickAnswers.FileTime("lastLogonTimestamp 133485408000000000", paris)!.Select(r => r.Name));
+        Assert.Equal("Jamais", QuickAnswers.FileTime("accountexpires 9223372036854775807", paris)![0].Name);
+        Assert.Equal("Jamais", QuickAnswers.FileTime("lastlogon 0", paris)![0].Name);
+        Assert.Equal("À changer à la prochaine connexion", QuickAnswers.FileTime("pwdLastSet 0", paris)![0].Name);
+    }
+
+    [Theory]
+    [InlineData("robocopy 0", "Réussi", 2)]
+    [InlineData("robocopy 3", "Réussi", 3)]
+    [InlineData("robocopy 9", "Échec partiel", 3)]
+    [InlineData("robocopy code 16", "Échec : rien n’a été copié", 2)]
+    public void Lit_un_code_de_robocopy(string typed, string result, int rows)
+    {
+        var answers = QuickAnswers.For(typed);
+        Assert.Equal((result, rows), (answers[0].Name, answers.Count));
+    }
+
+    [Fact]
+    public void Les_memos_sont_complets()
+    {
+        Assert.Equal(7, QuickAnswers.For("OSI").Count);
+        Assert.Equal(6, QuickAnswers.For("fsmo").Count);
+        Assert.All(QuickAnswers.For("rj45").Take(2), r => Assert.Equal(8, r.Name.Split(',').Distinct().Count()));
+    }
+
+    [Theory]
+    [InlineData("192.168.1.1", "http://192.168.1.1/")]
+    [InlineData("192.168.1.1:8443", "https://192.168.1.1:8443/")]
+    [InlineData("10.0.0.2/admin", "http://10.0.0.2/admin")]
+    [InlineData("300.1.1.1", null)]
+    [InlineData("192.168.1.10/26", null)] // un sous-réseau, pas une page
+    public void Ouvre_la_page_d_une_machine(string typed, string? address) => Assert.Equal(address, WebSearch.AddressOf(typed));
+}

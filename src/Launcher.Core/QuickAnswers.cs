@@ -25,12 +25,19 @@ public static partial class QuickAnswers
         Example("150+20%", "Un calcul, avec racine(2) ou 17 mod 5. « *2 » repart du dernier résultat"),
         Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),
         Example("192.168.1.0/24 en /26", "Un réseau découpé en sous-réseaux"),
+        Example("50 machines", "Le plus petit masque qui suffit. « /26 » donne le masque et sa taille"),
         Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),
         Example("port 3389", "Un port connu, par son numéro ou son service"),
         Example("chmod 754", "Des droits Linux, en chiffres ou en lettres"),
         Example("erreur 0x80070005", "Un code d'erreur Windows en clair, ou « http 503 »"),
         Example("event 4625", "Un événement Windows. « event verrouillé » trouve le numéro"),
         Example("sid administrateurs", "Un identifiant de sécurité, dans les deux sens"),
+        Example("uac 66050", "Un compte Active Directory : désactivé, verrouillé, mot de passe sans fin…"),
+        Example("lastlogon 133485408000000000", "Une date Active Directory en clair"),
+        Example("robocopy 3", "Le code de sortie de robocopy, en clair"),
+        Example("raid 5 4x4 to", "La place utile d'un RAID, et les pannes qu'il supporte"),
+        Example("10 go à 100 mbps", "La durée d'une copie"),
+        Example("osi", "Un aide-mémoire : les couches réseau, « rj45 » ou « fsmo »"),
         Example("cron 0 3 * * 1", "Une planification Linux en clair, avec les prochaines dates"),
         Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
         Example("jours avant noel", "Des jours comptés, ouvrés aussi. « du 4/1/2027 au 29/1/2027 », « feries », « semaine 12 »"),
@@ -69,7 +76,7 @@ public static partial class QuickAnswers
         if (HelpText().Match(query) is { Success: true } help && !query.Equals("aide moi", StringComparison.OrdinalIgnoreCase)) return Help(help.Groups["what"].Value);
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
-            : Subnet(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Now(query, DateTimeOffset.Now) ?? Hours(query)
+            : Subnet(query) ?? Mask(query) ?? Raid(query) ?? Transfer(query) ?? AccountControl(query) ?? FileTime(query, TimeZoneInfo.Local) ?? Robocopy(query) ?? Memo(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Now(query, DateTimeOffset.Now) ?? Hours(query)
                 ?? Tax(query) ?? Series(query) ?? Character(query) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }

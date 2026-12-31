@@ -62,11 +62,14 @@ public sealed partial class WebSearch(string template, IReadOnlyList<SearchSite>
     }
 
     /// <summary>« github.com/Minuitrx » ou « https://… », mais pas « rapport.txt » ni « 1.5 ».</summary>
-    internal static string? AddressOf(string query)
+    public static string? AddressOf(string query)
     {
         if (query.Contains(' ')) return null;
         if (query.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || query.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             return Uri.TryCreate(query, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.AbsoluteUri : null;
+        // La page d'une box ou d'un switch. Presque toujours sans chiffrement, sauf sur les ports réservés à cela.
+        if (Machine().Match(query) is { Success: true } machine && machine.Groups["part"].Captures.All(p => int.Parse(p.Value) <= 255))
+            return Uri.TryCreate($"{(machine.Groups["port"].Value is "443" or "8443" ? "https" : "http")}://{query}", UriKind.Absolute, out var page) ? page.AbsoluteUri : null;
         return Domain().IsMatch(query) && Uri.TryCreate("https://" + query, UriKind.Absolute, out var guess) ? guess.AbsoluteUri : null;
     }
 
@@ -79,6 +82,9 @@ public sealed partial class WebSearch(string template, IReadOnlyList<SearchSite>
 
     [GeneratedRegex(@"\s+en\s+(?<to>\p{L}+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ToLanguage();
+
+    [GeneratedRegex(@"^(?<part>\d{1,3})(\.(?<part>\d{1,3})){3}(:(?<port>\d{2,5}))?(/\S*[^\d\s]\S*|/)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Machine();
 
     [GeneratedRegex(@"^([a-z0-9-]+\.)+(fr|com|net|org|io|dev|gg|tv|eu|be|ch|ca|uk|de|app|ai|me|info|gouv\.fr)(:\d{2,5})?(/\S*)?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -65,6 +65,10 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%`, `2^10`, `racine(144)`, `17 mod 5` ou `2*pi`. Connaît aussi `log`, `ln`, `abs` et `arrondi`. Rouvre la scène et tape `*2` ou `+20%` : le calcul repart du dernier résultat.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
+- **`/26`**, **`255.255.255.192`** ou **`50 machines`** : le masque, sa taille et son inverse. `192.168.1.1` ouvre la page de la box ou du switch.
+- **`raid 5 4x4 to`** : la place utile et les pannes supportées. **`10 go à 100 mbps`** : la durée d'une copie.
+- **`uac 66050`** et **`lastlogon 133485408000000000`** : un compte et une date Active Directory en clair. **`robocopy 3`** : son code de sortie.
+- **`osi`**, **`rj45`** et **`fsmo`** : trois aide-mémoire.
 - **Un réseau à découper**, comme `192.168.1.0/24 en /26` : chaque sous-réseau avec sa plage.
 - **Une adresse IPv6**, seule ou avec son préfixe, comme `2001:db8::1/64` : réseau, écritures courte et complète, nom PTR et type.
 - **Une adresse MAC**, comme `00:1a:2b:3c:4d:5e` ou `mac 001a2b3c4d5e` : réécrite pour Windows, Linux et Cisco.
