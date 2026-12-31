@@ -844,17 +844,17 @@ public class HelpTests
         engine.SetApps(SearchList.From(AppCatalog.Build([new("Bloc-notes", "b.lnk")])));
         var session = new LauncherSession(engine, usage);
         session.Show();
-        session.Type("?");
-        var count = QuickAnswers.For("aide").Count;
+        session.Type("? tout");
+        var count = QuickAnswers.For("aide tout").Count;
         Assert.Equal(LauncherSession.MaxRows, session.Rows.Count);
         Assert.Equal($"1 sur {count}", session.Position);
         session.Move(-1);
-        Assert.Equal((LauncherSession.MaxRows - 1, $"{count} sur {count}", "github.com"), (session.SelectedRow, session.Position, session.Answer));
+        Assert.Equal((LauncherSession.MaxRows - 1, $"{count} sur {count}", QuickAnswers.For("? tout")[^1].Value), (session.SelectedRow, session.Position, session.Answer));
         session.SelectRow(0);
         Assert.Equal(session.Rows[session.SelectedRow].Name, session.Answer);
         Assert.Equal(ItemUse.Try, session.AnswerUse);
 
-        foreach (var example in QuickAnswers.For("?"))
+        foreach (var example in QuickAnswers.For("? tout"))
         {
             session.Type(example.Value);
             Assert.NotEqual(ItemUse.Try, session.AnswerUse);

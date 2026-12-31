@@ -43,6 +43,9 @@ public sealed partial record Assignment(string Key, string Name, bool Add, int S
         return new(key, current?.Name ?? char.ToUpperInvariant(key[0]) + key[1..], add, steps, match.Groups["wanted"].Value.Trim());
     }
 
+    /// <summary>Le début de la phrase, comme « meta = ».</summary>
+    public string Start => $"{Key} {(Add ? '+' : '=')}";
+
     /// <summary>La ligne proposée pour une appli, un fichier, un dossier ou une adresse.</summary>
     public LauncherCommand Offer(string name, string target) => new($"{LauncherCommand.AssignPrefix}{(Add ? '+' : '=')}{Key}:{target}", "", name,
         Add ? $"Ajouté aux étapes de {Name}" : Steps > 0 ? $"Remplace {(Steps > 1 ? $"les {Steps} étapes" : "l’étape")} de {Name}, après confirmation" : $"« {Key} » l’ouvrira")

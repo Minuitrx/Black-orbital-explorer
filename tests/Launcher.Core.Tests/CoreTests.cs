@@ -898,20 +898,24 @@ public class CareTests
     [Fact]
     public void L_aide_se_filtre()
     {
-        var all = QuickAnswers.For("?").Count;
+        var all = QuickAnswers.For("? tout");
+        var themes = QuickAnswers.For("?");
+        Assert.Equal(LauncherSession.MaxRows, themes.Count); // tout le sommaire tient sans défiler
+        Assert.Equal(all, themes.SkipLast(1).SelectMany(t => QuickAnswers.For(t.Value)).Distinct().OrderBy(e => all.ToList().IndexOf(e)));
+        Assert.Equal(all, QuickAnswers.For(themes[^1].Value));
         var network = QuickAnswers.For("? reseau");
-        Assert.InRange(network.Count, 1, 5);
-        Assert.All(network, r => Assert.Contains("réseau", (r.Name + r.Description).ToLowerInvariant()));
+        Assert.InRange(network.Count, 8, 14);
         Assert.Equal(network, QuickAnswers.For("aide réseau"));
-        Assert.Equal(all, QuickAnswers.For("? zorglub").Count);
+        Assert.All(QuickAnswers.For("? mot de passe"), r => Assert.Contains("mot", r.Description));
+        Assert.Equal(all, QuickAnswers.For("? zorglub"));
         Assert.Empty(QuickAnswers.For("aider"));
     }
 
     [Fact]
     public void Une_page_avance_d_un_ecran_et_s_arrete_au_bout()
     {
-        _session.Type("?");
-        var count = QuickAnswers.For("?").Count;
+        _session.Type("? tout");
+        var count = QuickAnswers.For("? tout").Count;
         _session.Page(-1);
         Assert.Equal($"1 sur {count}", _session.Position);
         _session.Page(1);
@@ -1419,6 +1423,21 @@ public class FolderViewTests
     {
         _session.Type(typed);
         return [.. _session.Rows.Select(r => r.Name)];
+    }
+
+    [Fact]
+    public void Une_planete_se_regle_en_parcourant_les_dossiers()
+    {
+        var names = Names(@"build = C:\");
+        Assert.Equal([@"C:\", @"C:\"], names[..2]); // le compiler, ou l'ouvrir
+        Assert.Equal(names.Length, names.Skip(1).Distinct().Count() + 1);
+        Assert.Null(_session.Completion); // on y est déjà
+        _session.SelectRow(2);
+        Assert.Equal(@$"build = C:\{names[2]}\", _session.Completion);
+        Assert.True(_session.Launch()!.IsAssignment);
+        _session.Show();
+        Assert.Equal(@"C:\zyglo", Assert.Single(Names("meta = \"C:\\zyglo\"").Take(1))); // les guillemets de « Copier en tant que chemin »
+        Assert.Equal("Bonjour", Names("sign = \"Bonjour\"")[0]);
     }
 
     [Fact]

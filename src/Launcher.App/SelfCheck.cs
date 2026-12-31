@@ -119,7 +119,9 @@ internal sealed class SelfCheck(string folder, bool software)
         Settle(window, "aide");
         Capture(window, "5-aide");
         window.Validate();
-        Check(window.Session.Query == "dev", "Entrée essaie l'exemple choisi dans l'aide");
+        Check(window.Session.Query == "? ouvrir", "Entrée ouvre le thème choisi dans l'aide");
+        window.Validate();
+        Check(window.Session.Query == "bloc", "Entrée essaie l'exemple choisi dans l'aide");
 
         window.History.Add("https://github.com/Minuitrx/Black-orbital-explorer");
         window.History.Add("Un texte copié sur\nplusieurs lignes 🚀, assez long pour dépasser largement la largeur de la colonne des résultats");
