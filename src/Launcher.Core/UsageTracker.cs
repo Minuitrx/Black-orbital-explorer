@@ -24,8 +24,8 @@ public sealed class UsageTracker(TimeProvider clock)
         return age <= TimeSpan.Zero ? entry.Weight : entry.Weight * Math.Pow(0.5, age / HalfLife);
     }
 
-    /// <summary>Taille de la planète, entre 0,34 (jamais utilisée) et 0,64 (très utilisée).</summary>
-    public double PlanetSize(string id) => 0.34 + 0.30 * (1 - Math.Exp(-WeightOf(id) / 8));
+    /// <summary>Taille de la planète, entre 0,29 (jamais utilisée) et 0,43 (très utilisée). Au-delà, deux voisines se toucheraient.</summary>
+    public double PlanetSize(string id) => 0.29 + 0.14 * (1 - Math.Exp(-WeightOf(id) / 8));
 
     public string ToJson() => JsonSerializer.Serialize(_entries, UsageJson.Default.DictionaryStringUsageEntry);
 

@@ -17,7 +17,7 @@ public static class SceneConstants
         target.Clear();
         (target[0], target[1], target[2], target[3]) = (pixelWidth, pixelHeight, scene.Center.X, scene.Center.Y);
         (target[4], target[5], target[6], target[7]) = (scene.Scale, pixelScale, scene.Light, scene.Rotation);
-        (target[8], target[9], target[10]) = (SceneAnimator.FieldOfView, scene.Dive, scene.FocusX);
+        (target[8], target[9], target[10], target[11]) = (SceneAnimator.FieldOfView, scene.Dive, scene.FocusX, scene.Stretch);
         Vector(target[12..], SceneAnimator.Eye);
         Vector(target[16..], SceneAnimator.Forward);
         Vector(target[20..], SceneAnimator.Up);

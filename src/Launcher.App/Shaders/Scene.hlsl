@@ -17,7 +17,7 @@ cbuffer Scene : register(b0)
     float FieldOfView;
     float Dive;          // 0 : orbite, 1 : horizon
     float FocusX;        // la lumière suit le texte
-    float Unused;
+    float Stretch;       // largeur de l'anneau, 1 pour un cercle
     float4 Eye;
     float4 Forward;
     float4 Up;
@@ -146,7 +146,7 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
     if (travel > 0.0)
     {
         float3 ground = Eye.xyz + ray * travel;
-        float gap = abs(length(ground.xz) - 3.0);
+        float gap = abs(length(ground.xz / float2(Stretch, 1.0)) - 3.0);
         float lineWidth = travel * 2.2 / (SceneScale * FieldOfView * PixelScale);
         ringAmount = ((1.0 - smoothstep(0.0, lineWidth * 1.6, gap)) * 0.75 + exp(-gap / 0.10) * 0.16)
             * lerp(0.18, 1.0, smoothstep(-3.6, 3.2, ground.z)) * (1.0 - smoothstep(0.0, 0.45, Dive));

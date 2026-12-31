@@ -133,7 +133,7 @@ public class UsageTests
         var usage = new UsageTracker(new FakeClock());
         var before = usage.PlanetSize("a");
         for (var i = 0; i < 500; i++) usage.Record("a");
-        Assert.InRange(usage.PlanetSize("a"), before + 0.2, 0.64);
+        Assert.InRange(usage.PlanetSize("a"), before + 0.09, 0.43);
     }
 
     [Fact]
@@ -936,5 +936,29 @@ public class CareTests
         Assert.Equal([null, null, "#FFFF88", "#FFFF88", "#FFFF88", "#FF8A1F", null], seen);
         _session.Type("#ff8a");
         Assert.Null(_session.Tint);
+    }
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(1920, 1080)]
+    [InlineData(1707, 960)]
+    public void Les_planetes_ne_se_touchent_jamais_en_orbite(float width, float height)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(BuiltInCommands.All, usage), usage);
+        // La planète la plus utilisée est aussi la plus grosse.
+        foreach (var command in BuiltInCommands.All.Take(3)) for (var i = 0; i < 40; i++) usage.Record(command.Id);
+        session.Show();
+        var scene = new SceneAnimator(session, usage);
+        scene.Restart();
+        for (var turn = 0; turn < SceneAnimator.MaxPlanets; turn++)
+        {
+            while (scene.Advance(width, height, 16, false)) { }
+            var moons = scene.Bodies.Where(b => b.Index != SceneAnimator.CoreIndex).ToList();
+            foreach (var a in moons)
+                foreach (var b in moons.Where(b => b.Index > a.Index))
+                    Assert.True(Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)) - a.Radius - b.Radius > 4, $"{scene.Planets[a.Index].Key} touche {scene.Planets[b.Index].Key}");
+            session.Move(1);
+        }
     }
 }
