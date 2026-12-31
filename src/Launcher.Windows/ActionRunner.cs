@@ -160,8 +160,8 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
 
     public void Power(string name, PowerAction action) => Run(name, () =>
     {
-        // Verrouiller et mettre en veille ne perdent rien. Le reste ferme des applis : il faut un accord.
-        if (action is not (PowerAction.Lock or PowerAction.Sleep) && !Ask($"{name} maintenant ?\n\nWindows demandera aux applis ouvertes de se fermer."))
+        // Verrouiller et mettre en veille, même prolongée, ne perdent rien. Le reste ferme des applis : il faut un accord.
+        if (action is not (PowerAction.Lock or PowerAction.Sleep or PowerAction.Hibernate) && !Ask($"{name} maintenant ?\n\nWindows demandera aux applis ouvertes de se fermer."))
         {
             log($"{name} : refusé par l'utilisateur.");
             return;
@@ -175,12 +175,19 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
             case PowerAction.Sleep:
                 if (!PInvoke.SetSuspendState(false, false, false)) throw new Win32Exception(Marshal.GetLastPInvokeError());
                 break;
+            case PowerAction.Hibernate:
+                if (!PInvoke.SetSuspendState(true, false, false)) throw new Win32Exception(Marshal.GetLastPInvokeError(), "Windows refuse la veille prolongée. Elle s'active avec « powercfg /hibernate on », en administrateur.");
+                break;
             // Sans délai ni /f : une appli qui a un travail non enregistré peut encore arrêter Windows.
             case PowerAction.SignOut:
                 Start(shutdown, "/l");
                 break;
             case PowerAction.Restart:
                 Start(shutdown, "/r /t 0");
+                break;
+            // Refusé sans droits d'administrateur : Windows les demande.
+            case PowerAction.RestartToFirmware:
+                Start(shutdown, "/r /fw /t 0", verb: "runas");
                 break;
             case PowerAction.ShutDown:
                 Start(shutdown, "/s /t 0");

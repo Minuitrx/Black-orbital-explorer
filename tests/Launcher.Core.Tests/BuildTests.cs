@@ -124,3 +124,30 @@ public class BuildTests
         Assert.DoesNotContain(engine.Search(@"build + C:\autre"), r => r.Command.IsAssignment);
     }
 }
+
+public class BuildNoiseTests
+{
+    [Fact]
+    public void Aucune_ligne_de_compilateur_ne_plante_ni_ne_bloque()
+    {
+        string[] pieces = ["error", "warning", ":", "(", ")", "12", ",5", " ", "C:\\a", "\\", "/", "src", ".cs", ".kt", "e: ", "file:///", " --> ", "CS1002", "[", "]", "\e[31m", "\e[", "fatal ", "a", "é", "🚀", "\uD83D", "\t", "|", "99999999999", "erreur", "`x`", "..", "\\\\?\\"];
+        var random = new Random(20270103);
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        for (var i = 0; i < 2000; i++)
+        {
+            var reader = new BuildReader(@"C:\p");
+            var lines = Enumerable.Range(0, 12).Select(_ => string.Concat(Enumerable.Range(0, random.Next(0, 14)).Select(_ => pieces[random.Next(pieces.Length)]))).ToList();
+            foreach (var line in lines) reader.Add(line);
+            var items = reader.Finish(DateTime.UnixEpoch, TimeSpan.FromSeconds(i), i % 3).ToItems();
+            Assert.Equal(BuildReport.Start, items[0].Value);
+            Assert.All(items, item => Assert.NotNull(item.Name));
+        }
+        // Une ligne très longue faite pour ralentir les expressions régulières.
+        foreach (var unit in new[] { "(", "a:", " : error ", "(1", "error ", " --> a:1", "a(1): " })
+        {
+            var reader = new BuildReader(@"C:\p");
+            reader.Add(string.Concat(Enumerable.Repeat(unit, 3900 / unit.Length)));
+        }
+        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds < 20, "La lecture d'une compilation est trop lente.");
+    }
+}

@@ -104,7 +104,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
 - **Un emplacement**, comme `C:\Windows\Temp`, `\\srv01\partage`, `%appdata%`, `~\Downloads` ou `shell:startup` : comme la fenêtre Exécuter de Windows. Les guillemets de « Copier en tant que chemin » sont acceptés. Rien n'est cherché sur le réseau avant `Entrée`.
 - **Une machine** : `rdp srv01` ouvre le Bureau à distance. `ssh root@10.0.0.5`, `ping srv01`, `tracert`, `nslookup` et `tnc srv01 3389` (test d'un port) s'ouvrent dans un terminal.
-- **Une action de Windows** : `lock`, `veille`, `reboot`, `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`, `gpedit`, `taskschd`, `certmgr`, `resmon`… Seuls les outils présents sur ton Windows apparaissent. Éteindre, redémarrer et se déconnecter demandent confirmation.
+- **Une action de Windows** : `lock`, `veille`, `hibernation`, `reboot`, `bios` (redémarre dans le BIOS), `off`, `capture`, `son`, `wifi`, `maj`, `services`, `regedit`, `gpedit`, `taskschd`, `certmgr`, `resmon`… Seuls les outils présents sur ton Windows apparaissent. Éteindre, redémarrer et se déconnecter demandent confirmation.
 - **Une adresse ou une recherche web**, toujours en dernière ligne. Rien ne part avant `Entrée`, et la saisie n'est écrite nulle part.
 - **`clip`** : les 30 derniers textes copiés, gardés en mémoire vive seulement. Les copies marquées confidentielles par un gestionnaire de mots de passe sont ignorées. Le texte choisi revient dans le presse-papiers, puis `Ctrl + V` le colle. `clip facture` cherche dans ces textes.
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
@@ -112,7 +112,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **Un scénario**, par sa clé ou son nom.
 - **`meta = spotify`** : ce qu'une planète ouvre. Marche avec une appli, un fichier, un dossier ou un site. `meta = C:\` parcourt tes dossiers, et `Tab` entre dedans. `meta + code` ajoute une étape. Une clé nouvelle, comme `compta = budget.xlsx`, crée ta propre commande. Remplacer des étapes demande confirmation, et l'ancien fichier reste à côté sous le nom `scenarios.json.bak`.
 - **`build = C:\Projets\MonProjet`**, puis **`build`** : compile le projet sans ouvrir de terminal, et montre les erreurs dans la planète, les plus graves en tête. `Entrée` sur une erreur ouvre le fichier à la bonne ligne avec VS Code, ou dans le Bloc-notes. `Ctrl + C` la copie. Tu peux fermer la scène : un avis de Windows te prévient, et le résultat attend dans la planète.
-- **`scenarios`**, **`reglages`** ou **`journal`** : les fichiers du lanceur, dans le Bloc-notes.
+- **`scenarios`**, **`reglages`** ou **`journal`** : les fichiers du lanceur, dans le Bloc-notes. **`version`** ouvre la page où télécharger la dernière.
 
 ## Scénarios
 

@@ -1,6 +1,6 @@
 namespace BlackOrbital.Core;
 
-public enum PowerAction { Lock, Sleep, SignOut, Restart, ShutDown }
+public enum PowerAction { Lock, Sleep, Hibernate, SignOut, Restart, RestartToFirmware, ShutDown }
 
 /// <summary>Fichiers du lanceur que l'utilisateur peut modifier ou lire.</summary>
 public enum OwnFile { Scenarios, Settings, Journal, Notes }
@@ -12,8 +12,10 @@ public static class SystemCommands
     [
         Power("lock", "Verrouiller", "Garde tout ouvert et demande le mot de passe", PowerAction.Lock),
         Power("veille", "Mettre en veille", "Le PC s’endort tout de suite", PowerAction.Sleep),
+        Power("hibernation", "Mettre en veille prolongée", "Éteint le PC et retrouve tout au réveil", PowerAction.Hibernate, "hiberner", "veille prolongee"),
         Power("logoff", "Se déconnecter", "Ferme la session, après confirmation", PowerAction.SignOut),
         Power("reboot", "Redémarrer", "Après confirmation", PowerAction.Restart),
+        Power("uefi", "Redémarrer dans le BIOS", "Après confirmation, puis l’accord administrateur de Windows", PowerAction.RestartToFirmware, "bios", "redemarrer dans le bios", "redemarrer dans l'uefi", "redemarre dans le bios"),
         Power("off", "Éteindre", "Après confirmation", PowerAction.ShutDown),
 
         Open("capture", "Capture d’écran", "Choisis une zone", "ms-screenclip:", "screenshot"),
@@ -90,6 +92,7 @@ public static class SystemCommands
         Edit("scenarios", "Modifier les scénarios", "Ce que lancent tes planètes", OwnFile.Scenarios),
         Edit("reglages", "Modifier les réglages du lanceur", "Raccourci, jeux, recherche web, fichiers", OwnFile.Settings),
         Edit("notes", "Mes notes", "Les lignes ajoutées avec « note … »", OwnFile.Notes),
+        Open("version", "Versions du lanceur", "La page GitHub où télécharger la dernière", "https://github.com/Minuitrx/Black-orbital-explorer/releases", "mise a jour du lanceur", "telecharger le lanceur"),
         Edit("journal", "Journal du lanceur", "Actions, mesures et erreurs", OwnFile.Journal)
     ]);
 
@@ -101,8 +104,8 @@ public static class SystemCommands
         return all.Where(c => c.Item2 is not CommandAction.Open open || open.Target.Contains(':') || open.Target.StartsWith('%') || folders.Any(f => File.Exists(Path.Combine(f, open.Target)))).ToList();
     }
 
-    private static (LauncherCommand, CommandAction) Power(string key, string name, string description, PowerAction action) =>
-        (new(LauncherCommand.SystemPrefix + key, key, name, description), new CommandAction.Power(action));
+    private static (LauncherCommand, CommandAction) Power(string key, string name, string description, PowerAction action, params string[] aliases) =>
+        (new(LauncherCommand.SystemPrefix + key, key, name, description) { Aliases = aliases }, new CommandAction.Power(action));
 
     private static (LauncherCommand, CommandAction) Edit(string key, string name, string description, OwnFile file) =>
         (new(LauncherCommand.SystemPrefix + key, key, name, description), new CommandAction.Edit(file));

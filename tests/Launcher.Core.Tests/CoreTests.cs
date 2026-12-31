@@ -1416,7 +1416,7 @@ public class PhraseTests
     {
         // Ces actions demandent une confirmation dans ActionRunner : aucune phrase ne doit les contourner.
         var catalog = new CommandCatalog([]);
-        foreach (var (typed, action) in new[] { ("éteins le pc", PowerAction.ShutDown), ("redémarre le pc", PowerAction.Restart), ("déconnecte-moi", PowerAction.SignOut) })
+        foreach (var (typed, action) in new[] { ("éteins le pc", PowerAction.ShutDown), ("redémarre le pc", PowerAction.Restart), ("redémarre dans le bios", PowerAction.RestartToFirmware), ("déconnecte-moi", PowerAction.SignOut) })
         {
             _session.Type(typed);
             Assert.Equal(new CommandAction.Power(action), catalog.ActionOf(_session.Results[0].Command));
