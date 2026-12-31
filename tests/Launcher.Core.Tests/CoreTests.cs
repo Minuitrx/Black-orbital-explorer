@@ -1304,7 +1304,7 @@ public class PhraseTests
     public void Un_mot_du_metier_a_sa_definition(string typed, string name)
     {
         _session.Type(typed);
-        Assert.StartsWith(name + " · ", Assert.Single(_session.Rows).Name);
+        Assert.Equal(name, Assert.Single(_session.Rows).Name);
         Assert.StartsWith(name + " : ", _session.Whole); // le texte entier s'affiche sous la ligne
         Assert.Equal(_session.Whole, _session.Answer);
     }
@@ -1327,7 +1327,7 @@ public class PhraseTests
         foreach (var name in Glossary.Names)
         {
             var item = Assert.Single(Glossary.For(name)!);
-            Assert.InRange(item.Name.Length, 5, 70);
+            Assert.InRange(item.Name.Length + item.Description.Length, 5, 70);
             Assert.InRange(item.Value.Length, 40, 420);
         }
         Assert.Null(Glossary.For("zorglub"));

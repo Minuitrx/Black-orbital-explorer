@@ -194,8 +194,7 @@ public class CompareTests
         session.Show();
         session.Type(typed);
         Assert.Equal(2, session.Rows.Count);
-        Assert.StartsWith(first + " ·", session.Rows[0].Name);
-        Assert.StartsWith(second + " ·", session.Rows[1].Name);
+        Assert.Equal((first, second), (session.Rows[0].Name, session.Rows[1].Name));
     }
 
     [Theory]
