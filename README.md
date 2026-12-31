@@ -54,7 +54,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 ## Ce qu'on peut taper
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent. `lance spotify` ou `ouvre la calculatrice` marchent comme le nom seul.
-- **`?`** : la liste de tout ce qui marche, avec un exemple à essayer. `? réseau` ne garde que ce qui en parle.
+- **`?`** : l'aide, rangée en six thèmes. `Entrée` ouvre un thème, puis essaie l'exemple choisi. `? raid` cherche un mot, `? tout` montre tous les exemples.
 - **Une phrase simple**, comme `mets le son à 30`, `quelle heure est-il à Tokyo ?`, `combien font 12*8`, `c'est quoi l'erreur 0x80070005`, `traduis bonjour en anglais` ou `lofi sur youtube`. Ce sont des tournures écrites dans le lanceur : aucune IA, rien n'est envoyé. Une phrase qu'il ne connaît pas reste une recherche.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
 - **`recents`** : tes derniers fichiers modifiés ou téléchargés. `recents pdf` les filtre par nom, dossier ou type. La liste défile, jusqu'aux 200 derniers.
@@ -107,7 +107,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
 - **`clean`** : l'espace libre, la corbeille, tes plus gros fichiers et tes dossiers les plus lourds. `Entrée` montre le fichier dans l'explorateur ou vide la corbeille, avec la confirmation de Windows. Le lanceur ne supprime aucun fichier lui-même. La mesure couvre ton dossier utilisateur, les applis et les jeux du même disque, sauf les dossiers de Riot et de Windows. Pour une appli ou un jeu, `Entrée` ouvre la désinstallation de Windows. Tout s'arrête dès que la scène se ferme.
 - **Un scénario**, par sa clé ou son nom.
-- **`meta = spotify`** : ce qu'une planète ouvre. Marche avec une appli, un fichier, un dossier ou un site. `meta + code` ajoute une étape. Une clé nouvelle, comme `compta = budget.xlsx`, crée ta propre commande. Remplacer des étapes demande confirmation, et l'ancien fichier reste à côté sous le nom `scenarios.json.bak`.
+- **`meta = spotify`** : ce qu'une planète ouvre. Marche avec une appli, un fichier, un dossier ou un site. `meta = C:\` parcourt tes dossiers, et `Tab` entre dedans. `meta + code` ajoute une étape. Une clé nouvelle, comme `compta = budget.xlsx`, crée ta propre commande. Remplacer des étapes demande confirmation, et l'ancien fichier reste à côté sous le nom `scenarios.json.bak`.
 - **`build = C:\Projets\MonProjet`**, puis **`build`** : compile le projet sans ouvrir de terminal, et montre les erreurs dans la planète, les plus graves en tête. `Entrée` sur une erreur ouvre le fichier à la bonne ligne avec VS Code, ou dans le Bloc-notes. `Ctrl + C` la copie. Tu peux fermer la scène : le résultat attend dans la planète.
 - **`scenarios`**, **`reglages`** ou **`journal`** : les fichiers du lanceur, dans le Bloc-notes.
 

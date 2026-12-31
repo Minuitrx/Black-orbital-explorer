@@ -11,65 +11,88 @@ public static partial class QuickAnswers
     private const string Copy = "Copier";
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
-    /// <summary>Tout ce qu'on peut taper, avec un exemple prêt à essayer.</summary>
-    private static readonly IReadOnlyList<PlanetItem> s_help =
+    /// <summary>Tout ce qu'on peut taper, rangé par thème, avec un exemple prêt à essayer.</summary>
+    private static readonly IReadOnlyList<(string Name, string Key, string Description, PlanetItem[] Examples)> s_themes =
     [
-        Example("dev", "Une planète, par son raccourci ou son nom"),
-        Example("bloc", "Une appli, un fichier ou une fenêtre. « lance bloc » marche aussi"),
-        Example("recents", "Tes derniers fichiers modifiés ou téléchargés. « recents pdf » les filtre"),
-        Example("ferme bloc", "Ferme une fenêtre ouverte, par son titre ou son appli"),
-        Example("combien font 12*8", "Une phrase simple, comme « mets le son à 30 » ou « quelle heure est-il à Tokyo ? »"),
-        Example("volume 30", "Le volume, avec « volume +10 » et « muet »"),
-        Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
-        Example("clean", "Ce qui remplit le disque"),
-        Example("150+20%", "Un calcul, avec racine(2) ou 17 mod 5. « *2 » repart du dernier résultat"),
-        Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),
-        Example("192.168.1.0/24 en /26", "Un réseau découpé en sous-réseaux"),
-        Example("50 machines", "Le plus petit masque qui suffit. « /26 » donne le masque et sa taille"),
-        Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),
-        Example("port 3389", "Un port connu, par son numéro ou son service"),
-        Example("chmod 754", "Des droits Linux, en chiffres ou en lettres"),
-        Example("erreur 0x80070005", "Un code d'erreur Windows en clair, ou « http 503 »"),
-        Example("event 4625", "Un événement Windows. « event verrouillé » trouve le numéro"),
-        Example("sid administrateurs", "Un identifiant de sécurité, dans les deux sens"),
-        Example("uac 66050", "Un compte Active Directory : désactivé, verrouillé, mot de passe sans fin…"),
-        Example("lastlogon 133485408000000000", "Une date Active Directory en clair"),
-        Example("robocopy 3", "Le code de sortie de robocopy, en clair"),
-        Example("raid 5 4x4 to", "La place utile d'un RAID, et les pannes qu'il supporte"),
-        Example("10 go à 100 mbps", "La durée d'une copie"),
-        Example("osi", "Un aide-mémoire : les couches réseau, « rj45 » ou « fsmo »"),
-        Example("cron 0 3 * * 1", "Une planification Linux en clair, avec les prochaines dates"),
-        Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
-        Example("jours avant noel", "Des jours comptés, ouvrés aussi. « du 4/1/2027 au 29/1/2027 », « feries », « semaine 12 »"),
-        Example("8h45 à 12h30", "Des heures comptées : « 14h30 + 2h15 », plusieurs plages avec « et »"),
-        Example("100 ht", "La TVA, dans les deux sens avec « 120 ttc »"),
-        Example("moyenne 12 15 18", "Une moyenne ou une somme"),
-        Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
-        Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
-        Example("base64 bonjour", "Du texte encodé ou décodé, avec « sha256 » et « url »"),
-        Example("uuid", "Un identifiant aléatoire. « epoch » lit une date Unix"),
-        Example("500 go en to", "Une taille, ou une base avec 0xff"),
-        Example("27 pouces en cm", "Une longueur, une masse, une vitesse, une température…"),
-        Example("heure tokyo", "L'heure dans une grande ville"),
-        Example("#ff8a1f", "Une couleur, montrée en grand et réécrite"),
-        Example("note rappeler Paul", "Une ligne ajoutée à tes notes. « notes » les ouvre"),
-        Example("pc", "Ce PC : processeur, mémoire, version de Windows"),
-        Example("> ipconfig /all", "Une commande, dans un terminal"),
-        Example("ipconfig /all", "Un outil de Windows se lance sans le signe >, comme « gpresult /r » ou « Get-Service »"),
-        Example("installe vlc", "Une appli à installer, avec winget"),
-        Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),
-        Example("~\\", "Un dossier, parcouru au clavier : Tab entre dedans. Aussi « C:\\Windows » ou « \\\\srv01\\partage »"),
-        Example("meta = ", "Ce qu'une planète ouvre. « meta + » ajoute une étape"),
-        Example("build", "Compile ton projet et montre ses erreurs. « build = » choisit le dossier"),
-        Example("sign = \"Cordialement\"", "Un texte tout prêt. « sign = clip » prend le dernier texte copié"),
-        Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »"),
-        Example("verrouiller", "Une action ou un réglage de Windows"),
-        Example("texte", "Le dernier texte copié : majuscules, tri, JSON lisible…"),
-        Example("qr https://github.com", "Un QR code pour ton téléphone. « qr » seul prend le texte copié"),
-        Example("hash C:\\Windows\\notepad.exe", "L'empreinte SHA-256 d'un fichier"),
-        Example("yt lofi", "Un site : yt, gh, wiki, maps, trad, learn, so"),
-        Example("github.com", "Une adresse, ou une recherche web")
+        ("Ouvrir", "ouvrir", "Applis, fichiers, dossiers, fenêtres et sites",
+        [
+            Example("bloc", "Une appli, un fichier ou une fenêtre. « lance bloc » marche aussi"),
+            Example("recents", "Tes derniers fichiers modifiés ou téléchargés. « recents pdf » les filtre"),
+            Example("~\\", "Un dossier, parcouru au clavier : Tab entre dedans. Aussi « C:\\Windows » ou « \\\\srv01\\partage »"),
+            Example("ferme bloc", "Ferme une fenêtre ouverte, par son titre ou son appli"),
+            Example("yt lofi", "Un site : yt, gh, wiki, maps, trad, learn, so"),
+            Example("github.com", "Une adresse, ou une recherche web"),
+            Example("installe vlc", "Une appli à installer, avec winget")
+        ]),
+        ("Tes planètes", "planetes", "Ce qu'elles ouvrent, tes textes prêts et tes notes",
+        [
+            Example("dev", "Une planète, par son raccourci ou son nom"),
+            Example("meta = ", "Ce qu'une planète ouvre. « meta + » ajoute une étape"),
+            Example("build", "Compile ton projet et montre ses erreurs. « build = » choisit le dossier"),
+            Example("sign = \"Cordialement\"", "Un texte tout prêt. « sign = clip » prend le dernier texte copié"),
+            Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
+            Example("clean", "Ce qui remplit le disque"),
+            Example("note rappeler Paul", "Une ligne ajoutée à tes notes. « notes » les ouvre"),
+            Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »")
+        ]),
+        ("Calculer", "calculer", "Calculs, mesures, couleurs, dates et heures",
+        [
+            Example("150+20%", "Un calcul, avec racine(2) ou 17 mod 5. « *2 » repart du dernier résultat"),
+            Example("combien font 12*8", "Une phrase simple, comme « mets le son à 30 » ou « quelle heure est-il à Tokyo ? »"),
+            Example("100 ht", "La TVA, dans les deux sens avec « 120 ttc »"),
+            Example("moyenne 12 15 18", "Une moyenne ou une somme"),
+            Example("27 pouces en cm", "Une longueur, une masse, une vitesse, une température…"),
+            Example("500 go en to", "Une taille, ou une base avec 0xff"),
+            Example("10 go à 100 mbps", "La durée d'une copie"),
+            Example("#ff8a1f", "Une couleur, montrée en grand et réécrite"),
+            Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
+            Example("jours avant noel", "Des jours comptés, ouvrés aussi. « du 4/1/2027 au 29/1/2027 », « feries », « semaine 12 »"),
+            Example("8h45 à 12h30", "Des heures comptées : « 14h30 + 2h15 », plusieurs plages avec « et »"),
+            Example("heure tokyo", "L'heure dans une grande ville")
+        ]),
+        ("Réseau", "reseau", "Sous-réseaux, ports, machines à distance",
+        [
+            Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),
+            Example("192.168.1.0/24 en /26", "Un réseau découpé en sous-réseaux"),
+            Example("50 machines", "Le plus petit masque qui suffit. « /26 » donne le masque et sa taille"),
+            Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),
+            Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
+            Example("port 3389", "Un port connu, par son numéro ou son service"),
+            Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),
+            Example("osi", "Un aide-mémoire : les couches réseau, « rj45 » ou « fsmo »")
+        ]),
+        ("Windows", "windows", "Erreurs, événements, comptes, outils et réglages",
+        [
+            Example("erreur 0x80070005", "Un code d'erreur Windows en clair, ou « http 503 »"),
+            Example("event 4625", "Un événement Windows. « event verrouillé » trouve le numéro"),
+            Example("sid administrateurs", "Un identifiant de sécurité, dans les deux sens"),
+            Example("uac 66050", "Un compte Active Directory : désactivé, verrouillé, mot de passe sans fin…"),
+            Example("lastlogon 133485408000000000", "Une date Active Directory en clair"),
+            Example("robocopy 3", "Le code de sortie de robocopy, en clair"),
+            Example("raid 5 4x4 to", "La place utile d'un RAID, et les pannes qu'il supporte"),
+            Example("> ipconfig /all", "Une commande, dans un terminal"),
+            Example("ipconfig /all", "Un outil de Windows se lance sans le signe >, comme « gpresult /r » ou « Get-Service »"),
+            Example("pc", "Ce PC : processeur, mémoire, version de Windows"),
+            Example("verrouiller", "Une action ou un réglage de Windows"),
+            Example("volume 30", "Le volume, avec « volume +10 » et « muet »")
+        ]),
+        ("Texte et code", "texte", "Mots de passe, QR code, empreintes, encodages, Linux",
+        [
+            Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
+            Example("texte", "Le dernier texte copié : majuscules, tri, JSON lisible…"),
+            Example("qr https://github.com", "Un QR code pour ton téléphone. « qr » seul prend le texte copié"),
+            Example("base64 bonjour", "Du texte encodé ou décodé, avec « sha256 » et « url »"),
+            Example("uuid", "Un identifiant aléatoire. « epoch » lit une date Unix"),
+            Example("hash C:\\Windows\\notepad.exe", "L'empreinte SHA-256 d'un fichier"),
+            Example("cron 0 3 * * 1", "Une planification Linux en clair, avec les prochaines dates"),
+            Example("chmod 754", "Des droits Linux, en chiffres ou en lettres")
+        ])
     ];
+
+    private static readonly IReadOnlyList<PlanetItem> s_help = s_themes.SelectMany(t => t.Examples).ToList();
+
+    private static readonly IReadOnlyList<PlanetItem> s_summary =
+        [.. s_themes.Select(t => Theme(t.Name, t.Key, t.Description)), Theme("Tout voir", "tout", $"Les {s_help.Count} exemples à la suite")];
 
     public static IReadOnlyList<PlanetItem> For(string query)
     {
@@ -82,12 +105,14 @@ public static partial class QuickAnswers
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }
 
-    /// <summary>« ? » : tout ce qui marche. « ? réseau » : seulement ce qui en parle, ou tout si rien n'en parle.</summary>
+    /// <summary>« ? » : les thèmes. « ? réseau » : ce thème, puis ce qui en parle ailleurs. « ? tout », ou un mot dont rien ne parle : tous les exemples.</summary>
     private static IReadOnlyList<PlanetItem> Help(string wanted)
     {
         var words = FuzzyMatcher.Normalize(wanted).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var found = s_help.Where(h => words.All(w => FuzzyMatcher.Normalize($"{h.Name} {h.Description}").Contains(w, StringComparison.Ordinal))).ToList();
-        return found.Count > 0 ? found : s_help;
+        if (words.Length == 0) return s_summary;
+        var theme = s_themes.Where(t => words is [var only] && only == t.Key).SelectMany(t => t.Examples);
+        var found = theme.Concat(s_help.Where(h => words.All(w => FuzzyMatcher.Normalize($"{h.Name} {h.Description}").Contains(w, StringComparison.Ordinal)))).Distinct().ToList();
+        return found.Count > 0 && words is not ["tout"] ? found : s_help;
     }
 
     [GeneratedRegex(@"^(\?|aide$|aide\s)\s*(?<what>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
@@ -161,6 +186,8 @@ public static partial class QuickAnswers
             ? [Row(value.ToString(CultureInfo.InvariantCulture), "Décimal"), Row($"0x{value:X}", "Hexadécimal"), Row($"0b{value:b}", "Binaire")]
             : null;
     }
+
+    private static PlanetItem Theme(string name, string key, string description) => new(name, description, "Voir", $"? {key}", Use: ItemUse.Try);
 
     private static PlanetItem Example(string text, string description) => new(text, description, "Essayer", text, Use: ItemUse.Try);
 

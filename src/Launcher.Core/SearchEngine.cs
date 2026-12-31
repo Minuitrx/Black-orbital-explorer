@@ -126,13 +126,28 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (text.Length == 0)
             return _apps.Entries.Select(e => e.Command).OrderByDescending(c => usage.WeightOf(c.Id)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
                 .Take(limit).Select(c => Offer(c, 0)).ToList();
+        // Avant le texte entre guillemets : « Copier en tant que chemin » en met aussi.
+        if (DirectCommands.Path(text) is { } path) return Places(path);
         if (assignment.Text is { } typed) return [new(assignment.OfferText(typed), 200)];
         // « sign = clip » : le dernier texte copié, seul moyen d'en donner un de plusieurs lignes.
         if (text.Equals(CommandCatalog.ClipboardKey, StringComparison.OrdinalIgnoreCase) && copied?.Invoke() is { } latest) return [new(assignment.OfferText(latest), 200)];
-        if (DirectCommands.Path(text) is { } path) return Both(path.Name, path.Id[LauncherCommand.PathPrefix.Length..], 200).ToList();
         if (WebSearch.AddressOf(text) is { } address && address.StartsWith("https:", StringComparison.Ordinal)) return [new(assignment.Offer(text, address), 200)];
         return Find(FuzzyMatcher.Normalize(text), "", limit, [], [(_apps, 1), (_files, FileWeight)])
             .SelectMany(r => r.Command.IsFile ? Both(r.Command.Name, r.Command.Id[LauncherCommand.FilePrefix.Length..], r.Score) : [Offer(r.Command, r.Score)]).Take(limit).ToList();
+
+        // L'emplacement tapé, puis ce qu'il contient : Tab entre dans un dossier sans quitter la phrase.
+        List<SearchResult> Places(LauncherCommand typed)
+        {
+            var rows = new List<SearchResult>();
+            foreach (var place in folders?.Rows(typed, MaxBrowsed) ?? [typed])
+            {
+                var target = place.Id[LauncherCommand.PathPrefix.Length..];
+                var completion = place.Completion is null ? null : $"{assignment.Start} {place.Completion}";
+                // Compiler et ouvrir ne sont proposés tous les deux que pour la première ligne : la liste resterait illisible.
+                foreach (var offer in Both(place.Name, target, 200).Take(rows.Count == 0 ? 2 : 1)) rows.Add(new(offer.Command with { Completion = completion }, offer.Score));
+            }
+            return rows;
+        }
 
         // Un projet se compile ou s'ouvre : les deux sont proposés.
         IEnumerable<SearchResult> Both(string name, string target, double score)
