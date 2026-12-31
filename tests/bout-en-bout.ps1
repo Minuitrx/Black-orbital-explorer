@@ -243,9 +243,9 @@ try {
     Verifier (Attendre { (Get-Clipboard -Raw) -like '*\zyglonote.txt' } 3) 'Ctrl + C copie le chemin d''un fichier'
 
     $notes = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Notes rapides.txt'
-    Valider 'note Rappeler Zyglotron à 14h'
-    Verifier (Attendre { (Test-Path $notes) -and (Get-Content $notes -Raw) -match '^\d\d/\d\d/\d{4} \d\d:\d\d  Rappeler Zyglotron à 14h\r\n$' } 5) "Une note s'ajoute au fichier : $(if (Test-Path $notes) { Get-Content $notes -Raw })"
-    Verifier ((Compter 'Zyglotron') -eq 0) 'Le texte d''une note n''entre pas dans le journal'
+    Valider 'note rappeler zyglotron 14h'
+    Verifier (Attendre { (Test-Path $notes) -and (Get-Content $notes -Raw) -match '^\d\d/\d\d/\d{4} \d\d:\d\d  rappeler zyglotron 14h\r\n$' } 5) "Une note s'ajoute au fichier : $(if (Test-Path $notes) { Get-Content $notes -Raw })"
+    Verifier ((Compter 'zyglotron') -eq 0) 'Le texte d''une note n''entre pas dans le journal'
 
     # Entrée gardée enfoncée : Windows répète la touche sans la relâcher. La liste s'ouvre, rien n'est copié.
     Set-Clipboard 'troisieme'; Start-Sleep -Milliseconds 300
