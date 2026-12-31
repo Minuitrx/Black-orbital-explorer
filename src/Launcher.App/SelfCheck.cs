@@ -93,6 +93,13 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Type("erreur 32");
         Settle(window, "code d'erreur");
         Capture(window, "5-erreur");
+        window.Type("mettre un port cisco dans un vlan");
+        Settle(window, "commande de plusieurs lignes");
+        Check(window.Session.Whole?.Contains("switchport access vlan 10", StringComparison.Ordinal) == true, "Une commande du métier se lit en entier avant d'être copiée");
+        Capture(window, "5-commande");
+        window.Type("difference entre tcp et udp");
+        Settle(window, "deux définitions");
+        Capture(window, "5-comparer");
         window.Type("#19c8ff");
         Settle(window, "l'horizon prend la couleur tapée");
         Capture(window, "5-couleur");
