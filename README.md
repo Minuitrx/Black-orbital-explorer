@@ -72,9 +72,12 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`val`** : Valorant, uniquement par son raccourci officiel Riot.
 - **`clean`** : l'espace libre, la corbeille, tes plus gros fichiers et tes dossiers les plus lourds. `Entrée` montre le fichier dans l'explorateur ou vide la corbeille, avec la confirmation de Windows. Le lanceur ne supprime aucun fichier lui-même. La mesure couvre ton dossier utilisateur, les applis et les jeux du même disque, sauf les dossiers de Riot et de Windows. Pour une appli ou un jeu, `Entrée` ouvre la désinstallation de Windows. Tout s'arrête dès que la scène se ferme.
 - **Un scénario**, par sa clé ou son nom.
+- **`meta = spotify`** : ce qu'une planète ouvre. Marche avec une appli, un fichier, un dossier ou un site. `meta + code` ajoute une étape. Une clé nouvelle, comme `compta = budget.xlsx`, crée ta propre commande. Remplacer des étapes demande confirmation, et l'ancien fichier reste à côté sous le nom `scenarios.json.bak`.
 - **`scenarios`**, **`reglages`** ou **`journal`** : les fichiers du lanceur, dans le Bloc-notes.
 
 ## Scénarios
+
+Pour ouvrir une ou plusieurs choses, `meta = …` puis `meta + …` suffisent. Le fichier sert pour le reste : fermer une appli, lancer un script, donner des arguments, changer un nom ou une couleur.
 
 Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture de la scène. Exemple complet :
 

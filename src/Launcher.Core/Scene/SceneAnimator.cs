@@ -93,6 +93,22 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         }
     }
 
+    /// <summary>Reprend là où en était une autre scène, quand les planètes viennent d'être relues : rien ne saute à l'écran.</summary>
+    public void Resume(SceneAnimator before)
+    {
+        if (before._planets.Length != _planets.Length)
+        {
+            Restart();
+            return;
+        }
+        (_rotation, _light, _dive, _focusX, _orbitText, _horizonText) =
+            (before._rotation, before._light, before._dive, before._focusX, before._orbitText, before._horizonText);
+        before._states.CopyTo(_states, 0);
+        before._rows.CopyTo(_rows, 0);
+        before._accent.CopyTo(_accent, 0);
+        Hovered = before.Hovered;
+    }
+
     /// <summary>Avance la scène. Retourne faux quand plus rien ne bouge : il ne faut alors plus rien dessiner.</summary>
     /// <param name="width">Largeur en pixels logiques.</param>
     /// <param name="height">Hauteur en pixels logiques.</param>

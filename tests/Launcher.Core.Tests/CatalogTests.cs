@@ -67,7 +67,7 @@ public class CatalogTests
     {
         var catalog = new CommandCatalog([]);
         Assert.IsType<CommandAction.NotConfigured>(catalog.ActionOf(catalog.Planets[0]));
-        Assert.Contains("scenarios.json", catalog.Planets[0].Description);
+        Assert.Contains(catalog.Planets[0].Details!, d => d.Contains("meta = "));
         Assert.IsType<CommandAction.Storage>(catalog.ActionOf(catalog.Planets[5]));
     }
 
@@ -780,6 +780,7 @@ public class HelpTests
         var usage = new UsageTracker(new FakeClock());
         var catalog = new CommandCatalog([]);
         var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Bloc-notes", "b.lnk")])));
         var session = new LauncherSession(engine, usage);
         session.Show();
         session.Type("?");
@@ -1186,5 +1187,111 @@ public class OwnFileTests
         var catalog = new CommandCatalog([]);
         var first = new SearchEngine(catalog.Planets, usage, catalog.Extras).Search(query)[0].Command;
         Assert.Equal(new CommandAction.Edit(file), catalog.ActionOf(first));
+    }
+}
+
+public class AssignmentTests
+{
+    private const string File = """
+        [
+          // un commentaire
+          { "key": "dev", "name": "Mode dev", "description": "Éditeur", "color": "#3D9BFF", "glow": "#4A22E0",
+            "steps": [ { "action": "open", "target": "code" }, { "action": "script", "path": "a.ps1", "confirm": false } ] },
+          { "key": "musique", "name": "Ma musique", "description": null, "color": "#3D9BFF", "glow": "#4A22E0", "steps": [ { "action": "open", "target": "spotify:" } ] },
+        ]
+        """;
+
+    private static (SearchEngine Engine, CommandCatalog Catalog, UsageTracker Usage) Setup(string json)
+    {
+        var catalog = new CommandCatalog(ScenarioFile.Parse(json).Scenarios);
+        var usage = new UsageTracker(new FakeClock());
+        var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", @"C:\m\Spotify.lnk"), new("Bloc-notes", @"C:\m\Bloc.lnk"), new("Appli du Store", @"shell:AppsFolder\Abc_123!App")])));
+        engine.SetFiles(SearchList.From([new(LauncherCommand.FilePrefix + @"C:\doc\budget.xlsx", "", "budget.xlsx", "Documents")]));
+        return (engine, catalog, usage);
+    }
+
+    private static CommandAction.Assign Change(string query, string json = "[]")
+    {
+        var (engine, catalog, _) = Setup(json);
+        return Assert.IsType<CommandAction.Assign>(catalog.ActionOf(engine.Search(query)[0].Command));
+    }
+
+    [Theory]
+    [InlineData("meta = spotify", "meta", "Spotify", @"C:\m\Spotify.lnk", false)]
+    [InlineData("META=spot", "meta", "Spotify", @"C:\m\Spotify.lnk", false)]
+    [InlineData("build + bloc", "build", "Bloc-notes", @"C:\m\Bloc.lnk", true)]
+    [InlineData("focus = store", "focus", "Appli du Store", @"shell:AppsFolder\Abc_123!App", false)]
+    [InlineData("meta = budget", "meta", "budget.xlsx", @"C:\doc\budget.xlsx", false)]
+    [InlineData("meta = github.com/a", "meta", "github.com/a", "https://github.com/a", false)]
+    [InlineData(@"meta = C:\Jeux\Serveur", "meta", @"C:\Jeux\Serveur", @"C:\Jeux\Serveur", false)]
+    [InlineData("compta = budget", "compta", "budget.xlsx", @"C:\doc\budget.xlsx", false)]
+    public void Une_phrase_regle_une_planete_ou_cree_une_commande(string query, string key, string name, string target, bool add) =>
+        Assert.Equal(new CommandAction.Assign(key, name, target, add), Change(query));
+
+    [Theory]
+    [InlineData("val = spotify")]
+    [InlineData("clip = spotify")]
+    [InlineData("clean = spotify")]
+    [InlineData("inconnu + spotify")]
+    [InlineData("= spotify")]
+    [InlineData("45+2")]
+    public void Les_planetes_fixes_et_le_reste_ne_se_reglent_pas(string query) =>
+        Assert.DoesNotContain(Setup("[]").Engine.Search(query), r => r.Command.IsAssignment);
+
+    [Fact]
+    public void Sans_rien_apres_le_signe_les_applis_les_plus_utilisees_sont_proposees()
+    {
+        var (engine, _, usage) = Setup("[]");
+        usage.Record(LauncherCommand.AppPrefix + @"C:\m\Spotify.lnk");
+        Assert.Equal(["Spotify", "Appli du Store", "Bloc-notes"], engine.Search("meta = ").Select(r => r.Command.Name));
+    }
+
+    [Fact]
+    public void Remplacer_des_etapes_est_annonce()
+    {
+        var engine = Setup(File).Engine;
+        Assert.Equal("Remplace les 2 étapes de Mode dev, après confirmation", engine.Search("dev = spotify")[0].Command.Description);
+        Assert.Equal("Ajouté aux étapes de Mode dev", engine.Search("dev + spotify")[0].Command.Description);
+        Assert.Equal("Remplace l’étape de Ma musique, après confirmation", engine.Search("musique = bloc")[0].Command.Description);
+        Assert.Equal("« meta » l’ouvrira", engine.Search("meta = bloc")[0].Command.Description);
+    }
+
+    [Fact]
+    public void Le_fichier_ecrit_se_relit_et_garde_les_autres_scenarios()
+    {
+        var json = Assignment.Write(File, Change("meta = spotify", File))!;
+        json = Assignment.Write(json, Change("dev + bloc", File))!;
+        json = Assignment.Write(json, Change("musique = budget", File))!;
+        json = Assignment.Write(json, Change("compta = budget", File))!;
+        var (scenarios, errors) = ScenarioFile.Parse(json);
+        Assert.Empty(errors);
+        Assert.Equal(["dev", "musique", "meta", "compta"], scenarios.Select(s => s.Key));
+        Assert.Equal([new OpenStep("code"), new ScriptStep("a.ps1", false), new OpenStep(@"C:\m\Bloc.lnk")], scenarios[0].Steps);
+        Assert.Equal(("Éditeur", "Ma musique"), (scenarios[0].Description, scenarios[1].Name));
+        Assert.Equal([new OpenStep(@"C:\doc\budget.xlsx")], scenarios[1].Steps);
+        Assert.Equal(("METACRAFT", "Ouvre Spotify", "#19FF8C"), (scenarios[2].Name, scenarios[2].Description, scenarios[2].Color));
+        Assert.Equal("Compta", scenarios[3].Name);
+        Assert.Contains("Éditeur", json); // les accents restent lisibles
+        Assert.Equal(["Ouvrir Spotify"], new CommandCatalog(scenarios).Planets[0].Details!);
+    }
+
+    [Theory]
+    [InlineData("{ cassé")]
+    [InlineData("{}")]
+    [InlineData("")]
+    [InlineData("""[ { "key": "meta", "key": "meta" } ]""")]
+    public void Un_fichier_abime_n_est_jamais_ecrase(string json) => Assert.Null(Assignment.Write(json, new("meta", "Spotify", "s.lnk", false)));
+
+    [Fact]
+    public void L_horizon_est_celui_de_la_planete_qu_on_regle()
+    {
+        var (engine, _, usage) = Setup("[]");
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type("build = spot");
+        Assert.Equal(("build", "Associer", (0, 4)), (session.SelectedPlanet!.Key, session.Rows[0].Action, session.Rows[0].Match));
+        Assert.True(session.Launch()!.IsAssignment);
+        Assert.True(usage.IsEmpty);
     }
 }

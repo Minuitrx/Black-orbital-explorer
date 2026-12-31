@@ -363,6 +363,28 @@ try {
     Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) '« lance » suivi du nom d''une appli du menu Démarrer la lance et la met devant'
     Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Zorglub ouvert' | Stop-Process
 
+    # Remplir une planète sans ouvrir le fichier, puis s'en servir.
+    Set-Clipboard 'focus = zorgl'; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Scénario enregistré : focus') -eq 1 } 5) '« focus = appli » règle la planète'
+    Verifier ([Natif]::IsWindowVisible($fenetre)) 'La scène reste ouverte et montre le résultat'
+    $liste = Get-Content (Join-Path $dossier 'scenarios.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    Verifier (@($liste).Count -eq 5 -and (@($liste)[4].steps[0].target -like '*Zorglub Test.lnk') -and (Test-Path (Join-Path $dossier 'scenarios.json.bak'))) 'Les autres scénarios sont gardés, et l''ancien fichier aussi'
+    Appuyer $echap; Appuyer $echap
+    Valider 'focus'
+    Verifier (Attendre { (TitreDevant) -eq 'Zorglub ouvert' }) 'La planète réglée lance l''appli'
+    Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Zorglub ouvert' | Stop-Process
+    Set-Clipboard 'essai = zorgl'; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero }) 'Remplacer des étapes demande confirmation'
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Essai : gardé tel quel') -eq 1 }) 'Entrée garde les étapes par défaut'
+    Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
+
     Valider 'val'
     Verifier (Attendre { Test-Path "$traces/riot.txt" }) 'Valorant passe par le raccourci officiel du menu Démarrer'
 

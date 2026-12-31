@@ -690,6 +690,17 @@ internal sealed unsafe class LauncherWindow : IDisposable
             FollowSession();
             return;
         }
+        switch (_catalog.ActionOf(command))
+        {
+            case CommandAction.NotConfigured:
+                // La scène reste là : il suffit de finir la phrase.
+                _session.Show();
+                Type($"{command.Key} = ");
+                return;
+            case CommandAction.Assign change:
+                Assign(change);
+                return;
+        }
         if (!_isolated) AppFiles.SaveUsage(_usage.ToJson());
         // L'appli lancée pourra passer devant, même si la scène est déjà cachée.
         PInvoke.AllowSetForegroundWindow(AnyProcess);
@@ -714,6 +725,44 @@ internal sealed unsafe class LauncherWindow : IDisposable
             }
         }
         Execute(command, item);
+    }
+
+    /// <summary>Règle une planète, puis la montre avec ce qu'elle ouvre maintenant. Remplacer des étapes demande une confirmation.</summary>
+    private void Assign(CommandAction.Assign change)
+    {
+        var current = _engine.Planets.Concat(_catalog.Extras).FirstOrDefault(c => c.IsScenario && c.Key.Equals(change.Key, StringComparison.OrdinalIgnoreCase));
+        if (!change.Add && current is { Details.Count: > 0 })
+        {
+            Close();
+            if (!_isolated) ActionRunner.OnShellThread(() =>
+            {
+                if (ActionRunner.Ask($"Remplacer ce que fait « {current.Name} » ?\n\nAvant :\n{string.Join('\n', current.Details)}\n\nAprès :\nOuvrir {change.Name}")) Save(change);
+                else AppFiles.Log($"{current.Name} : gardé tel quel.");
+            }, AppFiles.Log);
+            return;
+        }
+        if (!_isolated && !Save(change))
+        {
+            Close();
+            return;
+        }
+        var before = _scene;
+        LoadCommands();
+        _session.Show();
+        if (_engine.Planets.FirstOrDefault(p => p.Key.Equals(change.Key, StringComparison.OrdinalIgnoreCase)) is { } planet) _session.Select(planet);
+        _windowsKnown = false;
+        _editor.Clear();
+        _scene.Resume(before);
+        StartMotion();
+
+        static bool Save(CommandAction.Assign change)
+        {
+            var saved = AppFiles.Assign(change);
+            AppFiles.Log(saved ? $"Scénario enregistré : {change.Key}" : $"Scénario non enregistré : {change.Key}");
+            if (!saved) ActionRunner.OnShellThread(() => ActionRunner.Tell(
+                "Le fichier des scénarios n'a pas été modifié : il est illisible ou bloqué.\n\nTape « scenarios » pour l'ouvrir et corriger la faute."), AppFiles.Log);
+            return saved;
+        }
     }
 
     private void Execute(LauncherCommand command, PlanetItem? item)
@@ -761,13 +810,6 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 break;
             case CommandAction.RunScenario run:
                 _runner.RunScenario(run.Scenario);
-                break;
-            case CommandAction.NotConfigured:
-                ActionRunner.OnShellThread(() =>
-                {
-                    if (ActionRunner.Ask($"« {command.Name} » n'a pas encore d'étapes.\n\nOuvrir le fichier des scénarios pour les ajouter ?"))
-                        _runner.Edit(AppFiles.ScenariosPath);
-                }, AppFiles.Log);
                 break;
         }
     }

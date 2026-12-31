@@ -14,7 +14,7 @@ public sealed record LauncherCommand(
     IReadOnlyList<string>? Details = null)
 {
     public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:", TerminalPrefix = "run:",
-        PathPrefix = "path:", RemotePrefix = "rdp:";
+        PathPrefix = "path:", RemotePrefix = "rdp:", AssignPrefix = "set:", ScenarioPrefix = "scenario:";
 
     private readonly string? _verb;
 
@@ -46,6 +46,12 @@ public sealed record LauncherCommand(
     /// <summary>Vrai pour un bureau à distance.</summary>
     public bool IsRemote => Id.StartsWith(RemotePrefix, StringComparison.Ordinal);
 
+    /// <summary>Vrai pour « meta = spotify » : la ligne règle une planète, elle ne lance rien.</summary>
+    public bool IsAssignment => Id.StartsWith(AssignPrefix, StringComparison.Ordinal);
+
+    /// <summary>Vrai pour un scénario du fichier de l'utilisateur.</summary>
+    public bool IsScenario => Id.StartsWith(ScenarioPrefix, StringComparison.Ordinal);
+
     /// <summary>Vrai si la commande contient la saisie ou un titre de fenêtre : ne jamais l'écrire sur le disque.</summary>
     public bool IsPrivate => IsWeb || IsWindow || IsTerminal || IsPath || IsRemote;
 
@@ -63,5 +69,5 @@ public sealed record LauncherCommand(
         new($"{WindowPrefix}{window}", "", title, $"Fenêtre ouverte · {process}");
 
     /// <summary>Vrai pour une commande sans planète : rien à explorer, et la couleur de la planète choisie.</summary>
-    public bool IsLeaf => IsApp || IsFile || IsPrivate || Id.StartsWith(SystemPrefix, StringComparison.Ordinal);
+    public bool IsLeaf => IsApp || IsFile || IsPrivate || IsAssignment || Id.StartsWith(SystemPrefix, StringComparison.Ordinal);
 }

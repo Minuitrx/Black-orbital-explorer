@@ -71,6 +71,29 @@ internal static class AppFiles
         return ScenarioFile.Parse(DefaultScenarios);
     }
 
+    /// <summary>
+    /// Règle ce qu'une planète ouvre. L'ancien fichier reste à côté, sous le nom scenarios.json.bak. Faux si rien n'a été écrit : le fichier
+    /// contient une faute, et le remplacer perdrait ce que l'utilisateur y a mis.
+    /// </summary>
+    public static bool Assign(CommandAction.Assign change)
+    {
+        try
+        {
+            var before = File.Exists(ScenariosPath) ? File.ReadAllText(ScenariosPath) : "[]";
+            if (Assignment.Write(before, change) is not { } after) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(ScenariosPath)!);
+            if (File.Exists(ScenariosPath)) File.Copy(ScenariosPath, ScenariosPath + ".bak", overwrite: true);
+            File.WriteAllText(ScenariosPath + ".tmp", after, Encoding.UTF8);
+            File.Move(ScenariosPath + ".tmp", ScenariosPath, overwrite: true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Scénarios non enregistrés : {e.Message}");
+            return false;
+        }
+    }
+
     /// <summary>Date du fichier de scénarios, pour savoir s'il a changé.</summary>
     public static DateTime ScenariosChangedAt() => File.GetLastWriteTimeUtc(ScenariosPath);
 

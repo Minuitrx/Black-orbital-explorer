@@ -104,6 +104,14 @@ internal sealed class SelfCheck(string folder, bool software)
         window.Type("meta");
         Settle(window, "planète à configurer");
         Capture(window, "5-configurer");
+        window.Validate();
+        Check(window.Session.Query == "meta = ", "Entrée sur une planète vide commence la phrase qui la remplit");
+        window.Type("build = w");
+        Settle(window, "choix de ce qu'une planète ouvre");
+        Capture(window, "5-associer");
+        window.Validate();
+        Settle(window, "retour en orbite après le réglage");
+        Check(window.IsOpen && window.Session is { Mode: SceneMode.Orbit, SelectedPlanet.Key: "build" }, "Une fois réglée, la planète revient devant");
         window.Type("?");
         Settle(window, "aide");
         Capture(window, "5-aide");
