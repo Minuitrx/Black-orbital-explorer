@@ -108,6 +108,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`clean`** : l'espace libre, la corbeille, tes plus gros fichiers et tes dossiers les plus lourds. `Entrée` montre le fichier dans l'explorateur ou vide la corbeille, avec la confirmation de Windows. Le lanceur ne supprime aucun fichier lui-même. La mesure couvre ton dossier utilisateur, les applis et les jeux du même disque, sauf les dossiers de Riot et de Windows. Pour une appli ou un jeu, `Entrée` ouvre la désinstallation de Windows. Tout s'arrête dès que la scène se ferme.
 - **Un scénario**, par sa clé ou son nom.
 - **`meta = spotify`** : ce qu'une planète ouvre. Marche avec une appli, un fichier, un dossier ou un site. `meta + code` ajoute une étape. Une clé nouvelle, comme `compta = budget.xlsx`, crée ta propre commande. Remplacer des étapes demande confirmation, et l'ancien fichier reste à côté sous le nom `scenarios.json.bak`.
+- **`build = C:\Projets\MonProjet`**, puis **`build`** : compile le projet sans ouvrir de terminal, et montre les erreurs dans la planète, les plus graves en tête. `Entrée` sur une erreur ouvre le fichier à la bonne ligne avec VS Code, ou dans le Bloc-notes. `Ctrl + C` la copie. Tu peux fermer la scène : le résultat attend dans la planète.
 - **`scenarios`**, **`reglages`** ou **`journal`** : les fichiers du lanceur, dans le Bloc-notes.
 
 ## Scénarios
@@ -137,6 +138,7 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 - `open` accepte une appli, un fichier, un dossier ou une adresse. `"args"` lui donne des arguments : `{ "action": "open", "target": "code", "args": "C:\\Projets\\Metacraft" }`. Un argument qui nomme un jeu est refusé.
 - `close` demande à l'appli de se fermer, comme un clic sur la croix. Rien n'est tué. `explorer` ferme les dossiers ouverts, jamais le bureau. Une appli qui se réduit près de l'horloge peut donc rester ouverte.
 - `copy` copie un texte : `{ "action": "copy", "text": "Bonjour,\nTon ticket est clos." }`. Plusieurs `copy` font plusieurs lignes.
+- `build` compile un projet : `{ "action": "build", "target": "C:\\Projets\\Robot", "command": "pio run" }`. C'est alors la seule étape du scénario. Sans `command`, la commande est devinée d'après les fichiers du dossier : `build.ps1`, .NET, Gradle, Maven, Cargo, npm, PlatformIO, CMake ou Make. Les erreurs de MSBuild, TypeScript, GCC, Clang, Java, Kotlin et Rust sont reconnues. Sinon, les dernières lignes écrites s'affichent.
 - `script` lance un fichier PowerShell après confirmation. `"confirm": false` retire la question. Un chemin relatif part du dossier de `scenarios.json`.
 
 ## Fichiers

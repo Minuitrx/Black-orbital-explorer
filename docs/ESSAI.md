@@ -65,4 +65,4 @@ La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : c
 - `rapport\rapport.txt`
 - Le journal : tape `journal` dans le lanceur. Il ne contient ni ce que tu tapes ni ce que tu copies, mais il cite les applis, fichiers et scénarios lancés : relis-le avant de l'envoyer.
 - Une phrase par case ratée.
-- Metacraft et Build sont encore vides. Remplis-les toi-même : `meta = ` puis le nom de l'appli, ou un dossier ou un fichier collé. `meta + ` en ajoute un autre.
+- Metacraft et Build sont encore vides. Remplis-les toi-même : `meta = ` puis le nom de l'appli, ou un dossier ou un fichier collé. `meta + ` en ajoute un autre. Pour Build, `build = ` suivi du dossier d'un projet le compile dans la planète.

@@ -19,6 +19,12 @@ public sealed partial record Assignment(string Key, string Name, bool Add, int S
     /// <summary>Devant un texte à copier, dans une ligne proposée. Aucun chemin ni aucune adresse ne commence par un guillemet.</summary>
     public const char TextMark = '"';
 
+    /// <summary>Devant un projet à compiler. Windows interdit ce signe dans un nom de fichier.</summary>
+    public const char BuildMark = '*';
+
+    /// <summary>La planète qui compile.</summary>
+    public const string BuildKey = "build";
+
     // Valorant et le presse-papiers ont un comportement fixe. « clean » mesure le disque : le remplacer reste possible, mais dans le fichier.
     private static readonly string[] s_reserved = ["val", CommandCatalog.ClipboardKey, "clean"];
 
@@ -32,7 +38,7 @@ public sealed partial record Assignment(string Key, string Name, bool Add, int S
         if (s_reserved.Contains(key)) return null;
         var add = match.Groups["sign"].Value == "+";
         var current = known.FirstOrDefault(c => c.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && !c.IsLeaf);
-        if (current is null && add) return null; // rien à compléter
+        if (add && current is null or { IsAlone: true }) return null; // rien à compléter
         var steps = current is { IsScenario: true } ? current.Details?.Count ?? 0 : 0;
         return new(key, current?.Name ?? char.ToUpperInvariant(key[0]) + key[1..], add, steps, match.Groups["wanted"].Value.Trim());
     }
@@ -41,6 +47,14 @@ public sealed partial record Assignment(string Key, string Name, bool Add, int S
     public LauncherCommand Offer(string name, string target) => new($"{LauncherCommand.AssignPrefix}{(Add ? '+' : '=')}{Key}:{target}", "", name,
         Add ? $"Ajouté aux étapes de {Name}" : Steps > 0 ? $"Remplace {(Steps > 1 ? $"les {Steps} étapes" : "l’étape")} de {Name}, après confirmation" : $"« {Key} » l’ouvrira")
         { Verb = Add ? "Ajouter" : "Associer" };
+
+    /// <summary>La ligne qui propose de compiler ce projet, pour la planète « build ». Null pour une autre planète, ou si ce chemin ne se compile pas.</summary>
+    public LauncherCommand? OfferBuild(string name, string path)
+    {
+        if (Key != BuildKey || Add || !BuildReport.CanBuild(path)) return null;
+        var offer = Offer(name, BuildMark + path);
+        return Steps > 0 ? offer with { Description = $"Le compile · {offer.Description}" } : offer with { Description = "Le compile, et montre les erreurs ici" };
+    }
 
     /// <summary>Le texte à copier dans « sign = "Cordialement" ». Null si ce n'est pas un texte entre guillemets.</summary>
     public string? Text => Wanted.Length > 1 && Wanted[0] is '"' or '«' or '“' && Wanted.Trim('"', '«', '»', '“', '”', ' ', '\u00a0') is { Length: > 0 } text ? text : null;
@@ -63,8 +77,13 @@ public sealed partial record Assignment(string Key, string Name, bool Add, int S
         {
             if (JsonNode.Parse(json, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) is not JsonArray array) return null;
             list = array;
-            var step = change.IsText ? new JsonObject { ["action"] = "copy", ["text"] = change.Target } : new JsonObject { ["action"] = "open", ["target"] = change.Target };
-            var description = change.IsText ? $"Copie {change.Name}" : $"Ouvre {change.Name}";
+            var step = change.Kind switch
+            {
+                AssignKind.Text => new JsonObject { ["action"] = "copy", ["text"] = change.Target },
+                AssignKind.Build => new JsonObject { ["action"] = "build", ["target"] = change.Target },
+                _ => new JsonObject { ["action"] = "open", ["target"] = change.Target }
+            };
+            var description = $"{change.Kind switch { AssignKind.Text => "Copie", AssignKind.Build => "Compile", _ => "Ouvre" }} {change.Name}";
             var scenario = list.OfType<JsonObject>().FirstOrDefault(s => s["key"] is JsonValue v && v.TryGetValue(out string? k) && change.Key.Equals(k, StringComparison.OrdinalIgnoreCase));
             if (scenario is null)
             {

@@ -8,6 +8,7 @@ namespace BlackOrbital.Core;
 [JsonDerivedType(typeof(CloseStep), "close")]
 [JsonDerivedType(typeof(ScriptStep), "script")]
 [JsonDerivedType(typeof(CopyStep), "copy")]
+[JsonDerivedType(typeof(BuildStep), "build")]
 public abstract record ScenarioStep;
 
 /// <summary>Ouvre une appli, un dossier, un fichier ou une adresse https.</summary>
@@ -23,6 +24,11 @@ public sealed record ScriptStep(string Path, bool Confirm = true) : ScenarioStep
 
 /// <summary>Copie un texte tout prêt, comme une signature. Il se colle ensuite avec Ctrl + V.</summary>
 public sealed record CopyStep(string Text) : ScenarioStep;
+
+/// <summary>Compile un projet et montre ses erreurs dans la planète. C'est alors la seule étape du scénario.</summary>
+/// <param name="Target">Dossier du projet, projet .NET ou script.</param>
+/// <param name="Command">Commande à lancer dans ce dossier. Null : devinée d'après ses fichiers.</param>
+public sealed record BuildStep(string Target, string? Command = null) : ScenarioStep;
 
 public sealed record Scenario(string Key, string Name, string? Description, string Color, string Glow, List<ScenarioStep> Steps)
 {
@@ -98,6 +104,7 @@ public static class ScenarioFile
         if (string.IsNullOrWhiteSpace(s.Name)) return "« name » est vide";
         if (!IsColor(s.Color) || !IsColor(s.Glow)) return "« color » et « glow » doivent ressembler à #19FF8C";
         if (s.Steps is null || s.Steps.Count == 0) return "aucune étape";
+        if (s.Steps.Count > 1 && s.Steps.Exists(t => t is BuildStep)) return "« build » doit être la seule étape";
         return s.Steps.Select(CheckStep).FirstOrDefault(e => e is not null);
     }
 
@@ -108,6 +115,7 @@ public static class ScenarioFile
         CloseStep c when string.IsNullOrWhiteSpace(c.Process) => "« process » est vide",
         ScriptStep p when string.IsNullOrWhiteSpace(p.Path) || !p.Path.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) => "« path » doit finir par .ps1",
         CopyStep t when string.IsNullOrEmpty(t.Text) => "« text » est vide",
+        BuildStep b when string.IsNullOrWhiteSpace(b.Target) => "« target » est vide",
         null => "étape vide",
         _ => null
     };

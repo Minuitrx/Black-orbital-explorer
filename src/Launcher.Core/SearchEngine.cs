@@ -129,9 +129,17 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (assignment.Text is { } typed) return [new(assignment.OfferText(typed), 200)];
         // « sign = clip » : le dernier texte copié, seul moyen d'en donner un de plusieurs lignes.
         if (text.Equals(CommandCatalog.ClipboardKey, StringComparison.OrdinalIgnoreCase) && copied?.Invoke() is { } latest) return [new(assignment.OfferText(latest), 200)];
-        if (DirectCommands.Path(text) is { } path) return [new(assignment.Offer(path.Name, path.Id[LauncherCommand.PathPrefix.Length..]), 200)];
+        if (DirectCommands.Path(text) is { } path) return Both(path.Name, path.Id[LauncherCommand.PathPrefix.Length..], 200).ToList();
         if (WebSearch.AddressOf(text) is { } address && address.StartsWith("https:", StringComparison.Ordinal)) return [new(assignment.Offer(text, address), 200)];
-        return Find(FuzzyMatcher.Normalize(text), "", limit, [], [(_apps, 1), (_files, FileWeight)]).Select(r => Offer(r.Command, r.Score)).ToList();
+        return Find(FuzzyMatcher.Normalize(text), "", limit, [], [(_apps, 1), (_files, FileWeight)])
+            .SelectMany(r => r.Command.IsFile ? Both(r.Command.Name, r.Command.Id[LauncherCommand.FilePrefix.Length..], r.Score) : [Offer(r.Command, r.Score)]).Take(limit).ToList();
+
+        // Un projet se compile ou s'ouvre : les deux sont proposés.
+        IEnumerable<SearchResult> Both(string name, string target, double score)
+        {
+            if (assignment.OfferBuild(name, target) is { } build) yield return new(build, score);
+            yield return new(assignment.Offer(name, target), score);
+        }
 
         SearchResult Offer(LauncherCommand c, double score) =>
             new(assignment.Offer(c.Name, c.Id[(c.IsApp ? LauncherCommand.AppPrefix : LauncherCommand.FilePrefix).Length..]), score);
