@@ -37,11 +37,33 @@ public static partial class QuickAnswers
         if (!match.Success) return null;
         var wanted = FuzzyMatcher.Normalize(match.Groups["what"].Value);
         var exact = int.TryParse(wanted, NumberStyles.None, CultureInfo.InvariantCulture, out var number);
-        var found = s_ports.Where(p => exact ? p.Port == number : FuzzyMatcher.Normalize(p.Name).Contains(wanted, StringComparison.Ordinal))
+        // Ce qu'un poste ouvre vers son contrôleur de domaine, d'après la documentation de Microsoft.
+        int[] domain = wanted is "ad" or "active directory" or "domaine" or "controleur de domaine" or "dc" ? [53, 88, 123, 135, 389, 445, 464, 636, 3268, 3269] : [];
+        // Trois lettres ou moins : un mot entier, sinon « ad » trouverait « RADIUS ».
+        var found = s_ports.Where(p => exact ? p.Port == number : domain.Length > 0 ? domain.Contains(p.Port) : wanted.Length <= 3
+                ? FuzzyMatcher.Normalize(p.Name).Split([' ', ',', '(', ')']).Any(w => w == wanted || w == wanted + "s") : FuzzyMatcher.Normalize(p.Name).Contains(wanted, StringComparison.Ordinal))
             .Select(p => new PlanetItem($"{p.Port} · {p.Name}", p.Protocol.ToUpperInvariant().Replace(" ET ", " et "), Copy, p.Port.ToString(CultureInfo.InvariantCulture)))
             .ToList();
         return found.Count > 0 ? found : null;
     }
+
+    /// <summary>« 192.168.1.10 en binaire », avec ou sans masque.</summary>
+    private static List<PlanetItem>? InBinary(string query)
+    {
+        var match = BinaryText().Match(query);
+        if (!match.Success || !TryAddress(match.Groups["ip"].Value, out var address)) return null;
+        var rows = new List<PlanetItem> { Row(Bits(address), Text(address)) };
+        if (!match.Groups["prefix"].Success) return rows;
+        if (int.Parse(match.Groups["prefix"].Value, CultureInfo.InvariantCulture) is not (<= 32 and var prefix)) return null;
+        rows.Add(Row(Bits(MaskOf(prefix)), $"Masque /{prefix}"));
+        rows.Add(Row(Bits(address & MaskOf(prefix)), $"Réseau {Text(address & MaskOf(prefix))}"));
+        return rows;
+
+        static string Bits(uint value) => string.Join('.', Enumerable.Range(0, 4).Select(i => (value >> (24 - 8 * i) & 255).ToString("b8", CultureInfo.InvariantCulture)));
+    }
+
+    [GeneratedRegex(@"^(?<ip>\d{1,3}(\.\d{1,3}){3})\s*(/\s*(?<prefix>\d{1,2}))?\s+(en|to|in)\s+(binaire|bin|binary)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BinaryText();
 
     /// <summary>« 192.168.1.0/24 en /26 » : chaque sous-réseau avec sa plage.</summary>
     private static List<PlanetItem>? Split(string query)

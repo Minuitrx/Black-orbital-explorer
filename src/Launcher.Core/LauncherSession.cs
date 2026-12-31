@@ -174,7 +174,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             return read with { Results = named.Concat(found).Concat(web ? [] : typed.Results).DistinctBy(r => r.Command.Id).Take(Math.Max(MaxRows, read.Results.Count)).ToList() };
         }
         // Un mot du métier tapé seul. Une appli, un fichier ou une page de réglages qui porte ce nom passe avant.
-        return !typed.Results.Any(r => !r.Command.IsWeb && r.Score >= FuzzyMatcher.WordStart) && Glossary.For(query) is { } known ? new(null, known, false, []) : typed;
+        return !typed.Results.Any(r => !r.Command.IsWeb && r.Score >= FuzzyMatcher.WordStart) && (Glossary.For(query) ?? Recipes.For(query)) is { } known ? new(null, known, false, []) : typed;
     }
 
     /// <summary>Déplace la sélection, en boucle, dans la planète ouverte, les résultats ou autour de l'orbite.</summary>

@@ -28,6 +28,8 @@ public static partial class QuickAnswers
             {
                 if (!TryAddress(match.Groups["mask"].Value, out var typed)) return null;
                 prefix = System.Numerics.BitOperations.PopCount(typed);
+                // Un masque inversé, comme 0.0.0.63, se lit à l'envers. 0.0.0.0 ne dit rien : c'est « toutes les adresses » ou « cette adresse ».
+                if (typed < 0x80000000 && typed != 0) (typed, prefix) = (~typed, 32 - prefix);
                 if (typed != MaskOf(prefix) || prefix == 0) return null; // une adresse, pas un masque
             }
         }
@@ -181,7 +183,7 @@ public static partial class QuickAnswers
         _ => null
     };
 
-    [GeneratedRegex(@"^(masque|mask)?\s*(/\s*(?<prefix>\d{1,2})|(?<mask>(128|192|224|240|248|252|254|255)(\.\d{1,3}){3}))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((masque( invers[ée])?|mask|wildcard)\s*)?(/\s*(?<prefix>\d{1,2})|(?<mask>(0|128|192|224|240|248|252|254|255)(\.\d{1,3}){3}))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MaskText();
 
     [GeneratedRegex(@"^((masque|mask|r[ée]seau|sous-r[ée]seau)\s+(pour|de)\s+)?(?<n>\d{1,3}( \d{3})+|\d{1,10})\s+(machines?|h[ôo]tes?|postes?|hosts?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

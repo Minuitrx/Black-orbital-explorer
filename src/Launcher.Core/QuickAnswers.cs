@@ -60,6 +60,7 @@ public static partial class QuickAnswers
             Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),
             Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
             Example("c'est quoi un vlan", "La définition d'un mot du métier, écrite dans le lanceur. « vlan » seul suffit"),
+            Example("192.168.1.10 en binaire", "Une adresse et son masque, bit par bit"),
             Example("port 3389", "Un port connu, par son numéro ou son service"),
             Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),
             Example("osi", "Un aide-mémoire : les couches réseau, « rj45 » ou « fsmo »")
@@ -72,6 +73,8 @@ public static partial class QuickAnswers
             Example("uac 66050", "Un compte Active Directory : désactivé, verrouillé, mot de passe sans fin…"),
             Example("lastlogon 133485408000000000", "Une date Active Directory en clair"),
             Example("robocopy 3", "Le code de sortie de robocopy, en clair"),
+            Example("commande partage", "Les commandes PowerShell du métier : « débloquer un compte ad », « commande wifi »"),
+            Example("ecran bleu 0x7e", "Un code d'arrêt de Windows, et où chercher d'abord"),
             Example("raid 5 4x4 to", "La place utile d'un RAID, et les pannes qu'il supporte"),
             Example("> ipconfig /all", "Une commande, dans un terminal"),
             Example("ipconfig /all", "Un outil de Windows se lance sans le signe >, comme « gpresult /r » ou « Get-Service »"),
@@ -103,7 +106,7 @@ public static partial class QuickAnswers
         if (HelpText().Match(query) is { Success: true } help && !query.Equals("aide moi", StringComparison.OrdinalIgnoreCase)) return Help(help.Groups["what"].Value);
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
-            : Subnet(query) ?? Mask(query) ?? Raid(query) ?? Transfer(query) ?? AccountControl(query) ?? FileTime(query, TimeZoneInfo.Local) ?? Robocopy(query) ?? Memo(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Now(query, DateTimeOffset.Now) ?? Hours(query)
+            : Subnet(query) ?? Mask(query) ?? Raid(query) ?? Transfer(query) ?? AccountControl(query) ?? FileTime(query, TimeZoneInfo.Local) ?? Robocopy(query) ?? Memo(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? InBinary(query) ?? StopCodes.For(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Now(query, DateTimeOffset.Now) ?? Hours(query)
                 ?? Screen(query) ?? Chance(query) ?? Tax(query) ?? Series(query) ?? Character(query) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }
