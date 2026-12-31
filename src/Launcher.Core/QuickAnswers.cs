@@ -60,6 +60,7 @@ public static partial class QuickAnswers
             Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),
             Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
             Example("c'est quoi un vlan", "La définition d'un mot du métier, écrite dans le lanceur. « vlan » seul suffit"),
+            Example("100 mbps", "Le même débit en octets par seconde, et le temps pour 1 Go"),
             Example("192.168.1.10 en binaire", "Une adresse et son masque, bit par bit"),
             Example("port 3389", "Un port connu, par son numéro ou son service"),
             Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),

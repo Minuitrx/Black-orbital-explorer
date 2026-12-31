@@ -74,6 +74,7 @@ public static partial class QuickAnswers
     /// <summary>« 10 go à 100 mbps » : la durée d'une copie. « b » compte des bits, « o » des octets.</summary>
     private static List<PlanetItem>? Transfer(string query)
     {
+        if (Rate(query) is { } alone) return alone;
         var match = TransferText().Match(query);
         if (!match.Success || !TryUnit(match.Groups["size"].Value, out var size)) return null;
         if (!decimal.TryParse(match.Groups["n"].Value.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
@@ -98,6 +99,22 @@ public static partial class QuickAnswers
                 : time.TotalMinutes >= 1 ? $"{time.Minutes} min {time.Seconds:00} s" : $"{time.Seconds} s";
         }
     }
+
+    /// <summary>« 100 mbps » ou « 2,5 gbit/s en mo/s » : le même débit en bits et en octets, et le temps pour un gigaoctet.</summary>
+    private static List<PlanetItem>? Rate(string query)
+    {
+        var match = RateText().Match(query);
+        if (!match.Success || !decimal.TryParse(match.Groups["speed"].Value.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var speed) || speed == 0) return null;
+        // « MB/s », avec un grand B, compte des octets en anglais.
+        var bits = match.Groups["kind"].Value is not ("o" or "O" or "B");
+        var megabits = speed * char.ToLowerInvariant(match.Groups["scale"].Value[0]) switch { 'k' => .001m, 'm' => 1, _ => 1000 } * (bits ? 1 : 8);
+        var bytes = Row(megabits >= 8000 ? $"{Write(megabits / 8000)} Go/s" : $"{Write(megabits / 8)} Mo/s", "En octets, comme l’affiche Windows");
+        var wire = Row(megabits >= 1000 ? $"{Write(megabits / 1000)} Gbit/s" : $"{Write(megabits)} Mbit/s", "En bits, comme l’annonce un fournisseur");
+        return [.. bits ? (PlanetItem[])[bytes, wire] : [wire, bytes], Row($"{Write(Math.Round(8000 / megabits, 2))} s", "Pour 1 Go, au mieux")];
+    }
+
+    [GeneratedRegex(@"^(?<speed>\d{1,6}([.,]\d{1,3})?)\s*(?<scale>[kmgKMG])(?<kind>[bB]|[bB]its?|[oO])(/s|ps)(\s+en\s+[kmgKMG]?([bBoO]|[bB]its?)(/s|ps)?)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex RateText();
 
     /// <summary>Drapeaux de l'attribut userAccountControl, dans la documentation de Microsoft.</summary>
     private static readonly (int Bit, string Name, string Meaning)[] s_account =
