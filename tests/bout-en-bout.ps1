@@ -462,6 +462,39 @@ try {
     Valider 'clos'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'Ticket clos. Bonne journee' } 3) "Son raccourci le copie : $(Get-Clipboard -Raw)"
 
+    # Un vrai projet .NET avec une faute : la planète « build » le compile et montre l'erreur, sans terminal.
+    $projet = Join-Path $env:RUNNER_TEMP 'projet essai'
+    New-Item -ItemType Directory -Force $projet | Out-Null
+    Set-Content (Join-Path $projet 'essai.csproj') '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>' -Encoding utf8
+    Set-Content (Join-Path $projet 'Zyglofaute.cs') "int essai = 1;`nSystem.Console.WriteLine(oups);" -Encoding utf8
+    Set-Clipboard "build = $projet"; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Start-Sleep -Milliseconds 600
+    Photographier 'ecran-associer-build'
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Scénario enregistré : build') -eq 1 } 5) '« build = dossier » règle le projet à compiler'
+    Appuyer $echap; Appuyer $echap
+    Valider 'build'
+    Verifier ([Natif]::IsWindowVisible($fenetre)) 'La scène reste ouverte pendant la compilation'
+    Appuyer $echap; Appuyer $echap
+    Verifier (Attendre { (Compter 'code 1, 1 erreur(s)') -eq 1 } 90) 'La compilation continue scène fermée, et trouve la faute'
+    Valider 'build'
+    Start-Sleep -Milliseconds 300
+    Appuyer 0x28
+    Start-Sleep -Milliseconds 600
+    Photographier 'ecran-build'
+    Verifier ((Compter 'Compilation finie') -eq 1) 'Revenir dans la planète montre le résultat sans recompiler'
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Action terminée : Fichier en erreur') -eq 1 }) 'Entrée sur l''erreur ouvre le fichier'
+    FermerBlocNotes 'Zyglofaute' | Out-Null
+    Set-Content (Join-Path $projet 'Zyglofaute.cs') 'System.Console.WriteLine("ok");' -Encoding utf8
+    Valider 'build'
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'code 0, 0 erreur(s)') -eq 1 } 90) 'Une fois la faute corrigée, la compilation réussit'
+    Appuyer $echap; Appuyer $echap
+    Verifier ((Compter 'projet essai') -eq 0) 'Le chemin du projet n''est pas dans le journal'
+
     # Fichier tenu par une autre application au moment d'ouvrir : les planètes en place doivent rester.
     $scenarios = Join-Path $dossier 'scenarios.json'
     $verrou = [IO.File]::Open($scenarios, 'Open', 'ReadWrite', 'None')

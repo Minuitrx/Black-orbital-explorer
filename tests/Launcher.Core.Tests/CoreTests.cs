@@ -748,7 +748,7 @@ public class ShortcutsAndTextsTests
         var row = Engine(catalog).Search("sign = \"Cordialement, l'équipe\"")[0].Command;
         Assert.Equal(("Cordialement, l'équipe", "Associer", "« sign » copiera ce texte"), (row.Name, row.Verb, row.Description));
         var change = Assert.IsType<CommandAction.Assign>(catalog.ActionOf(row));
-        Assert.Equal(new("sign", "Cordialement, l'équipe", "Cordialement, l'équipe", false, true), change);
+        Assert.Equal(new("sign", "Cordialement, l'équipe", "Cordialement, l'équipe", false, AssignKind.Text), change);
 
         var json = Assignment.Write("[]", change)!;
         var loaded = ScenarioFile.Parse(json);
@@ -771,7 +771,7 @@ public class ShortcutsAndTextsTests
         var catalog = new CommandCatalog([]);
         var text = "Bonjour,\r\n\r\nTon ticket est \"clos\".";
         var change = Assert.IsType<CommandAction.Assign>(catalog.ActionOf(Engine(catalog, copied: text).Search("clos = clip")[0].Command));
-        Assert.Equal((text, true), (change.Target, change.IsText));
+        Assert.Equal((text, true), (change.Target, change.Kind == AssignKind.Text));
         Assert.Equal(text, Assert.Single(ScenarioFile.Parse(Assignment.Write("[]", change)!).Scenarios).TextToCopy);
         Assert.Empty(Engine(catalog).Search("clos = clip"));
     }

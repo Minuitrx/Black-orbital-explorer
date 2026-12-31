@@ -71,7 +71,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         get
         {
             const int longest = 1500; // plus que l'écran ne peut montrer
-            var text = IsInside ? Selected?.Key == CommandCatalog.ClipboardKey ? SelectedItem?.Value : null
+            var text = IsInside ? SelectedItem?.Full ?? (Selected?.Key == CommandCatalog.ClipboardKey ? SelectedItem?.Value : null)
                 : _answers.Count > 0 ? _answers[_answerIndex] is { Use: ItemUse.Copy } answer && (_fromClipboard || answer.Value != answer.Name) ? answer.Value : null
                 : Results.Count > 0 && Selected is { IsTerminal: true } or { IsPath: true } ? Selected.Name : null;
             return text?.Length > longest ? text[..longest] : text;

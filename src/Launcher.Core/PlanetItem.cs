@@ -17,6 +17,9 @@ public enum ItemUse
 /// <param name="Use">Ce que fait Entrée quand la ligne est une réponse à la saisie.</param>
 public sealed record PlanetItem(string Name, string Description, string Action, string Value, float Share = 0, ItemUse Use = ItemUse.Copy)
 {
+    /// <summary>Texte à montrer en entier sous la liste quand la ligne est choisie, comme un message d'erreur. Null : rien.</summary>
+    public string? Full { get; init; }
+
     /// <summary>QR code à dessiner sous la liste quand la ligne est choisie.</summary>
     public QrCode? Qr { get; init; }
 

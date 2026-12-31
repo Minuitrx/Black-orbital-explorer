@@ -21,7 +21,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
 {
     public const string ClassName = "BlackOrbitalExplorer";
     public const uint QuitMessage = PInvoke.WM_APP + 1, OpenMessage = PInvoke.WM_APP + 5;
-    private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3, StorageReadyMessage = PInvoke.WM_APP + 4;
+    private const uint TrayMessage = PInvoke.WM_APP + 2, AppsReadyMessage = PInvoke.WM_APP + 3, StorageReadyMessage = PInvoke.WM_APP + 4, BuildReadyMessage = PInvoke.WM_APP + 6;
     private const uint MenuOpen = 1, MenuStartup = 2, MenuScenarios = 3, MenuSettings = 4, MenuClearClipboard = 5, MenuQuit = 6, MenuVersion = 7;
     public const uint AnyProcess = uint.MaxValue; // ASFW_ANY
     private const int HotkeyId = 1;
@@ -62,6 +62,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private CancellationTokenSource? _storageScan;
     private volatile IReadOnlyList<PlanetItem>? _storage;
     private readonly Lock _storageGate = new();
+
+    /// <summary>Dernière compilation de chaque planète. Le résultat est vide tant qu'elle tourne.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (BuildStep Step, DateTime Since, IReadOnlyList<PlanetItem>? Result)> _builds = new();
 
     private Renderer? _renderer;
     private bool _moving, _reducedMotion, _showMeasures, _hotkeyActive, _asleep;
@@ -591,8 +594,33 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         CommandAction.CopyItem => _history.Items.Select(PlanetItem.FromClipboard).ToList(),
         CommandAction.Storage => _storage ?? StorageReport.Pending,
+        CommandAction.Build build => !_builds.TryGetValue(command.Id, out var last) || last.Step != build.Step && last.Result is not null ? BuildReport.Ready(build.Step)
+            : last.Result ?? BuildReport.Running(last.Since),
         _ => null
     };
+
+    /// <summary>
+    /// Compile le projet de la planète ouverte. La compilation continue si la scène se ferme : son résultat attend dans la planète.
+    /// Une seule à la fois par planète.
+    /// </summary>
+    private void StartBuild()
+    {
+        if (_isolated || _session.Selected is not { } planet || _catalog.ActionOf(planet) is not CommandAction.Build build
+            || _builds.TryGetValue(planet.Id, out var last) && last.Result is null) return;
+        _builds[planet.Id] = (build.Step, DateTime.Now, null);
+        _usage.Record(planet.Id);
+        AppFiles.SaveUsage(_usage.ToJson());
+        var window = _window;
+        ActionRunner.OnShellThread(() =>
+        {
+            var report = BuildRunner.Run(build.Step);
+            _builds[planet.Id] = (build.Step, report.At, report.ToItems());
+            // Ni le projet ni ses erreurs n'entrent dans le journal.
+            AppFiles.Log($"Compilation finie en {report.Took.TotalSeconds:0.0} s, code {report.ExitCode}, {report.Errors} erreur(s).");
+            PInvoke.PostMessage(window, BuildReadyMessage, default, default);
+        }, AppFiles.Log);
+        if (_session.Refresh()) StartMotion();
+    }
 
     /// <summary>Mesure le disque la première fois qu'on entre dans la planète. S'arrête dès que la scène se ferme, donc dès qu'un jeu démarre.</summary>
     private void MeasureStorage()
@@ -733,8 +761,15 @@ internal sealed unsafe class LauncherWindow : IDisposable
             return;
         }
         var item = _session.SelectedItem;
+        if (item?.Value == BuildReport.Start)
+        {
+            StartBuild();
+            return;
+        }
         if (_session.Launch() is not { } command)
         {
+            // Entrée sur une planète qui n'a encore rien compilé compile tout de suite. Sinon, elle montre d'abord le dernier résultat.
+            if (item is null && _session.SelectedItem?.Value == BuildReport.Start && !_builds.ContainsKey(_session.Selected!.Id)) StartBuild();
             // Une planète qui contient des textes vient de s'ouvrir : la saisie est effacée.
             FollowSession();
             return;
@@ -790,7 +825,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             Close();
             if (!_isolated) ActionRunner.OnShellThread(() =>
             {
-                if (ActionRunner.Ask($"Remplacer ce que fait « {current.Name} » ?\n\nAvant :\n{string.Join('\n', current.Details)}\n\nAprès :\n{(change.IsText ? "Copier" : "Ouvrir")} {change.Name}")) Save(change);
+                if (ActionRunner.Ask($"Remplacer ce que fait « {current.Name} » ?\n\nAvant :\n{string.Join('\n', current.Details)}\n\nAprès :\n{change.Summary}")) Save(change);
                 else AppFiles.Log($"{current.Name} : gardé tel quel.");
             }, AppFiles.Log);
             return;
@@ -832,6 +867,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 break;
             case CommandAction.Storage when item is not null:
                 _runner.OpenStorageItem(item.Value);
+                break;
+            case CommandAction.Build when item is not null:
+                _runner.OpenCode(item.Value);
                 break;
             case CommandAction.Open open:
                 _runner.Open(command.Name, open.Target);
@@ -1067,7 +1105,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private void CopyRow()
     {
         if (_session.Mode != SceneMode.Horizon || _session.AnswerUse == ItemUse.Try) return;
-        var text = _session.Answer ?? (_session.IsInside ? _session.SelectedItem?.Value : _session.Rows.Count > 0 && _session.Selected is { } selected ? _catalog.TextOf(selected) : null);
+        var text = _session.Answer ?? (_session.IsInside ? _session.SelectedItem?.Full ?? _session.SelectedItem?.Value : _session.Rows.Count > 0 && _session.Selected is { } selected ? _catalog.TextOf(selected) : null);
         if (string.IsNullOrEmpty(text)) return;
         Copy(text, _session.AnswerUse == ItemUse.CopySecret);
         Close();
@@ -1166,7 +1204,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 // Quelques lettres ont pu être tapées pendant la lecture : leurs résultats se complètent.
                 if (_session.Refresh()) StartMotion();
                 return true;
-            case StorageReadyMessage:
+            case StorageReadyMessage or BuildReadyMessage:
                 if (_session.Refresh()) StartMotion();
                 return true;
             case TrayMessage:

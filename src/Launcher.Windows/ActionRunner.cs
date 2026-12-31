@@ -191,6 +191,22 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
     /// <summary>Ouvre un fichier de réglages dans le Bloc-notes.</summary>
     public void Edit(string path) => Run("Bloc-notes", () => Start(Path.Combine(Environment.SystemDirectory, "notepad.exe"), $"\"{path}\""));
 
+    /// <summary>
+    /// Montre une erreur dans son fichier : à la bonne ligne avec VS Code, sinon dans le Bloc-notes. Jamais par le double-clic de Windows, qui
+    /// lancerait un script au lieu de l'ouvrir.
+    /// </summary>
+    /// <param name="place">Chemin, puis « | » et le numéro de ligne.</param>
+    public void OpenCode(string place) => Run("Fichier en erreur", () =>
+    {
+        var bar = place.LastIndexOf('|');
+        var (file, line) = bar < 0 ? (place, "0") : (place[..bar], place[(bar + 1)..]);
+        if (!File.Exists(file)) throw new Win32Exception(2, "Ce fichier n'existe plus.");
+        var editor = new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ProgramFiles }
+            .Select(f => Path.Combine(Environment.GetFolderPath(f), f == Environment.SpecialFolder.LocalApplicationData ? "Programs" : "", "Microsoft VS Code", "Code.exe")).FirstOrDefault(File.Exists);
+        if (editor is not null) Start(editor, line == "0" ? $"\"{file}\"" : $"--goto \"{file}:{line}\"");
+        else Start(Path.Combine(Environment.SystemDirectory, "notepad.exe"), $"\"{file}\"");
+    });
+
     /// <summary>Pose une question depuis n'importe quel fil. Vrai si la réponse est oui.</summary>
     public static bool Ask(string text) => PInvoke.MessageBox(default, text, AppInfo.Name,
         MESSAGEBOX_STYLE.MB_YESNO | MESSAGEBOX_STYLE.MB_ICONQUESTION | MESSAGEBOX_STYLE.MB_DEFBUTTON2 | MESSAGEBOX_STYLE.MB_SETFOREGROUND) == MESSAGEBOX_RESULT.IDYES;

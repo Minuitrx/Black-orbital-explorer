@@ -60,6 +60,7 @@ public static partial class QuickAnswers
         Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),
         Example("~\\", "Un dossier, parcouru au clavier : Tab entre dedans. Aussi « C:\\Windows » ou « \\\\srv01\\partage »"),
         Example("meta = ", "Ce qu'une planète ouvre. « meta + » ajoute une étape"),
+        Example("build", "Compile ton projet et montre ses erreurs. « build = » choisit le dossier"),
         Example("sign = \"Cordialement\"", "Un texte tout prêt. « sign = clip » prend le dernier texte copié"),
         Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »"),
         Example("verrouiller", "Une action ou un réglage de Windows"),

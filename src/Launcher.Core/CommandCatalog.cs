@@ -2,6 +2,9 @@ using System.Globalization;
 
 namespace BlackOrbital.Core;
 
+/// <summary>Ce qu'une planète fait de sa cible.</summary>
+public enum AssignKind { Open, Text, Build }
+
 /// <summary>Ce qu'une commande fait vraiment.</summary>
 public abstract record CommandAction
 {
@@ -41,6 +44,9 @@ public abstract record CommandAction
     /// <summary>Montre ce qui remplit le disque. Aucun fichier n'est supprimé par le lanceur.</summary>
     public sealed record Storage : CommandAction;
 
+    /// <summary>Compile un projet, et montre ses erreurs dans la planète.</summary>
+    public sealed record Build(BuildStep Step) : CommandAction;
+
     /// <summary>Ouvre un fichier du lanceur dans le Bloc-notes.</summary>
     public sealed record Edit(OwnFile File) : CommandAction;
 
@@ -52,8 +58,12 @@ public abstract record CommandAction
     /// <summary>Règle ce qu'une planète ouvre, dans le fichier de scénarios.</summary>
     /// <param name="Name">Nom de ce qu'elle ouvrira.</param>
     /// <param name="Add">Vrai pour ajouter une étape, faux pour remplacer les étapes actuelles.</param>
-    /// <param name="IsText">Vrai si <paramref name="Target"/> est un texte à copier, faux si c'est une chose à ouvrir.</param>
-    public sealed record Assign(string Key, string Name, string Target, bool Add, bool IsText = false) : CommandAction;
+    /// <param name="Kind">Ce que la planète fera de <paramref name="Target"/>.</param>
+    public sealed record Assign(string Key, string Name, string Target, bool Add, AssignKind Kind = AssignKind.Open) : CommandAction
+    {
+        /// <summary>« Ouvrir Spotify », pour la question posée avant de remplacer.</summary>
+        public string Summary => $"{Kind switch { AssignKind.Text => "Copier", AssignKind.Build => "Compiler", _ => "Ouvrir" }} {Name}";
+    }
 
     /// <summary>La planète attend encore ses étapes dans le fichier de scénarios.</summary>
     public sealed record NotConfigured : CommandAction;
@@ -97,7 +107,7 @@ public sealed class CommandCatalog
                 _ => planet with
                 {
                     Verb = "Configurer", Description = "Choisis ce qu’elle doit ouvrir",
-                    Details = [$"Tape « {planet.Key} = » suivi d’une appli, d’un fichier ou d’un site", $"« {planet.Key} + » en ajoute un autre", "« scenarios » ouvre le fichier, pour les scripts et le reste"]
+                    Details = planet.Key == Assignment.BuildKey ? [$"Tape « {planet.Key} = » suivi du dossier de ton projet", "Entrée le compilera, et les erreurs s’afficheront ici", "« scenarios » ouvre le fichier, pour choisir la commande"] : [$"Tape « {planet.Key} = » suivi d’une appli, d’un fichier ou d’un site", $"« {planet.Key} + » en ajoute un autre", "« scenarios » ouvre le fichier, pour les scripts et le reste"]
                 }
             };
             _actions[command.Id] = fixedAction ?? (planet.Key == "clean" ? new CommandAction.Storage() : new CommandAction.NotConfigured());
@@ -125,8 +135,8 @@ public sealed class CommandCatalog
             var (sign, rest) = (command.Id[LauncherCommand.AssignPrefix.Length], command.Id[(LauncherCommand.AssignPrefix.Length + 1)..]);
             var colon = rest.IndexOf(':');
             var target = rest[(colon + 1)..];
-            return target.StartsWith(Assignment.TextMark) ? new CommandAction.Assign(rest[..colon], command.Name, target[1..], sign == '+', true)
-                : new CommandAction.Assign(rest[..colon], command.Name, target, sign == '+');
+            var kind = target[0] switch { Assignment.TextMark => AssignKind.Text, Assignment.BuildMark => AssignKind.Build, _ => AssignKind.Open };
+            return new CommandAction.Assign(rest[..colon], command.Name, kind == AssignKind.Open ? target : target[1..], sign == '+', kind);
         }
         if (command.IsNote) return new CommandAction.Note(command.Id[LauncherCommand.NotePrefix.Length..]);
         if (command.IsVolume)
@@ -163,6 +173,11 @@ public sealed class CommandCatalog
     private LauncherCommand Add(Scenario scenario)
     {
         var command = scenario.ToCommand() with { Details = scenario.Steps.Select(Describe).ToList() };
+        if (scenario.Steps is [BuildStep build])
+        {
+            _actions[command.Id] = new CommandAction.Build(build);
+            return command with { Verb = "Compiler", IsAlone = true };
+        }
         _actions[command.Id] = new CommandAction.RunScenario(scenario);
         return command;
     }
@@ -172,6 +187,7 @@ public sealed class CommandCatalog
         OpenStep open => $"Ouvrir {ShortName(open.Target)}",
         CloseStep close => $"Fermer {close.Process}",
         CopyStep copy => $"Copier {ClipboardHistory.Preview(copy.Text)}",
+        BuildStep build => $"Compiler {build.Target}",
         ScriptStep { Confirm: true } script => $"Lancer {script.Path}, après confirmation",
         ScriptStep script => $"Lancer {script.Path}",
         _ => ""
