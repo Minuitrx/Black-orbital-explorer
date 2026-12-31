@@ -40,6 +40,15 @@ public static partial class QuickAnswers
         ];
     }
 
+    /// <summary>« maintenant » : l'heure et la date, prêtes à coller dans un ticket.</summary>
+    private static List<PlanetItem>? Now(string query, DateTimeOffset now) => !query.Equals("maintenant", StringComparison.OrdinalIgnoreCase) ? null :
+    [
+        Row(now.ToString("HH:mm", CultureInfo.InvariantCulture), Ordinal(now.ToString("dddd d MMMM yyyy", French))),
+        Row(now.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture), "Pour un ticket"),
+        Row(now.ToString("yyyy-MM-dd_HH-mm", CultureInfo.InvariantCulture), "Pour un nom de fichier"),
+        Row(now.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture), "Format ISO 8601")
+    ];
+
     /// <summary>Minutes de « 8h45 », « 8:45 », « 2h » ou « 45 min ». -1 si les minutes dépassent 59.</summary>
     private static int Minute(string text)
     {
@@ -124,6 +133,8 @@ public static partial class QuickAnswers
         if (DateOnly.TryParseExact(text, ["d/M/yyyy", "yyyy-M-d"], CultureInfo.InvariantCulture, DateTimeStyles.None, out day)) return day.Year is > 1 and < 9999;
         // Une fête par son début, « noel » ou « nouvel an » : la prochaine, ou la dernière passée.
         var all = Holidays(today.Year - 1).Concat(Holidays(today.Year)).Concat(Holidays(today.Year + 1)).Where(h => text.Length > 3 && Named(h.Name, text));
+        // Le dimanche de Pâques n'est pas férié, mais c'est lui qu'on cherche.
+        if (text == "paques") all = Enumerable.Range(today.Year - 1, 3).Select(year => (Easter(year), "Pâques"));
         day = (past ? all.Where(h => h.Day <= today).Select(h => h.Day).DefaultIfEmpty().Max() : all.Where(h => h.Day >= today).Select(h => h.Day).DefaultIfEmpty().Min());
         return day != default;
 

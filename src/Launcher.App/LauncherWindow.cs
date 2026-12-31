@@ -692,7 +692,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         }
         _session.Type(_editor.Text);
         // Un fichier téléchargé il y a une minute doit y être : la liste est relue, puis se complète toute seule.
-        if (!_isolated && SearchEngine.AsksRecent(_editor.Text)) RefreshApps(TimeSpan.FromSeconds(15));
+        if (!_isolated && SearchEngine.AsksRecent(_session.Meaning)) RefreshApps(TimeSpan.FromSeconds(15));
         StartMotion();
     }
 

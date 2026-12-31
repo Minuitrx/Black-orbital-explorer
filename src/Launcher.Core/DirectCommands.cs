@@ -88,7 +88,7 @@ public static partial class DirectCommands
     {
         const string word = "note ";
         query = query.TrimStart();
-        if (QueryEditor.IsFull(query) || !query.StartsWith(word, StringComparison.OrdinalIgnoreCase) || query[word.Length..].Trim() is not { Length: > 0 } text) return null;
+        if (QueryEditor.IsFull(query) || !query.StartsWith(word, StringComparison.OrdinalIgnoreCase) || query[word.Length..].TrimStart(' ', ':').TrimEnd() is not { Length: > 0 } text) return null;
         return new(LauncherCommand.NotePrefix + text, "", text, "Ajouté à tes notes, avec la date") { Verb = "Noter" };
     }
 

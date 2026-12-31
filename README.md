@@ -53,6 +53,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent. `lance spotify` ou `ouvre la calculatrice` marchent comme le nom seul.
 - **`?`** : la liste de tout ce qui marche, avec un exemple à essayer. `? réseau` ne garde que ce qui en parle.
+- **Une phrase simple**, comme `mets le son à 30`, `quelle heure est-il à Tokyo ?`, `combien font 12*8`, `c'est quoi l'erreur 0x80070005`, `traduis bonjour en anglais` ou `lofi sur youtube`. Ce sont des tournures écrites dans le lanceur : aucune IA, rien n'est envoyé. Une phrase qu'il ne connaît pas reste une recherche.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
 - **`recents`** : tes derniers fichiers modifiés ou téléchargés. `recents pdf` les filtre par nom, dossier ou type.
 - **`eventvwr`**, **`ncpa`**, **`mode sombre`**, **`corbeille`** : un outil, un réglage ou un dossier de Windows se trouve aussi par son nom courant.

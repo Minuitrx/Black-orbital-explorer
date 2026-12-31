@@ -200,6 +200,12 @@ try {
     Appuyer $entree
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '172.16.0.0/20' } 3) 'Ctrl + V colle dans la saisie'
 
+    Set-Clipboard 'Combien font 12*8 ?'; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '96' } 3) 'Une phrase simple donne sa réponse'
+
     OuvrirScene | Out-Null
     Saisir '10.20.30.40/22'
     [Natif]::PostMessage($fenetre, 0x20A, [IntPtr](-120 -shl 16), [IntPtr]::Zero) | Out-Null

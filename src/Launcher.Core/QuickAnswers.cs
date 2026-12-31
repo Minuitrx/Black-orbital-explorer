@@ -18,6 +18,7 @@ public static partial class QuickAnswers
         Example("bloc", "Une appli, un fichier ou une fenêtre. « lance bloc » marche aussi"),
         Example("recents", "Tes derniers fichiers modifiés ou téléchargés. « recents pdf » les filtre"),
         Example("ferme bloc", "Ferme une fenêtre ouverte, par son titre ou son appli"),
+        Example("combien font 12*8", "Une phrase simple, comme « mets le son à 30 » ou « quelle heure est-il à Tokyo ? »"),
         Example("volume 30", "Le volume, avec « volume +10 » et « muet »"),
         Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
         Example("clean", "Ce qui remplit le disque"),
@@ -65,10 +66,10 @@ public static partial class QuickAnswers
     public static IReadOnlyList<PlanetItem> For(string query)
     {
         query = query.Trim();
-        if (HelpText().Match(query) is { Success: true } help) return Help(help.Groups["what"].Value);
+        if (HelpText().Match(query) is { Success: true } help && !query.Equals("aide moi", StringComparison.OrdinalIgnoreCase)) return Help(help.Groups["what"].Value);
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
-            : Subnet(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Hours(query)
+            : Subnet(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Now(query, DateTimeOffset.Now) ?? Hours(query)
                 ?? Tax(query) ?? Series(query) ?? Character(query) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }

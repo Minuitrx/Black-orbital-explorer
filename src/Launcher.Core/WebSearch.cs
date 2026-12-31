@@ -39,6 +39,12 @@ public sealed partial class WebSearch(string template, IReadOnlyList<SearchSite>
         if (space < 1 || template.Length == 0 || QueryEditor.IsFull(query)) return null;
         if ((sites ?? DefaultSites).FirstOrDefault(s => s.Key.Equals(query[..space], StringComparison.OrdinalIgnoreCase)) is not { } site) return null;
         var wanted = query[space..].Trim();
+        if (site.Key == "trad" && ToLanguage().Match(wanted) is { Success: true } to && Languages.TryGetValue(FuzzyMatcher.Normalize(to.Groups["to"].Value), out var code))
+        {
+            var text = wanted[..to.Index];
+            return new(LauncherCommand.WebPrefix + site.Template.Replace("tl=fr", "tl=" + code, StringComparison.Ordinal).Replace("{0}", Uri.EscapeDataString(text), StringComparison.Ordinal),
+                "", $"Traduire « {text} » en {to.Groups["to"].Value}", $"{site.Name}, dans ton navigateur");
+        }
         return new(LauncherCommand.WebPrefix + site.Template.Replace("{0}", Uri.EscapeDataString(wanted), StringComparison.Ordinal), "", $"Chercher « {wanted} » sur {site.Name}", "Dans ton navigateur");
     }
 
@@ -63,6 +69,16 @@ public sealed partial class WebSearch(string template, IReadOnlyList<SearchSite>
             return Uri.TryCreate(query, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.AbsoluteUri : null;
         return Domain().IsMatch(query) && Uri.TryCreate("https://" + query, UriKind.Absolute, out var guess) ? guess.AbsoluteUri : null;
     }
+
+    /// <summary>« trad bonjour en anglais » : le français reste la langue d'arrivée quand rien n'est précisé.</summary>
+    private static readonly Dictionary<string, string> Languages = new()
+    {
+        ["anglais"] = "en", ["espagnol"] = "es", ["allemand"] = "de", ["italien"] = "it", ["portugais"] = "pt", ["neerlandais"] = "nl", ["russe"] = "ru",
+        ["japonais"] = "ja", ["chinois"] = "zh-CN", ["coreen"] = "ko", ["arabe"] = "ar", ["polonais"] = "pl", ["turc"] = "tr", ["roumain"] = "ro", ["latin"] = "la"
+    };
+
+    [GeneratedRegex(@"\s+en\s+(?<to>\p{L}+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ToLanguage();
 
     [GeneratedRegex(@"^([a-z0-9-]+\.)+(fr|com|net|org|io|dev|gg|tv|eu|be|ch|ca|uk|de|app|ai|me|info|gouv\.fr)(:\d{2,5})?(/\S*)?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
