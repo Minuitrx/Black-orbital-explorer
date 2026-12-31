@@ -17,6 +17,9 @@ public enum ItemUse
 /// <param name="Use">Ce que fait Entrée quand la ligne est une réponse à la saisie.</param>
 public sealed record PlanetItem(string Name, string Description, string Action, string Value, float Share = 0, ItemUse Use = ItemUse.Copy)
 {
+    /// <summary>QR code à dessiner sous la liste quand la ligne est choisie.</summary>
+    public QrCode? Qr { get; init; }
+
     public static PlanetItem FromClipboard(string text) =>
         new(ClipboardHistory.Preview(text), "Entrée le copie, puis Ctrl + V pour le coller", "Copier", text);
 }

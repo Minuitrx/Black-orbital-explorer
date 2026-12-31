@@ -132,6 +132,29 @@ internal sealed unsafe class TextPainter : IDisposable
         _target->FillRectangle(&rect, (ID2D1Brush*)_brush);
     }
 
+    /// <summary>Dessine un QR code avec sa marge. Chaque carré couvre un nombre entier de pixels : des bords flous gêneraient la lecture.</summary>
+    public void WriteCode(QrCode code, RectF area, Rgb paper, Rgb ink, float opacity)
+    {
+        const int margin = 4; // demandé par la norme
+        if (opacity <= 0.002f) return;
+        float dpi, dpiY;
+        _target->GetDpi(&dpi, &dpiY);
+        float scale = dpi / 96, count = code.Size + 2 * margin, module = MathF.Floor(area.Width * scale / count) / scale;
+        if (module <= 0) return;
+        float side = module * count, left = MathF.Round((area.X + (area.Width - side) / 2) * scale) / scale, top = MathF.Round(area.Y * scale) / scale;
+        _target->SetAntialiasMode(D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
+        Fill(new(left, top, side, side), paper, opacity);
+        for (var y = 0; y < code.Size; y++)
+            for (var x = 0; x < code.Size; x++)
+            {
+                if (!code[x, y]) continue;
+                var from = x;
+                while (x + 1 < code.Size && code[x + 1, y]) x++;
+                Fill(new(left + (margin + from) * module, top + (margin + y) * module, (x - from + 1) * module, module), ink, opacity);
+            }
+        _target->SetAntialiasMode(D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    }
+
     public void Clip(RectF area)
     {
         var rect = ToRect(area);

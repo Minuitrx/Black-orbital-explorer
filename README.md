@@ -80,6 +80,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **Un site** : `yt lofi`, `gh black orbital`, `wiki trou noir`, `maps lyon`, `trad good morning`, `learn robocopy` ou `so regex`. `reglages` permet d'en ajouter ou d'en retirer.
 - **Un texte tout prêt** : `sign = "Cordialement, le support"`, puis `sign` le copie. `sign = clip` prend le dernier texte copié, même sur plusieurs lignes. `sign + "…"` ajoute une ligne.
 - **`texte`** : le dernier texte copié en JSON lisible, majuscules, minuscules, sans accents, sur une ligne, trié ou sans doublon.
+- **`qr https://…`** : un QR code à l'écran, à viser avec ton téléphone. `qr` seul prend le dernier texte copié. `qr wifi NomDuRéseau motdepasse` partage un Wi-Fi. Tout est dessiné ici, rien n'est envoyé.
 - **`hash C:\iso\windows.iso`** : l'empreinte SHA-256 d'un fichier, dans un terminal.
 - **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
 - **Un emplacement**, comme `C:\Windows\Temp`, `\\srv01\partage`, `%appdata%`, `~\Downloads` ou `shell:startup` : comme la fenêtre Exécuter de Windows. Les guillemets de « Copier en tant que chemin » sont acceptés. Rien n'est cherché sur le réseau avant `Entrée`.
