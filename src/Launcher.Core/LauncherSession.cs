@@ -20,11 +20,17 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     Func<string, IReadOnlyList<PlanetItem>?>? machine = null)
 {
     public const int MaxRows = 7;
+
+    // Le début d'un nom vaut au moins 80, et un fichier pèse 0,78.
+    private const double NamedScore = 80 * .78;
     private bool _visible, _inside;
     private IReadOnlyList<PlanetItem> _items = [];
 
     public IReadOnlyList<LauncherCommand> Planets => engine.Planets;
     public string Query { get; private set; } = "";
+
+    /// <summary>La saisie telle qu'elle a été comprise : « volume 30 » pour « mets le son à 30 ».</summary>
+    public string Meaning { get; private set; } = "";
     public IReadOnlyList<SearchResult> Results { get; private set; } = [];
     public LauncherCommand? Selected { get; private set; } = Favorite(engine, usage);
 
@@ -104,19 +110,55 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     {
         Query = query;
         Leave();
-        Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
-        var copied = Calculation is null ? InClipboard(query) : null;
-        _fromClipboard = copied is not null;
-        _answers = Calculation is not null ? [] : machine?.Invoke(query) ?? copied ?? QuickAnswers.For(query);
+        var read = Understand(query);
+        (Calculation, _answers, _fromClipboard, Results) = (read.Calculation, read.Answers, read.FromClipboard, read.Results);
         _answerIndex = 0;
         // De « #ff8 » à « #ff8a1f », deux lettres ne forment pas une couleur : la teinte reste, sinon l'horizon clignoterait.
-        Tint = _fromClipboard ? null : ColorAnswers.Read(query) ?? (Tint is { } tint && ColorAnswers.IsUnfinished(query) ? tint : null);
-        Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
+        Tint = _fromClipboard ? null : ColorAnswers.Read(Meaning) ?? (Tint is { } tint && ColorAnswers.IsUnfinished(query) ? tint : null);
         if (Results.Count > 0) Choose(Results[0].Command);
         else if (Query.Trim().Length == 0) Selected = SelectedPlanet;
         // L'horizon est celui de la planète qu'on règle.
         if (engine.PlanetSetBy(query) is { } planet) SelectedPlanet = planet;
         UpdateRows();
+    }
+
+    /// <summary>Ce qu'une saisie donne : un calcul, des réponses, ou des résultats.</summary>
+    private readonly record struct Reading(decimal? Calculation, IReadOnlyList<PlanetItem> Answers, bool FromClipboard, IReadOnlyList<SearchResult> Results)
+    {
+        /// <summary>Vrai si la saisie a été comprise telle quelle : il n'y a pas de phrase à traduire.</summary>
+        public bool IsDirect => HasAnswer || Results.Count > 0 && Results[0].Score >= SearchEngine.DirectScore;
+        public bool HasAnswer => Calculation is not null || Answers.Count > 0;
+    }
+
+    private Reading Read(string query, bool search = true)
+    {
+        if (Calculator.TryEvaluate(query, out var value)) return new(value, [], false, []);
+        var copied = InClipboard(query);
+        var answers = machine?.Invoke(query) ?? copied ?? QuickAnswers.For(query);
+        return new(null, answers, copied is not null, search && answers.Count == 0 ? engine.Search(query, MaxRows) : []);
+    }
+
+    /// <summary>Lit la saisie telle quelle, puis comme une phrase si elle ne dit rien de précis. Ce qui a été compris reste dans <see cref="Meaning"/>.</summary>
+    private Reading Understand(string query)
+    {
+        Meaning = query;
+        var typed = Read(query);
+        if (typed.IsDirect || query.Trim().Length == 0) return typed;
+        // Un nom qui commence comme la saisie passe avant toute phrase : « google chr » veut Google Chrome, pas une recherche.
+        var named = typed.Results.Where(r => !r.Command.IsWeb && r.Score >= NamedScore).ToList();
+        foreach (var (other, web, question) in Phrases.Read(query))
+        {
+            var read = Read(other, !question);
+            if (!web && !read.HasAnswer && (question || !read.Results.Any(r => !r.Command.IsWeb || r.Score > 0))) continue;
+            if (read.HasAnswer && named.Count > 0) break;
+            Meaning = other;
+            if (read.HasAnswer) return read;
+            // Une demande de page web garde une seule ligne web. Sinon, la recherche de la phrase entière reste en dernier.
+            var found = read.Results.Where(r => !r.Command.IsWeb || r.Score > 0 || web).ToList();
+            if (web && found.FindIndex(r => r.Command.IsWeb) is >= 0 and var first) found.RemoveAll(r => r.Command.IsWeb && r != found[first]);
+            return read with { Results = named.Concat(found).Concat(web ? [] : typed.Results).DistinctBy(r => r.Command.Id).Take(MaxRows).ToList() };
+        }
+        return typed;
     }
 
     /// <summary>Déplace la sélection, en boucle, dans la planète ouverte, les résultats ou autour de l'orbite.</summary>
@@ -183,7 +225,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     private bool SearchAgain()
     {
         var before = Results;
-        Results = engine.Search(Query, MaxRows);
+        var read = Understand(Query);
+        if (read.HasAnswer) return false; // la saisie n'a pas changé : une réponse à la place des lignes surprendrait
+        Results = read.Results;
         if (Results.SequenceEqual(before)) return false;
         // La ligne choisie le reste : Entrée ne doit pas lancer autre chose que ce qui était affiché. Sauf la recherche web, faute de mieux.
         if (Results.Count > 0 && (Selected is null or { IsWeb: true } || Results.All(r => r.Command != Selected))) Choose(Results[0].Command);
@@ -269,7 +313,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
 
     private void ClearQuery()
     {
-        Query = "";
+        Query = Meaning = "";
         Results = [];
         _answers = [];
         _fromClipboard = false;
@@ -322,7 +366,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
 
     /// <summary>Lettres à mettre en valeur dans un nom. Pour « lance spotify », ce sont celles de « spotify ».</summary>
     private (int Start, int Length) Match(string name) =>
-        FuzzyMatcher.Find(Query, name) is { Length: > 0 } whole ? whole : engine.WantedIn(Query) is { } target ? FuzzyMatcher.Find(target, name) : default;
+        FuzzyMatcher.Find(Query, name) is { Length: > 0 } whole ? whole : FuzzyMatcher.Find(engine.WantedIn(Meaning) ?? Meaning, name);
 
     /// <summary>Au démarrage, la planète la plus utilisée est devant. À égalité, la première.</summary>
     private static LauncherCommand? Favorite(SearchEngine engine, UsageTracker usage) => engine.Planets.MaxBy(p => usage.WeightOf(p.Id));

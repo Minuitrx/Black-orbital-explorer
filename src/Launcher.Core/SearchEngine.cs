@@ -36,7 +36,7 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
     private const int MinFileQuery = 3;
 
     // Sous un nom exact (100), au-dessus d'un simple début de nom (90) : l'appli « Ping Pong » reste accessible.
-    private const double DirectScore = 95;
+    internal const double DirectScore = 95;
 
     private readonly SearchList _commands = SearchList.From(planets.Concat(extras ?? []));
     private readonly List<LauncherCommand> _known = [.. planets, .. extras ?? []];

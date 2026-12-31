@@ -1122,3 +1122,130 @@ public class WorkdayTests
         Assert.True(sfc.IsCounted);
     }
 }
+
+/// <summary>Des phrases simples, traduites ici sans rien envoyer.</summary>
+public class PhraseTests
+{
+    private readonly LauncherSession _session;
+    private readonly SearchEngine _engine;
+
+    public PhraseTests()
+    {
+        var catalog = new CommandCatalog([]);
+        var usage = new UsageTracker(new FakeClock());
+        _engine = new(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        _engine.SetApps(SearchList.From(AppCatalog.Build([new("Google Chrome", @"C:\a\Chrome.lnk"), new("Spotify", @"C:\a\Spotify.lnk"), new("GitHub Desktop", @"C:\a\gh.lnk")])));
+        _session = new(_engine, usage, null, q => QrAnswers.For(q, null) ?? (NetworkAnswers.Asks(q) ? [new("10.0.0.1", "Adresse", "Copier", "10.0.0.1")] : ComputerAnswers.Asks(q) ? [new("PC", "Nom", "Copier", "PC")] : null));
+        _session.Show();
+    }
+
+    [Theory]
+    [InlineData("mets le son à 30", "volume 30")]
+    [InlineData("Tu peux mettre le volume à 45 % s'il te plaît ?", "volume 45")]
+    [InlineData("baisse un peu le son", "volume -10")]
+    [InlineData("augmente le volume de 5", "volume +5")]
+    [InlineData("éteins le PC", "off")]
+    [InlineData("redémarre l’ordinateur", "reboot")]
+    [InlineData("verrouille ma session", "lock")]
+    [InlineData("mets le pc en veille", "veille")]
+    [InlineData("quelle heure est-il à Tokyo ?", "heure Tokyo")]
+    [InlineData("quelle heure est-il ?", "maintenant")]
+    [InlineData("on est quel jour ?", "aujourd'hui")]
+    [InlineData("combien de jours avant Noël ?", "jours avant Noël")]
+    [InlineData("combien font 12*8", "12*8")]
+    [InlineData("convertis 10 km en miles", "10 km en miles")]
+    [InlineData("c'est quoi mon adresse ip ?", "ip")]
+    [InlineData("quelle carte graphique j'ai", "pc")]
+    [InlineData("génère un mot de passe de 24 caractères", "mdp 24")]
+    [InlineData("joue à Valorant", "lance Valorant")]
+    [InlineData("je veux jouer à valorant", "lance valorant")]
+    [InlineData("c'est quoi l'erreur 0x80070005", "erreur 0x80070005")]
+    [InlineData("quel port pour rdp ?", "port rdp")]
+    [InlineData("ajoute une note rappeler Émile à 14h", "note rappeler Émile à 14h")]
+    [InlineData("active le mode sombre", "mode sombre")]
+    [InlineData("va dans les téléchargements", "ouvre téléchargements")]
+    [InlineData("qu'est-ce que tu sais faire", "?")]
+    [InlineData("fais un qr code de https://a.fr", "qr https://a.fr")]
+    [InlineData("télécharge vlc", "installe vlc")]
+    [InlineData("combien de km en 10 miles ?", "10 miles en km")]
+    [InlineData("c'est quand Pâques ?", "jours avant Pâques")]
+    [InlineData("mets un minuteur de 5 minutes", "horloge")]
+    [InlineData("quel est mon processeur ?", "pc")]
+    [InlineData("active le mode avion", "avion")]
+    public void Comprend_une_phrase(string typed, string meaning)
+    {
+        _session.Type(typed);
+        Assert.Equal(meaning, _session.Meaning);
+        Assert.Equal(typed, _session.Query); // ce qui est tapé reste affiché tel quel
+        Assert.True(_session.Answer is not null || _session.Results is [{ Command.IsWeb: false }, ..]);
+    }
+
+    [Theory]
+    [InlineData("cherche recette de crêpes", "https://www.google.com/search?q=recette%20de%20cr%C3%AApes")]
+    [InlineData("traduis good morning", "https://translate.google.com/?sl=auto&tl=fr&text=good%20morning")]
+    [InlineData("lofi sur youtube", "https://www.youtube.com/results?search_query=lofi")]
+    [InlineData("va sur wikipedia.org", "https://wikipedia.org/")]
+    [InlineData("youtube", "https://youtube.com/")]
+    [InlineData("je veux aller sur YouTube", "https://youtube.com/")]
+    [InlineData("ouvre youtube et cherche lofi girl", "https://www.youtube.com/results?search_query=lofi%20girl")]
+    [InlineData("traduis Bonjour en anglais", "https://translate.google.com/?sl=auto&tl=en&text=Bonjour")]
+    [InlineData("traduis en espagnol bonne année", "https://translate.google.com/?sl=auto&tl=es&text=bonne%20ann%C3%A9e")]
+    public void Une_demande_de_page_ouvre_la_bonne(string typed, string address)
+    {
+        _session.Type(typed);
+        Assert.Equal(LauncherCommand.WebPrefix + address, _session.Results[0].Command.Id);
+        Assert.Single(_session.Results, r => r.Command.IsWeb);
+    }
+
+    [Theory]
+    [InlineData("google chr", "Google Chrome")]
+    [InlineData("github d", "GitHub Desktop")]
+    [InlineData("tu peux lancer spotify stp ?", "Spotify")]
+    [InlineData("lance spotify", "Spotify")]
+    [InlineData("ouvre-moi spotify", "Spotify")]
+    public void Un_vrai_nom_passe_avant_la_phrase(string typed, string expected)
+    {
+        _session.Type(typed);
+        Assert.Equal(expected, _session.Rows[0].Name);
+    }
+
+    [Fact]
+    public void Un_fichier_qui_porte_ce_nom_n_est_pas_cache()
+    {
+        _engine.SetFiles(SearchList.From([new LauncherCommand(@"file:C:\Mot de passe wifi.txt", "", "Mot de passe wifi.txt", "Documents"), new LauncherCommand(@"file:C:\Monte le son.mp3", "", "Monte le son.mp3", "Musique")]));
+        _session.Type("mot de passe");
+        Assert.Equal("Mot de passe wifi.txt", _session.Rows[0].Name);
+        _session.Type("monte le son");
+        Assert.Equal(["Monte le son.mp3", "Monter le son de 10 %"], _session.Rows.Take(2).Select(r => r.Name));
+    }
+
+    [Theory]
+    [InlineData("bonjour")]
+    [InlineData("merci")]
+    [InlineData("pourquoi le ciel est bleu")]
+    [InlineData("s'il te plaît")]
+    [InlineData("mets le son à 300")]
+    [InlineData("c'est quoi un vlan")] // ne lance pas Valorant
+    [InlineData("explique-moi le dns")] // ne vide pas le cache DNS
+    [InlineData("comment installer docker")]
+    [InlineData("combien vaut 100 dollars en euros")]
+    public void Une_phrase_inconnue_reste_une_recherche(string typed)
+    {
+        _session.Type(typed);
+        Assert.Contains(typed, Assert.Single(_session.Results).Command.Name);
+    }
+
+    [Fact]
+    public void Rien_d_irreversible_ne_part_d_une_phrase_sans_accord()
+    {
+        // Ces actions demandent une confirmation dans ActionRunner : aucune phrase ne doit les contourner.
+        var catalog = new CommandCatalog([]);
+        foreach (var (typed, action) in new[] { ("éteins le pc", PowerAction.ShutDown), ("redémarre le pc", PowerAction.Restart), ("déconnecte-moi", PowerAction.SignOut) })
+        {
+            _session.Type(typed);
+            Assert.Equal(new CommandAction.Power(action), catalog.ActionOf(_session.Results[0].Command));
+        }
+        _session.Type("vide la corbeille");
+        Assert.Equal(new CommandAction.Open("shell:RecycleBinFolder"), catalog.ActionOf(_session.Results[0].Command));
+    }
+}
