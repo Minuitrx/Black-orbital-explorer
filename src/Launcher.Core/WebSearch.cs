@@ -2,12 +2,27 @@ using System.Text.RegularExpressions;
 
 namespace BlackOrbital.Core;
 
+/// <summary>Un site où chercher directement, comme « yt lofi ».</summary>
+public sealed record SearchSite(string Key, string Name, string Template);
+
 /// <summary>
 /// Propose d'ouvrir une adresse ou de chercher sur le web. Rien ne part tant que la ligne n'est pas validée.
 /// </summary>
 /// <param name="template">Adresse du moteur, où {0} est remplacé par la saisie. Vide : aucune recherche proposée.</param>
-public sealed partial class WebSearch(string template)
+/// <param name="sites">Sites où chercher directement. Null : ceux d'origine.</param>
+public sealed partial class WebSearch(string template, IReadOnlyList<SearchSite>? sites = null)
 {
+    public static readonly IReadOnlyList<SearchSite> DefaultSites =
+    [
+        new("yt", "YouTube", "https://www.youtube.com/results?search_query={0}"),
+        new("gh", "GitHub", "https://github.com/search?type=repositories&q={0}"),
+        new("wiki", "Wikipédia", "https://fr.wikipedia.org/w/index.php?search={0}"),
+        new("maps", "Google Maps", "https://www.google.com/maps/search/{0}"),
+        new("trad", "Google Traduction", "https://translate.google.com/?sl=auto&tl=fr&text={0}"),
+        new("learn", "Microsoft Learn", "https://learn.microsoft.com/fr-fr/search/?terms={0}"),
+        new("so", "Stack Overflow", "https://stackoverflow.com/search?q={0}")
+    ];
+
     public const string DefaultTemplate = "https://www.google.com/search?q={0}";
     private const int MinLength = 2;
 
@@ -15,6 +30,17 @@ public sealed partial class WebSearch(string template)
     public static bool IsValid(string template) =>
         template.Length == 0 || template.Contains("{0}", StringComparison.Ordinal)
         && Uri.TryCreate(template.Replace("{0}", "a", StringComparison.Ordinal), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+
+    /// <summary>« yt lofi » : la recherche sur ce site. Null si la saisie ne commence pas par un site connu.</summary>
+    public LauncherCommand? OnSite(string query)
+    {
+        query = query.Trim();
+        var space = query.IndexOf(' ');
+        if (space < 1 || template.Length == 0 || QueryEditor.IsFull(query)) return null;
+        if ((sites ?? DefaultSites).FirstOrDefault(s => s.Key.Equals(query[..space], StringComparison.OrdinalIgnoreCase)) is not { } site) return null;
+        var wanted = query[space..].Trim();
+        return new(LauncherCommand.WebPrefix + site.Template.Replace("{0}", Uri.EscapeDataString(wanted), StringComparison.Ordinal), "", $"Chercher « {wanted} » sur {site.Name}", "Dans ton navigateur");
+    }
 
     /// <param name="query">Saisie entière, celle qui part au moteur de recherche.</param>
     /// <param name="target">Ce qui suit le verbe dans « ouvre github.com », ou null.</param>

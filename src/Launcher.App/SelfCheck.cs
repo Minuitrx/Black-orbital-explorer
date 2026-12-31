@@ -134,6 +134,11 @@ internal sealed class SelfCheck(string folder, bool software)
         Settle(window, "texte copié en entier, lignes numérotées");
         Capture(window, "5-copie-entiere");
         window.HoldControl(false);
+        window.History.Add("{\"serveur\":\"srv01\",\"ports\":[80,443],\"actif\":true}");
+        window.Type("texte");
+        Settle(window, "texte copié, transformé");
+        Capture(window, "5-texte");
+        Check(window.Session.Answer?.Contains("\"serveur\": \"srv01\"", StringComparison.Ordinal) == true, "Un JSON copié devient lisible");
 
         window.PressEscape();
         Check(window.IsOpen && window.Session.Mode == SceneMode.Orbit, "Échap revient en orbite");

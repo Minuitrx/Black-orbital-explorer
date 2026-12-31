@@ -26,7 +26,7 @@ public sealed class SearchList
 
 /// <summary>Cherche dans les planètes, les actions, les applis, les fenêtres ouvertes et les fichiers.</summary>
 public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTracker usage, IReadOnlyList<LauncherCommand>? extras = null,
-    WebSearch? web = null)
+    WebSearch? web = null, Func<string?>? copied = null)
 {
     private const double MaxUsageBonus = 12;
 
@@ -77,7 +77,8 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (typed.Length == 0) return [];
         // La phrase entière compte aussi : un fichier peut s'appeler « Lancer le serveur ».
         var wanted = target is null ? "" : FuzzyMatcher.Normalize(target);
-        var direct = DirectCommands.Machine(target ?? query) is { } machine ? [machine] : DirectCommands.Note(query) is { } note ? [note] : DirectCommands.Volume(query);
+        var direct = DirectCommands.Machine(target ?? query) is { } machine ? [machine] : DirectCommands.Hash(query) is { } hash ? [hash] : DirectCommands.Note(query) is { } note ? [note]
+            : web?.OnSite(query) is { } site ? [site] : DirectCommands.Volume(query);
         if (ToClose(query, limit) is { Count: > 0 } closing) return closing;
         var found = Find(typed, wanted, limit, direct, [(_commands, 1), (_apps, 1), (_windows, WindowWeight), (_files, FileWeight)]);
         // Toujours en dernier, et jamais à la place d'un vrai résultat.
@@ -97,6 +98,9 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (text.Length == 0)
             return _apps.Entries.Select(e => e.Command).OrderByDescending(c => usage.WeightOf(c.Id)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
                 .Take(limit).Select(c => Offer(c, 0)).ToList();
+        if (assignment.Text is { } typed) return [new(assignment.OfferText(typed), 200)];
+        // « sign = clip » : le dernier texte copié, seul moyen d'en donner un de plusieurs lignes.
+        if (text.Equals(CommandCatalog.ClipboardKey, StringComparison.OrdinalIgnoreCase) && copied?.Invoke() is { } latest) return [new(assignment.OfferText(latest), 200)];
         if (DirectCommands.Path(text) is { } place) return [new(assignment.Offer(place.Name, place.Id[LauncherCommand.PathPrefix.Length..]), 200)];
         if (WebSearch.AddressOf(text) is { } address && address.StartsWith("https:", StringComparison.Ordinal)) return [new(assignment.Offer(text, address), 200)];
         return Find(FuzzyMatcher.Normalize(text), "", limit, [], [(_apps, 1), (_files, FileWeight)]).Select(r => Offer(r.Command, r.Score)).ToList();

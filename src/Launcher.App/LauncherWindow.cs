@@ -539,15 +539,15 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _commandsStale = false;
         var catalog = new CommandCatalog(loaded.Scenarios);
         _catalog = catalog;
-        _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search));
+        _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search, _settings.Sites), () => _history.Items.Count > 0 ? _history.Items[0] : null);
         _engine.SetApps(_apps);
         _engine.SetFiles(_files);
-        _session = new(_engine, _usage, ContentsOf, _isolated ? null : FromMachine);
+        _session = new(_engine, _usage, ContentsOf, FromMachine);
         _scene = new(_session, _usage);
     }
 
-    private static IReadOnlyList<PlanetItem>? FromMachine(string query) =>
-        NetworkAnswers.Asks(query) ? NetworkAnswers.Read() : ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
+    private IReadOnlyList<PlanetItem>? FromMachine(string query) =>
+        TextTools.Asks(query) && _history.Items.Count > 0 ? TextTools.For(_history.Items[0]) : _isolated ? null : NetworkAnswers.Asks(query) ? NetworkAnswers.Read() : ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
 
     private IReadOnlyList<PlanetItem>? ContentsOf(LauncherCommand command) => _catalog.ActionOf(command) switch
     {
@@ -742,7 +742,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             Close();
             if (!_isolated) ActionRunner.OnShellThread(() =>
             {
-                if (ActionRunner.Ask($"Remplacer ce que fait « {current.Name} » ?\n\nAvant :\n{string.Join('\n', current.Details)}\n\nAprès :\nOuvrir {change.Name}")) Save(change);
+                if (ActionRunner.Ask($"Remplacer ce que fait « {current.Name} » ?\n\nAvant :\n{string.Join('\n', current.Details)}\n\nAprès :\n{(change.IsText ? "Copier" : "Ouvrir")} {change.Name}")) Save(change);
                 else AppFiles.Log($"{current.Name} : gardé tel quel.");
             }, AppFiles.Log);
             return;
@@ -828,7 +828,8 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 _runner.Power(command.Name, power.Action);
                 break;
             case CommandAction.RunScenario run:
-                _runner.RunScenario(run.Scenario);
+                if (run.Scenario.TextToCopy is { } ready) Copy(ready);
+                if (!run.Scenario.IsText) _runner.RunScenario(run.Scenario);
                 break;
         }
     }

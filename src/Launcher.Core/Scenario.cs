@@ -7,6 +7,7 @@ namespace BlackOrbital.Core;
 [JsonDerivedType(typeof(OpenStep), "open")]
 [JsonDerivedType(typeof(CloseStep), "close")]
 [JsonDerivedType(typeof(ScriptStep), "script")]
+[JsonDerivedType(typeof(CopyStep), "copy")]
 public abstract record ScenarioStep;
 
 /// <summary>Ouvre une appli, un dossier, un fichier ou une adresse https.</summary>
@@ -20,9 +21,24 @@ public sealed record CloseStep(string Process) : ScenarioStep;
 /// <summary>Lance un script PowerShell. La confirmation est demandée sauf si elle est désactivée explicitement.</summary>
 public sealed record ScriptStep(string Path, bool Confirm = true) : ScenarioStep;
 
+/// <summary>Copie un texte tout prêt, comme une signature. Il se colle ensuite avec Ctrl + V.</summary>
+public sealed record CopyStep(string Text) : ScenarioStep;
+
 public sealed record Scenario(string Key, string Name, string? Description, string Color, string Glow, List<ScenarioStep> Steps)
 {
-    public LauncherCommand ToCommand() => new($"{LauncherCommand.ScenarioPrefix}{Key}", Key, Name, Description ?? "", Color, Glow);
+    /// <summary>Vrai si le scénario ne fait que copier du texte.</summary>
+    [JsonIgnore]
+    public bool IsText => Steps.All(s => s is CopyStep);
+
+    /// <summary>Texte à copier, une ligne par étape « copy ». Null s'il n'y en a aucune.</summary>
+    [JsonIgnore]
+    public string? TextToCopy => Steps.OfType<CopyStep>().ToList() is { Count: > 0 } texts ? string.Join('\n', texts.Select(t => t.Text)).ReplaceLineEndings("\r\n") : null;
+
+    public LauncherCommand ToCommand()
+    {
+        var command = new LauncherCommand($"{LauncherCommand.ScenarioPrefix}{Key}", Key, Name, Description ?? "", Color, Glow);
+        return IsText ? command with { Verb = "Copier" } : command;
+    }
 }
 
 public sealed record ScenarioLoadResult(IReadOnlyList<Scenario> Scenarios, IReadOnlyList<string> Errors);
@@ -91,6 +107,7 @@ public static class ScenarioFile
         OpenStep o when o.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) => "utilise une adresse https",
         CloseStep c when string.IsNullOrWhiteSpace(c.Process) => "« process » est vide",
         ScriptStep p when string.IsNullOrWhiteSpace(p.Path) || !p.Path.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) => "« path » doit finir par .ps1",
+        CopyStep t when string.IsNullOrEmpty(t.Text) => "« text » est vide",
         null => "étape vide",
         _ => null
     };

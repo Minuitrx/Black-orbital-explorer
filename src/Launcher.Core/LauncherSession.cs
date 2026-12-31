@@ -52,7 +52,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     private string Tone => Tint is { } tint && ColorAnswers.Contrast(tint, new(0, 0, 0)) > 4.5 ? ColorAnswers.Hex(tint) : SelectedPlanet?.Color ?? "#FFFFFF";
 
     /// <summary>
-    /// Texte de la ligne choisie à montrer en entier sous la liste, s'il ne tient pas sur sa ligne : une commande, un chemin, un texte copié. Sinon null.
+    /// Texte de la ligne choisie à montrer en entier sous la liste, s'il ne tient pas sur sa ligne : une commande, un chemin, un texte à copier. Sinon null.
     /// </summary>
     public string? Whole
     {
@@ -60,8 +60,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         {
             const int longest = 1500; // plus que l'écran ne peut montrer
             var text = IsInside ? Selected?.Key == CommandCatalog.ClipboardKey ? SelectedItem?.Value : null
-                : _fromClipboard ? _answers[_answerIndex].Value
-                : Answer is null && Selected is { IsTerminal: true } or { IsPath: true } ? Selected.Name : null;
+                : _answers.Count > 0 ? _answers[_answerIndex] is { Use: ItemUse.Copy } answer && (_fromClipboard || answer.Value != answer.Name) ? answer.Value : null
+                : Results.Count > 0 && Selected is { IsTerminal: true } or { IsPath: true } ? Selected.Name : null;
             return text?.Length > longest ? text[..longest] : text;
         }
     }
