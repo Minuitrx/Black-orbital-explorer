@@ -23,6 +23,7 @@ public static partial class Phrases
         if (typed.Length > MaxLength || QueryEditor.IsFull(typed)) yield break; // une phrase coupée pourrait dire autre chose
         var (text, original) = Trim(Fold(typed), typed);
         if (text.Length < typed.Trim().Length && original.Length > 0) yield return new(original);
+        if (InDigits(text) is { } sum) yield return new(sum);
         foreach (var (rule, meaning, web, question) in s_rules)
         {
             if (rule.Match(text) is not { Success: true } match) continue;
@@ -35,6 +36,23 @@ public static partial class Phrases
             yield return new(query, web || rule == Go && WebSearch.AddressOf(query[(query.IndexOf(' ') + 1)..]) is not null, question);
         }
     }
+
+    /// <summary>« combien font 10 fois 5 » : « 10 * 5 ». Null s'il reste autre chose que des nombres et des signes.</summary>
+    private static string? InDigits(string text)
+    {
+        if (!MathWord().IsMatch(text)) return null;
+        text = MathWord().Replace(SumStart().Replace(text, ""), m => m.Value switch { "plus" => "+", "moins" => "-", "puissance" => "^", "fois" or "multiplie par" => "*", _ => "/" });
+        return OnlyMath().IsMatch(text) ? text : null;
+    }
+
+    [GeneratedRegex(@"\b(plus|moins|fois|multiplie par|divise par|puissance)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex MathWord();
+
+    [GeneratedRegex(@"^(combien (font|fait|ca fait)|ca fait combien|calcule[rz]?|(quel est )?le resultat de) ", RegexOptions.CultureInvariant)]
+    private static partial Regex SumStart();
+
+    [GeneratedRegex(@"^\d[\d ,.()%+*/^-]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex OnlyMath();
 
     private static string SiteKey(string name) => name switch { "youtube" => "yt", "github" => "gh", "wikipedia" => "wiki", "google maps" or "maps" => "maps", _ => "so" };
 
@@ -114,6 +132,13 @@ public static partial class Phrases
         (Go, "ouvre {x}", false, false),
         (OpenThe, "ouvre {x}", false, false),
         (Show, "ouvre {x}", false, false),
+        (Remote, "rdp {x}", false, false),
+        (TestPort, "tnc {x} {n}", false, false),
+        (Discount, "{x}-{n}%", false, false),
+        (DiscountAfter, "{x}-{n}%", false, false),
+        (FromHex, "0x{x}", false, false),
+        (FromBinary, "0b{x}", false, false),
+        (Uptime, "pc", false, false),
         (Half, "({x})/2", false, false),
         (Third, "({x})/3", false, false),
         (Quarter, "({x})/4", false, false),
@@ -258,13 +283,13 @@ public static partial class Phrases
     [GeneratedRegex(@"^(aide[ -]moi|help|au secours|(que|qu'est[ -]ce que tu) (sais|peux)([ -]tu)? faire|(tu sais|tu peux) faire quoi|comment ca marche|(liste des |les )commandes)$", RegexOptions.CultureInvariant)]
     private static partial Regex Help { get; }
 
-    [GeneratedRegex(@"^((libere|fais|faire|liberer) de (la place|l'espace)( disque| sur le disque)?|(nettoie|nettoyer) (le |mon )?(pc|disque|ordi)|(qu'est[ -]ce qui|quoi) prend de la place|disque plein|espace disque|place (restante|disponible)|il reste combien de place)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((libere|fais|faire|liberer) de (la place|l'espace)( disque| sur le disque)?|(nettoie|nettoyer)( (le |mon )?(pc|disque|ordi))?|taille (du|de mon) disque|(qu'est[ -]ce qui|quoi) prend de la place|disque plein|espace disque|place (restante|disponible)|il reste combien de place)$", RegexOptions.CultureInvariant)]
     private static partial Regex Room { get; }
 
     [GeneratedRegex(@"^((le )?dernier (texte )?copie|(mon |le )?presse[ -]papiers?|(l')?historique( du presse[ -]papiers?)?|(qu'est[ -]ce que|ce que) j'ai copie)$", RegexOptions.CultureInvariant)]
     private static partial Regex Copied { get; }
 
-    [GeneratedRegex(@"^((les )?(infos?|specs|configuration|config|caracteristiques|fiche) (du|de mon|de ce) (pc|ordi)|(quelle|c'est quoi ma) ((est |c'est )?(ma |la )?)?(carte graphique|version de windows)( j'ai| ai[ -]je)?|(quel( est mon| est le)?|c'est quoi mon) processeur( j'ai| ai[ -]je)?|combien( j'ai)? de (ram|memoire)( j'ai| ai[ -]je)?|mon pc)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((les )?(infos?|specs|configuration|config|caracteristiques|fiche) (du|de mon|de ce) (pc|ordi)|(quelle|c'est quoi ma) ((est |c'est )?(ma |la )?)?(carte graphique|version de windows)( j'ai| ai[ -]je)?|(quel( est mon| est le)?|c'est quoi mon) processeur( j'ai| ai[ -]je)?|combien( j'ai)? de (ram|memoire)( vive)?( j'ai| ai[ -]je)?|(quelle|c'est quoi|quel) (est )?(ma |mon |la )?(carte graphique|gpu|cpu|carte mere|version de windows|quantite de ram)|version (de|du) windows|nom (du|de mon|de ce) (pc|ordi|poste)|mon pc)$", RegexOptions.CultureInvariant)]
     private static partial Regex Specs { get; }
 
     [GeneratedRegex(@"^((mes |les )?derniers? (fichiers?|documents?)( modifies?| ouverts?)?|(mes |les )?fichiers? recents?)$", RegexOptions.CultureInvariant)]
@@ -290,6 +315,27 @@ public static partial class Phrases
 
     [GeneratedRegex(@"^(affiche|montre|trouve|cherche|donne|demarre|execute)[rz]?([ -]moi)? (le |la |les |l'|mon |ma |mes )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Show { get; }
+
+    [GeneratedRegex(@"^(bureau a distance|connecte[ -](toi|moi)|connexion( a distance)?|prends la main|prendre la main) (a |sur |vers |avec )?(?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Remote { get; }
+
+    [GeneratedRegex(@"^(teste[rz]?|verifie[rz]?|est[ -]ce que|regarde si)? ?(le )?port (?<n>\d{1,5}) (est ouvert |marche |repond )?(sur|de|vers) (?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex TestPort { get; }
+
+    [GeneratedRegex(@"^(?<n>\d[\d,.]*) ?% de (reduction|remise|rabais|moins) (sur|de) (?<x>\d[\d,.]*)( ?€| euros?)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Discount { get; }
+
+    [GeneratedRegex(@"^(?<x>\d[\d,.]*)( ?€| euros?)? (avec|moins) (?<n>\d[\d,.]*) ?%( de (reduction|remise|rabais))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex DiscountAfter { get; }
+
+    [GeneratedRegex(@"^(?<x>[0-9a-f]*[a-f][0-9a-f]*) en decimal$", RegexOptions.CultureInvariant)]
+    private static partial Regex FromHex { get; }
+
+    [GeneratedRegex(@"^(?<x>[01]{4,64}) en decimal$", RegexOptions.CultureInvariant)]
+    private static partial Regex FromBinary { get; }
+
+    [GeneratedRegex(@"^(uptime|(depuis (quand|combien de temps) )?(le |mon |ce )?(pc|ordi|ordinateur) (est|tourne)( allume)?( depuis (quand|combien de temps))?|(mon )?temps d'allumage)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Uptime { get; }
 
     [GeneratedRegex(@"^(la |le )?moitie d(e |')(?<x>\d[\d ,.]*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Half { get; }

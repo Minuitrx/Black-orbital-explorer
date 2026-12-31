@@ -31,6 +31,9 @@ public sealed record LauncherCommand(
     /// <summary>Autres noms qui trouvent la commande sans être affichés, comme « eventvwr ».</summary>
     public IReadOnlyList<string> Aliases { get; init; } = [];
 
+    /// <summary>Repère affiché à droite tant que la ligne n'est pas choisie, pour distinguer deux lignes du même nom.</summary>
+    public string Aside { get; init; } = "";
+
     /// <summary>Vrai si rien ne peut s'ajouter à ses étapes : un projet à compiler.</summary>
     public bool IsAlone { get; init; }
 

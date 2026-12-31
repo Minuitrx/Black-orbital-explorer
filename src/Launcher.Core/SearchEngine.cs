@@ -152,8 +152,13 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         // Un projet se compile ou s'ouvre : les deux sont proposés.
         IEnumerable<SearchResult> Both(string name, string target, double score)
         {
-            if (assignment.OfferBuild(name, target) is { } build) yield return new(build, score);
-            yield return new(assignment.Offer(name, target), score);
+            var open = assignment.Offer(name, target);
+            if (assignment.OfferBuild(name, target) is { } build)
+            {
+                yield return new(build with { Aside = "Compiler" }, score);
+                open = open with { Aside = "Ouvrir" };
+            }
+            yield return new(open, score);
         }
 
         SearchResult Offer(LauncherCommand c, double score) =>

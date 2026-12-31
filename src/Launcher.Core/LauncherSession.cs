@@ -371,7 +371,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         {
             var first = Math.Max(0, _itemIndex - MaxRows + 1);
             Rows = _items.Skip(first).Take(MaxRows)
-                .Select(t => new SceneRow(t.Name, t.Description, planet.Color, t.Action, t.Share)).ToList();
+                .Select(t => new SceneRow(t.Name, t.Description, planet.Color, t.Action, t.Share, t.Aside)).ToList();
             SelectedRow = _items.Count == 0 ? -1 : _itemIndex - first;
             return;
         }
@@ -387,7 +387,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Rows = Results.Skip(above).Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.Verb,
-                Aside: r.Command.IsFile || r.Command.IsWindow || r.Command.IsPath && Results.Count > 1 ? r.Command.Description : "",
+                Aside: r.Command.IsFile || r.Command.IsWindow || r.Command.IsPath && Results.Count > 1 ? r.Command.Description : r.Command.Aside,
                 Match: r.Command is { IsPrivate: true, IsWindow: false } ? default : Match(r.Command.Name)))
             .ToList();
         SelectedRow = chosen < 0 ? -1 : chosen - above;
