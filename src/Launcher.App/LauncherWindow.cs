@@ -532,8 +532,13 @@ internal sealed unsafe class LauncherWindow : IDisposable
     [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_catalog), nameof(_engine), nameof(_session), nameof(_scene))]
     private void LoadCommands()
     {
-        var loaded = _isolated ? ScenarioFile.Parse(AppFiles.DefaultScenarios) : AppFiles.LoadScenarios();
-        if (!_isolated) _scenariosDate = AppFiles.ScenariosChangedAt();
+        // La date d'abord : un fichier modifié pendant la lecture sera relu à la prochaine ouverture.
+        var date = _isolated ? default : AppFiles.ScenariosChangedAt();
+        var read = _isolated ? ScenarioFile.Parse(AppFiles.DefaultScenarios) : AppFiles.LoadScenarios();
+        _scenariosDate = read is null ? default : date;
+        // Fichier verrouillé un instant, par l'éditeur ou l'antivirus : les planètes en place restent, et il sera relu à la prochaine ouverture.
+        if (read is null && _catalog is not null && _engine is not null && _session is not null && _scene is not null) return;
+        var loaded = read ?? ScenarioFile.Parse(AppFiles.DefaultScenarios);
         foreach (var error in loaded.Errors) AppFiles.Log(error);
         _notice = loaded.Errors.Count == 0 ? null : string.Join(" · ", loaded.Errors);
         _commandsStale = false;

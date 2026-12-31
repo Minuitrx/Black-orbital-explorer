@@ -130,10 +130,18 @@ internal sealed unsafe class Renderer : IDisposable
 
     public void Dispose()
     {
-        if (_compositionTarget != null)
+        try
         {
-            _compositionTarget->SetRoot(null);
-            _composition->Commit();
+            if (_compositionTarget != null)
+            {
+                _compositionTarget->SetRoot(null);
+                _composition->Commit();
+            }
+        }
+        catch (Exception e)
+        {
+            // Carte graphique perdue : Windows refuse ce dernier envoi. Tout le reste doit quand même être libéré.
+            AppFiles.Log($"Détachement refusé : {e.Message}");
         }
         Com.Release(ref _visual);
         Com.Release(ref _compositionTarget);

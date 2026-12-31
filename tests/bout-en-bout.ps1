@@ -424,6 +424,21 @@ try {
     Appuyer $echap; Appuyer $echap
     Valider 'clos'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'Ticket clos. Bonne journee' } 3) "Son raccourci le copie : $(Get-Clipboard -Raw)"
+
+    # Fichier tenu par une autre application au moment d'ouvrir : les planètes en place doivent rester.
+    $scenarios = Join-Path $dossier 'scenarios.json'
+    $verrou = [IO.File]::Open($scenarios, 'Open', 'ReadWrite', 'None')
+    try {
+        [IO.File]::SetLastWriteTimeUtc($scenarios, [DateTime]::UtcNow.AddMinutes(1))
+        Set-Clipboard 'avant'; Start-Sleep -Milliseconds 300
+        Valider 'clos'
+        Verifier (Attendre { (Get-Clipboard -Raw) -eq 'Ticket clos. Bonne journee' } 3) 'Fichier de scénarios verrouillé : les planètes réglées restent'
+        Verifier ((Compter 'Scénarios inaccessibles') -ge 1) 'Le journal dit que le fichier était verrouillé'
+    }
+    finally { $verrou.Dispose() }
+    $verrouille = Compter 'Scénarios inaccessibles'
+    Valider 'clos'
+    Verifier ((Compter 'Scénarios inaccessibles') -eq $verrouille) 'Le fichier libéré est relu à l''ouverture suivante'
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
 
     Valider 'val'
