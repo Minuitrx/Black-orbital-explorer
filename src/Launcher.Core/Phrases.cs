@@ -287,7 +287,7 @@ public static partial class Phrases
     [GeneratedRegex(@"^(traduis|traduire|traduction( de)?) (?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Translate { get; }
 
-    [GeneratedRegex(@"^(comment (on )?dit(-on)? )?(?<x>\S.*) en (?<l>anglais|francais|espagnol|allemand|italien|portugais|neerlandais|japonais|chinois|arabe|russe)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(comment (on )?dit(-on)? )?(?!(films?|series?|livres?|chansons?|musiques?|cours|sites?|notices?|manuels?|jeux?|versions?|clavier|windows|passer|mettre|mets|notes?|recettes?|paroles|sous-titres?|videos?|parler)\b)(?<x>\S.*) en (?<l>anglais|francais|espagnol|allemand|italien|portugais|neerlandais|japonais|chinois|arabe|russe)$", RegexOptions.CultureInvariant)]
     private static partial Regex SaidIn { get; }
 
     [GeneratedRegex(@"^(cherche[rz]? |recherche[rz]? )?(?<x>\S.*?) (sur|dans) (?<s>youtube|github|wikipedia|google maps|maps|stack ?overflow)$", RegexOptions.CultureInvariant)]
@@ -368,7 +368,7 @@ public static partial class Phrases
     [GeneratedRegex(@"^((affiche|montre|trouve|cherche|donne|demarre|execute)[rz]?|ou (est|sont|se trouvent?))([ -]moi)? (le |la |les |l'|mon |ma |mes )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Show { get; }
 
-    [GeneratedRegex(@"^(bureau a distance|connecte[ -](toi|moi)|connexion( a distance)?(?! (internet|reseau|wifi)$)|prends la main|prendre la main) (a |sur |vers |avec )?(?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(bureau a distance|connecte[ -](toi|moi)|connexion a distance|connexion(?= (a |sur |vers |avec )?[\w.-]*[\d.-])|prends la main|prendre la main) (a |sur |vers |avec )?(?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex Remote { get; }
 
     [GeneratedRegex(@"^(teste[rz]?|verifie[rz]?|est[ -]ce que|regarde si)? ?(le )?port (?<n>\d{1,5}) (est ouvert |marche |repond )?(sur|de|vers) (?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
