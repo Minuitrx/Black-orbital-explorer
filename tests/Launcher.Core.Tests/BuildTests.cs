@@ -169,3 +169,46 @@ public class HiddenNameTests
         Assert.Equal(aside, session.Rows.Single(r => r.Name == name).Aside);
     }
 }
+
+public class PlainRequestTests
+{
+    [Theory]
+    [InlineData("mon pc est lent", "taches")]
+    [InlineData("combien il me reste de place", "clean")]
+    [InlineData("connexion internet", "wifi")]
+    [InlineData("je n'ai plus internet", "wifi")]
+    [InlineData("desinstaller un programme", "applis")]
+    public void Un_probleme_dit_simplement_mene_au_bon_outil(string typed, string key) => Assert.Equal(key, Session(typed).Results[0].Command.Key);
+
+    [Theory]
+    [InlineData("quel est mon dns")]
+    [InlineData("ma passerelle")]
+    public void Les_adresses_du_pc_se_demandent_par_leur_nom(string typed) => Assert.Contains(Phrases.Read(typed), m => m.Query == "ip");
+
+    [Fact]
+    public void Tuer_une_appli_demande_seulement_sa_fermeture()
+    {
+        var session = Session("tue bloc", LauncherCommand.ForWindow(12, "Sans titre - Bloc-notes", "notepad.exe"));
+        Assert.IsType<CommandAction.CloseWindows>(new CommandCatalog([]).ActionOf(session.Results[0].Command));
+    }
+
+    [Fact]
+    public void Une_fete_accepte_son_annee()
+    {
+        Assert.Equal("725 jours", QuickAnswers.Calendar("jours avant noel 2028", new(2026, 12, 31))![0].Name);
+        Assert.Equal("87 jours", QuickAnswers.Calendar("jours avant paques 2027", new(2026, 12, 31))![0].Name);
+        Assert.Null(QuickAnswers.Calendar("jours avant noel 9999", new(2026, 12, 31)));
+    }
+
+    private static LauncherSession Session(string typed, params LauncherCommand[] windows)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras);
+        engine.SetWindows(SearchList.From(windows));
+        var session = new LauncherSession(engine, usage);
+        session.Show();
+        session.Type(typed);
+        return session;
+    }
+}

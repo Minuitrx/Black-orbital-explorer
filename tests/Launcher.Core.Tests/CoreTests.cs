@@ -495,7 +495,7 @@ public class DailyAnswersTests
 
     [Fact]
     public void Sans_unite_d_arrivee_les_plus_courantes_sont_donnees() =>
-        Assert.Equal(["2,54 m", "254 cm", "0,0025 km", "8,3333 pieds", "0,0016 miles"], QuickAnswers.For("100 pouces").Select(r => r.Value));
+        Assert.Equal(["2,54 m", "254 cm", "0,0025 km", "8,3333 pieds", "0,0016 mile"], QuickAnswers.For("100 pouces").Select(r => r.Value));
 
     [Theory]
     [InlineData("heure tokyo", "20:30 à Tokyo", "8 h de plus")]
@@ -1343,6 +1343,9 @@ public class PhraseTests
     [InlineData("racine carrée de 144", "12")]
     [InlineData("3/4 en %", "75")]
     [InlineData("10 fois 5", "50")]
+    [InlineData("36 heures en jours", "1,5 jour")]
+    [InlineData("quel port utilise rdp", "3389")]
+    [InlineData("combien d'hôtes dans un /22 ?", "/22")]
     [InlineData("combien font 12 divisé par 4 ?", "3")]
     [InlineData("20% de réduction sur 80 €", "64")]
     [InlineData("ff en décimal", "255")]

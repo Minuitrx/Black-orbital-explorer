@@ -94,6 +94,15 @@ public static partial class Phrases
         (Clock, "maintenant", false, false),
         (Today, "aujourd'hui", false, false),
         (Week, "semaine", false, false),
+        (WhichDay, "jours avant {x}", false, false),
+        (Kill, "ferme {x}", false, false),
+        (Slow, "taches", false, false),
+        (Online, "wifi", false, false),
+        (Speed, "speedtest.net", true, false),
+        (Uninstall, "applis", false, false),
+        (Hosts, "masque {x}", false, false),
+        (PortOf, "port {x}", false, false),
+        (NewId, "uuid", false, false),
         (Until, "jours avant {x}", false, false),
         (Holidays, "feries {x|}", false, false),
         (HowMany, "{x} en {u}", false, true),
@@ -103,6 +112,7 @@ public static partial class Phrases
         (Sum, "{x}", false, false),
         (Convert, "{x}", false, false),
         (Address, "ip", false, false),
+        (Gateway, "ip", false, false),
         (Home, "{x}.com", true, false),
         (SiteThen, "{s} {x}", true, false),
         (TranslateTo, "trad {x} en {l}", true, false),
@@ -202,6 +212,33 @@ public static partial class Phrases
     [GeneratedRegex(@"^((on est )?(en )?quelle semaine( on est| est[ -]on| sommes[ -]nous)?|(quel est le )?numero de( la)? semaine|semaine actuelle)$", RegexOptions.CultureInvariant)]
     private static partial Regex Week { get; }
 
+    [GeneratedRegex(@"^(quel jour (est|sera|tombe|tombera)|(les |le |nombre de )?jours? restants? (avant|jusqu'au?)) (le |la |l')?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex WhichDay { get; }
+
+    [GeneratedRegex(@"^(tue[rz]?|kill|stoppe[rz]?) (?<x>\S.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Kill { get; }
+
+    [GeneratedRegex(@"^((pourquoi )?(mon |le |ce )?(pc|ordi|ordinateur|windows) (est (tres |trop |si )?lent|rame|lag|bug|plante|freeze|chauffe)|(qu'est[ -]ce qui|quoi) (ralentit|fait ramer) (mon |le )?(pc|ordi))$", RegexOptions.CultureInvariant)]
+    private static partial Regex Slow { get; }
+
+    [GeneratedRegex(@"^((ma |la |etat de la |probleme de )?connexion( a)? ?(internet|reseau|wifi)|(je n'ai |j'ai )?(plus|pas) (d'internet|de reseau|de wifi|internet))$", RegexOptions.CultureInvariant)]
+    private static partial Regex Online { get; }
+
+    [GeneratedRegex(@"^((test|teste|tester|mesure) (de |ma |la |le |mon )?(vitesse|debit|connexion)( internet)?|speed ?test|debit internet)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Speed { get; }
+
+    [GeneratedRegex(@"^(desinstalle[rz]?|supprime[rz]?) (un |une |le |des )?(programme|logiciel|appli|application)s?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Uninstall { get; }
+
+    [GeneratedRegex(@"^combien (d'|de )(hotes?|adresses?|machines?|ips?|pc|postes?) (dans|pour|sur|en|avec)( un| une| le)? ?(reseau |masque )?(?<x>/\d{1,2})$", RegexOptions.CultureInvariant)]
+    private static partial Regex Hosts { get; }
+
+    [GeneratedRegex(@"^(quel(s)? (est |sont )?(le |les )?|c'est quoi )?ports? (utilise|utilisent|a|prend|pour|de|du|d') ?(le |la |l')?(?<x>[a-z][\w-]*)( utilise)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex PortOf { get; }
+
+    [GeneratedRegex(@"^((genere|cree|donne|fais)[rz]?([ -]moi)? )(un |une )?(uuid|guid)$", RegexOptions.CultureInvariant)]
+    private static partial Regex NewId { get; }
+
     [GeneratedRegex(@"^(combien de jours (avant|jusqu'au?|d'ici( au?)?)|dans combien de (jours|temps)( c'est| est| tombe)?|c'est quand|quand (est|tombe)) (le |la |l')?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Until { get; }
 
@@ -226,8 +263,11 @@ public static partial class Phrases
     [GeneratedRegex(@"^(converti[rs]|conversion( de)?) (?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Convert { get; }
 
-    [GeneratedRegex(@"^((c'est quoi|quelle est|trouve) )?(mon |l'|ma |mes )?(adresses? )?(ip|mac)( locales?)?( (du|de ce|de mon) pc)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((c'est quoi|quel(le)? est|quels sont|trouve) )?(mon |l'|ma |mes )?(adresses? )?(ip|mac)( locales?)?( (du|de ce|de mon) pc)?$", RegexOptions.CultureInvariant)]
     private static partial Regex Address { get; }
+
+    [GeneratedRegex(@"^((c'est quoi|quel(le)?s? (est|sont)|trouve|affiche) )?(mon |ma |mes )(serveurs? )?(dns|passerelle)( reseau| par defaut)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Gateway { get; }
 
     [GeneratedRegex(@"^((ouvre|va sur|aller sur|va|lance|affiche) )?(?<x>youtube|github|gmail|google|netflix|reddit|linkedin|outlook|amazon|twitch)$", RegexOptions.CultureInvariant)]
     private static partial Regex Home { get; }
@@ -250,7 +290,7 @@ public static partial class Phrases
     [GeneratedRegex(@"^(cherche|recherche|google)[rz]? (sur (google|internet|le web|le net) )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Web { get; }
 
-    [GeneratedRegex(@"^((genere|cree|donne|fais|invente)[rz]?([ -]moi)? )?(un |le )?(nouveau )?(mot de passe|mdp)( aleatoire| fort| solide| securise)*( (de|a|avec) (?<n>\d{1,3})( caracteres| lettres)?)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((genere|cree|donne|fais|invente)[rz]?([ -]moi)? )?(un |le )?(nouveau )?(mot de passe|mdp)( aleatoire| fort| solide| securise)*( (de |a |avec )?(?<n>\d{1,3})( caracteres| lettres)?)?$", RegexOptions.CultureInvariant)]
     private static partial Regex Password { get; }
 
     [GeneratedRegex(@"^(joue|jouer|on joue|jouons|partie de) (a |au |aux )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
@@ -280,10 +320,10 @@ public static partial class Phrases
     [GeneratedRegex(@"^((ajoute|cree|prends|ecris|fais)[rz]?([ -]moi)? (une |en )note|note([ -]moi)? que|note[ -]moi|ajoute a mes notes) (que |de |d')?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex NoteThat { get; }
 
-    [GeneratedRegex(@"^(aide[ -]moi|help|au secours|(que|qu'est[ -]ce que tu) (sais|peux)([ -]tu)? faire|(tu sais|tu peux) faire quoi|comment ca marche|(liste des |les )commandes)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(aide[ -]moi|help|au secours|(que|qu'est[ -]ce que tu) (sais|peux)([ -]tu)? faire|(tu sais|tu peux) faire quoi|comment ca marche|(liste des |les )commandes|(tu es|t'es|qui) (qui|es[ -]tu)|c'est quoi ce truc)$", RegexOptions.CultureInvariant)]
     private static partial Regex Help { get; }
 
-    [GeneratedRegex(@"^((libere|fais|faire|liberer) de (la place|l'espace)( disque| sur le disque)?|(nettoie|nettoyer)( (le |mon )?(pc|disque|ordi))?|taille (du|de mon) disque|(qu'est[ -]ce qui|quoi) prend de la place|disque plein|espace disque|place (restante|disponible)|il reste combien de place)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((libere|fais|faire|liberer) de (la place|l'espace)( disque| sur le disque)?|(nettoie|nettoyer)( (le |mon )?(pc|disque|ordi))?|taille (du|de mon) disque|(qu'est[ -]ce qui|quoi) prend de la place|disque plein|espace disque|place (restante|disponible)|il (me )?reste combien (de place|d'espace)|combien (il |d'espace il |de place il )?(me )?reste(-t-il)?( de place| d'espace)?( sur (le|mon) (disque|pc))?)$", RegexOptions.CultureInvariant)]
     private static partial Regex Room { get; }
 
     [GeneratedRegex(@"^((le )?dernier (texte )?copie|(mon |le )?presse[ -]papiers?|(l')?historique( du presse[ -]papiers?)?|(qu'est[ -]ce que|ce que) j'ai copie)$", RegexOptions.CultureInvariant)]
@@ -316,7 +356,7 @@ public static partial class Phrases
     [GeneratedRegex(@"^(affiche|montre|trouve|cherche|donne|demarre|execute)[rz]?([ -]moi)? (le |la |les |l'|mon |ma |mes )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Show { get; }
 
-    [GeneratedRegex(@"^(bureau a distance|connecte[ -](toi|moi)|connexion( a distance)?|prends la main|prendre la main) (a |sur |vers |avec )?(?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(bureau a distance|connecte[ -](toi|moi)|connexion( a distance)?(?! (internet|reseau|wifi)$)|prends la main|prendre la main) (a |sur |vers |avec )?(?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex Remote { get; }
 
     [GeneratedRegex(@"^(teste[rz]?|verifie[rz]?|est[ -]ce que|regarde si)? ?(le )?port (?<n>\d{1,5}) (est ouvert |marche |repond )?(sur|de|vers) (?<x>[\w.-]+)$", RegexOptions.CultureInvariant)]
