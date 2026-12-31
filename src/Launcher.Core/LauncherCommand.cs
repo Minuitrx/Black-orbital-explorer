@@ -31,6 +31,9 @@ public sealed record LauncherCommand(
     /// <summary>Autres noms qui trouvent la commande sans être affichés, comme « eventvwr ».</summary>
     public IReadOnlyList<string> Aliases { get; init; } = [];
 
+    /// <summary>Saisie que la touche Tab met à la place, comme « C:\Users\ » pour entrer dans ce dossier. Null s'il n'y a rien à compléter.</summary>
+    public string? Completion { get; init; }
+
     /// <summary>Vrai pour une appli du menu Démarrer.</summary>
     public bool IsApp => Id.StartsWith(AppPrefix, StringComparison.Ordinal);
 

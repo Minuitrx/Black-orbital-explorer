@@ -42,6 +42,7 @@ La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : c
 - [ ] `note essai`, puis `notes` : la ligne est dans le fichier.
 - [ ] `#19c8ff` : l'horizon devient bleu.
 - [ ] Écris comme tu parles : `mets le son à 20`, `c'est quoi mon ip`, `lance spotify stp`. Note les phrases qu'il ne comprend pas.
+- [ ] Tape `C:\` puis descends dans tes dossiers avec `Tab`. La liste suit sans attendre.
 - [ ] Télécharge un fichier, puis tape `recents` : il est en tête après un instant.
 - [ ] `installe vlc` ouvre un terminal avec winget (jamais lancé pour de vrai en CI).
 - [ ] `mode sombre`, `captures` et `corbeille` ouvrent la bonne page ou le bon dossier.

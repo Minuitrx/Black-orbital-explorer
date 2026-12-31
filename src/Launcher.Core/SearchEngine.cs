@@ -27,7 +27,7 @@ public sealed class SearchList
 
 /// <summary>Cherche dans les planètes, les actions, les applis, les fenêtres ouvertes et les fichiers.</summary>
 public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets, UsageTracker usage, IReadOnlyList<LauncherCommand>? extras = null,
-    WebSearch? web = null, Func<string?>? copied = null)
+    WebSearch? web = null, Func<string?>? copied = null, FolderView? folders = null)
 {
     private const double MaxUsageBonus = 12;
 
@@ -92,7 +92,8 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
     {
         if (AssignmentIn(query) is { } assignment) return Offers(assignment, limit);
         var target = TargetOf(query);
-        if ((LauncherCommand.ForTerminal(query) ?? DirectCommands.Path(target ?? query)) is { } line) return [new(line, 200)];
+        if (LauncherCommand.ForTerminal(query) is { } line) return [new(line, 200)];
+        if (DirectCommands.Path(target ?? query) is { } place) return (folders?.Rows(place, limit) ?? [place]).Select(c => new SearchResult(c, 200)).ToList();
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
         if (Latest(typed, limit) is { Count: > 0 } latest) return latest;
@@ -122,7 +123,7 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (assignment.Text is { } typed) return [new(assignment.OfferText(typed), 200)];
         // « sign = clip » : le dernier texte copié, seul moyen d'en donner un de plusieurs lignes.
         if (text.Equals(CommandCatalog.ClipboardKey, StringComparison.OrdinalIgnoreCase) && copied?.Invoke() is { } latest) return [new(assignment.OfferText(latest), 200)];
-        if (DirectCommands.Path(text) is { } place) return [new(assignment.Offer(place.Name, place.Id[LauncherCommand.PathPrefix.Length..]), 200)];
+        if (DirectCommands.Path(text) is { } path) return [new(assignment.Offer(path.Name, path.Id[LauncherCommand.PathPrefix.Length..]), 200)];
         if (WebSearch.AddressOf(text) is { } address && address.StartsWith("https:", StringComparison.Ordinal)) return [new(assignment.Offer(text, address), 200)];
         return Find(FuzzyMatcher.Normalize(text), "", limit, [], [(_apps, 1), (_files, FileWeight)]).Select(r => Offer(r.Command, r.Score)).ToList();
 

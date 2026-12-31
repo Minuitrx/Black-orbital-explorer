@@ -342,6 +342,22 @@ try {
     Verifier (Attendre { (Compter 'Action terminée : zyglonote') -eq 1 }) "Après AltGr, Entrée ouvre le fichier et pas son dossier"
     Verifier (FermerBlocNotes 'zyglonote') 'Le fichier est bien affiché'
 
+    # Un dossier parcouru au clavier : le début d'un nom, Tab pour y entrer, puis Entrée sur un fichier.
+    New-Item -ItemType Directory -Force "$traces/Dossier un/Dossier deux" | Out-Null
+    Set-Content "$traces/Dossier un/Dossier deux/parcouru.txt" 'essai' -Encoding utf8
+    Set-Clipboard "$traces\dossier u".Replace('/', '\'); Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer 0x09
+    Saisir 'dossier'
+    Start-Sleep -Milliseconds 300
+    Photographier 'ecran-dossier'
+    Appuyer 0x09
+    Saisir 'parc'
+    Appuyer $entree
+    Verifier (FermerBlocNotes 'parcouru') 'Tab entre dans un dossier, Entrée ouvre un fichier trouvé dedans'
+    Verifier ((Compter 'Dossier un') -eq 0) 'Son emplacement n''est pas dans le journal'
+
     # Un fichier arrivé après la dernière lecture : « recents » relit la liste, puis se complète tout seul.
     Set-Content (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'zyglotardif.txt') 'essai' -Encoding utf8
     Start-Sleep -Seconds 16
@@ -367,12 +383,13 @@ try {
     Attendre { -not (& $dossierOuvert) } | Out-Null
 
     # Un emplacement collé avec ses guillemets, comme le donne « Copier en tant que chemin ».
+    $ouverts = Compter 'Emplacement ouvert'
     Set-Clipboard "`"$env:RUNNER_TEMP`""; Start-Sleep -Milliseconds 300
     OuvrirScene | Out-Null
     Appuyer 0x11, 0x56
     Appuyer $entree
     Verifier (Attendre $dossierOuvert) 'Un chemin collé ouvre son dossier'
-    Verifier ((Compter 'Emplacement ouvert') -eq 1) 'Son nom n''est pas dans le journal'
+    Verifier ((Attendre { (Compter 'Emplacement ouvert') -eq $ouverts + 1 } 5) -and (Compter $env:RUNNER_TEMP) -eq 0) 'Son nom n''est pas dans le journal'
     # Le dernier texte copié avant le jeu : le contrôle « rien n'a été écouté pendant le jeu » le cherche plus bas.
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
     Start-Sleep -Seconds 1
