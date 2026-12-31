@@ -69,6 +69,10 @@ public static unsafe class StartMenu
                     var id = Name(item, SIGDN.SIGDN_PARENTRELATIVEPARSING);
                     if (id.Contains('!')) apps.Add(new(Name(item, SIGDN.SIGDN_NORMALDISPLAY), $@"shell:AppsFolder\{id}"));
                 }
+                catch (Exception e) when (e is COMException or ArgumentException or NotImplementedException)
+                {
+                    // Une appli abîmée ou en cours de mise à jour ne doit pas cacher toutes les suivantes.
+                }
                 finally
                 {
                     item->Release();

@@ -7,6 +7,9 @@ public readonly record struct Hotkey(uint Modifiers, uint Key, string Label)
 
     public static readonly Hotkey Default = new(Alt, 0x20, "Alt + Espace");
 
+    /// <summary>Essayés dans l'ordre si le raccourci choisi appartient déjà à une autre application au démarrage.</summary>
+    public static readonly IReadOnlyList<Hotkey> Spares = [new(Control | Alt, 0x20, "Ctrl + Alt + Espace"), new(Control | Shift, 0x20, "Ctrl + Maj + Espace")];
+
     /// <summary>Lit « Ctrl+Alt+Espace », « Alt+F2 » ou « Ctrl+Shift+K ». Il faut Alt, Ctrl ou Win, et une seule touche.</summary>
     public static bool TryParse(string? text, out Hotkey hotkey)
     {

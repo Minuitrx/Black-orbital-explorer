@@ -22,7 +22,7 @@ public static partial class QuickAnswers
         Example("volume 30", "Le volume, avec « volume +10 » et « muet »"),
         Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
         Example("clean", "Ce qui remplit le disque"),
-        Example("150+20%", "Un calcul, avec racine(2), 17 mod 5 ou 2^10"),
+        Example("150+20%", "Un calcul, avec racine(2) ou 17 mod 5. « *2 » repart du dernier résultat"),
         Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),
         Example("192.168.1.0/24 en /26", "Un réseau découpé en sous-réseaux"),
         Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),

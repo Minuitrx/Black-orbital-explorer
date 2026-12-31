@@ -47,6 +47,8 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | `Échap` | Revient en orbite, puis ferme |
 | `F3` | Affiche les mesures |
 
+Si une autre application tient déjà `Alt + Espace`, comme PowerToys Run, le lanceur prend `Ctrl + Alt + Espace` en attendant et l'écrit en bas de l'écran.
+
 L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.exe` l'ouvre aussi. Un clic droit donne les fichiers à modifier, le démarrage avec Windows (désactivé d'origine) et `Quitter`.
 
 ## Ce qu'on peut taper
@@ -61,7 +63,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`ferme spotify`** : demande à ses fenêtres de se fermer, comme un clic sur la croix. Cherche dans les titres et les noms d'applis, jamais dans un jeu.
 - **`volume 30`**, **`volume +10`** ou **`muet`** : le volume général de Windows.
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
-- **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%`, `2^10`, `racine(144)`, `17 mod 5` ou `2*pi`. Connaît aussi `log`, `ln`, `abs` et `arrondi`.
+- **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%`, `2^10`, `racine(144)`, `17 mod 5` ou `2*pi`. Connaît aussi `log`, `ln`, `abs` et `arrondi`. Rouvre la scène et tape `*2` ou `+20%` : le calcul repart du dernier résultat.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
 - **Un réseau à découper**, comme `192.168.1.0/24 en /26` : chaque sous-réseau avec sa plage.
 - **Une adresse IPv6**, seule ou avec son préfixe, comme `2001:db8::1/64` : réseau, écritures courte et complète, nom PTR et type.

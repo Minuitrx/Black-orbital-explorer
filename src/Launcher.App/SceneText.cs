@@ -93,7 +93,7 @@ internal static class SceneText
         {
             var size = SceneLayout.ResultSize(width);
             painter.Write(Calculator.Format(value), TextStyle.Title, size, new(20, pane.Y, width - 40, size * 1.15f), TextAlign.Center, White, opacity);
-            painter.Write("Entrée pour copier le résultat", TextStyle.Regular, 17, new(20, pane.Y + size * 1.15f + 12, width - 40, 24), TextAlign.Center, Soft, opacity);
+            painter.Write(session.Continued is { } whole ? $"{whole}  ·  Entrée pour copier" : "Entrée pour copier le résultat", TextStyle.Regular, 17, new(20, pane.Y + size * 1.15f + 12, width - 40, 24), TextAlign.Center, Soft, opacity);
         }
         else if (session.Rows.Count > 0)
         {

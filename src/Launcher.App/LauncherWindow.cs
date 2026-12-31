@@ -140,7 +140,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public bool Start()
     {
         CheckGames();
-        if (!_asleep && !_hotkeyActive) return false;
+        if (!_asleep && !_hotkeyActive && !TakeSpare()) return false;
         ApplyRest();
         if (!_asleep) RefreshApps(AppsLifetime);
         return true;
@@ -468,6 +468,25 @@ internal sealed unsafe class LauncherWindow : IDisposable
         if (changed is not null) Apply(changed);
         if (woke) ApplyRest();
         if (!_hotkeyActive) _hotkeyActive = TakeHotkey(_settings.Hotkey);
+    }
+
+    /// <summary>
+    /// PowerToys Run et d'autres prennent aussi Alt + Espace. Plutôt que de refuser de démarrer, le lanceur prend un raccourci de secours et le dit.
+    /// Le fichier de réglages ne change pas : le raccourci choisi est réessayé au prochain démarrage.
+    /// </summary>
+    private bool TakeSpare()
+    {
+        if (_isolated) return false;
+        var wanted = _settings.Hotkey;
+        foreach (var spare in Hotkey.Spares)
+        {
+            if (spare == wanted || !TakeHotkey(spare)) continue;
+            (_hotkeyActive, _settings) = (true, _settings with { Hotkey = spare });
+            _settingsNotice = $"{wanted.Label} est déjà pris par une autre application. En attendant : {spare.Label}. Tape « reglages » pour en choisir un autre.";
+            AppFiles.Log(_settingsNotice);
+            return true;
+        }
+        return false;
     }
 
     private bool TakeHotkey(Hotkey hotkey) =>

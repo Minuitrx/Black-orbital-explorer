@@ -205,6 +205,8 @@ try {
     Appuyer 0x11, 0x56
     Appuyer $entree
     Verifier (Attendre { (Get-Clipboard -Raw) -eq '96' } 3) 'Une phrase simple donne sa réponse'
+    Valider '*2'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '192' } 3) 'Un calcul repart du dernier résultat'
 
     OuvrirScene | Out-Null
     Saisir '10.20.30.40/22'
@@ -561,6 +563,23 @@ try {
     Appuyer $echap
     [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Verifier ($app.WaitForExit(5000)) 'Il s''arrête proprement'
+
+    # Comme PowerToys Run, qui prend aussi Alt + Espace.
+    Verifier ([Natif]::RegisterHotKey([IntPtr]::Zero, 98, 1, 0x20)) 'Une autre application prend Alt + Espace'
+    $ouvertures = Compter 'Ouverture '
+    $app = Start-Process $Executable -PassThru
+    Verifier (Attendre { (Compter 'En attendant : Ctrl + Alt + Espace') -eq 1 -and (Compter 'Ouverture ') -eq $ouvertures + 1 }) 'Le lanceur démarre avec un raccourci de secours'
+    $fenetre = [Natif]::FindWindow('BlackOrbitalExplorer', [NullString]::Value)
+    Start-Sleep -Milliseconds 500
+    Photographier 'ecran-secours'
+    Appuyer $echap
+    Start-Sleep -Milliseconds 300
+    Appuyer $ctrl, $alt, $espace
+    Verifier (Attendre { (Compter 'Ouverture ') -eq $ouvertures + 2 } 5) 'Le raccourci de secours ouvre la scène'
+    Appuyer $echap
+    [Natif]::UnregisterHotKey([IntPtr]::Zero, 98) | Out-Null
+    [Natif]::PostMessage($fenetre, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    Verifier ($app.WaitForExit(5000)) 'Il s''arrête aussi'
 }
 finally {
     foreach ($p in $app, $jeu, $autre, $cobaye, $script:passage) { if ($p -and -not $p.HasExited) { $p.Kill() } }

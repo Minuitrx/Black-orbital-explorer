@@ -1123,6 +1123,60 @@ public class WorkdayTests
     }
 }
 
+public class ContinuedCalculationTests
+{
+    [Fact]
+    public void Un_calcul_continue_sur_le_resultat_precedent()
+    {
+        var catalog = new CommandCatalog([]);
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate)), usage);
+        session.Show();
+        session.Type("*2");
+        Assert.Null(session.Calculation); // rien avant : rien à prolonger
+        session.Type("45*1,2");
+        Assert.Equal(54, session.Calculation);
+        Assert.Null(session.Continued);
+        session.Hide();
+
+        session.Show();
+        session.Type("*2");
+        Assert.Equal(108, session.Calculation);
+        Assert.Equal("54*2", session.Continued);
+        session.Type("*2+1"); // toujours depuis 54 tant que la scène n'est pas fermée
+        Assert.Equal(109, session.Calculation);
+        session.Type("+20%");
+        Assert.Equal(64.8m, session.Calculation);
+        session.Type("-5");
+        Assert.Null(session.Continued);
+        session.Type("3-10");
+        session.Hide();
+
+        session.Show();
+        session.Type("^2");
+        Assert.Equal(49, session.Calculation);
+        Assert.Equal("(-7)^2", session.Continued);
+        session.Type("*");
+        Assert.Null(session.Calculation);
+        session.Type("dev");
+        Assert.Null(session.Continued);
+    }
+}
+
+public class SpareHotkeyTests
+{
+    [Fact]
+    public void Les_raccourcis_de_secours_s_ecrivent_aussi_dans_les_reglages()
+    {
+        foreach (var spare in Hotkey.Spares)
+        {
+            Assert.True(Hotkey.TryParse(spare.Label, out var read));
+            Assert.Equal(spare, read);
+            Assert.NotEqual(Hotkey.Default, spare);
+        }
+    }
+}
+
 /// <summary>Des phrases simples, traduites ici sans rien envoyer.</summary>
 public class PhraseTests
 {
