@@ -35,7 +35,8 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     private double _rotation = -ArrivalTurn, _light, _dive, _focusX = double.NaN, _orbitText = 1, _horizonText;
     private readonly double[] _rowHover = new double[SceneLayout.MaxRows];
     private readonly double[] _buttons = new double[3];
-    private double _gap;
+    private double _gap, _tint;
+    private Rgb _tintColor;
 
     private struct PlanetState
     {
@@ -76,7 +77,7 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     /// <summary>Repart d'une scène noire. Les planètes finissent leur tour en arrivant. À appeler à chaque ouverture.</summary>
     public void Restart()
     {
-        _light = _dive = _horizonText = 0;
+        _light = _dive = _horizonText = _tint = 0;
         _orbitText = 1;
         _focusX = double.NaN;
         Array.Clear(_rows);
@@ -138,7 +139,9 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         if (!horizon) Ramp(ref _horizonText, 0, textOut);
         else if (_dive > TextWaits) Ramp(ref _horizonText, 1, textIn);
 
-        var target = AccentOf(selected);
+        if (session.Tint is { } tint) _tintColor = tint;
+        Ease(ref _tint, session.Tint is null ? 0 : 1, f);
+        var target = session.Tint ?? AccentOf(selected);
         Ease(ref _accent[0], target.R, f);
         Ease(ref _accent[1], target.G, f);
         Ease(ref _accent[2], target.B, f);
@@ -190,7 +193,7 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
             // En pleine plongée, la planète qu'on quitte s'assombrit : le texte arrive par-dessus.
             var leaving = on ? 1 : 1 - .85 * state.Hot * 4 * m * (1 - m);
             _bodies.Add(new(i, (float)Mix(orbit.X, landedX, m), (float)(top + radius), (float)radius, (float)(orbit.Depth - state.Size),
-                (float)state.Hot, (float)(state.Dim * leaving), (float)glow, Rgb.Parse(_planets[i].Color), Rgb.Parse(_planets[i].Glow),
+                (float)state.Hot, (float)(state.Dim * leaving), (float)glow, Tinted(Rgb.Parse(_planets[i].Color), 1, state.Hot), Tinted(Rgb.Parse(_planets[i].Glow), .55f, state.Hot),
                 Math.Cos(angle) > 0, (float)state.Hover, order));
         }
 
@@ -198,6 +201,13 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         _bodies.Add(new(CoreIndex, (float)core.X, (float)core.Y, (float)(core.Radius * (1 - m)), (float)core.Depth, 0, -1, 0,
             default, default, false, 0, m < .25 ? -core.Depth : -98));
         _bodies.Sort(static (a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Index.CompareTo(b.Index));
+    }
+
+    /// <summary>Mêle la couleur tapée à celle de l'horizon, sans toucher aux lunes.</summary>
+    private Rgb Tinted(Rgb own, float strength, double hot)
+    {
+        var part = (float)(_tint * hot);
+        return new(own.R + (_tintColor.R * strength - own.R) * part, own.G + (_tintColor.G * strength - own.G) * part, own.B + (_tintColor.B * strength - own.B) * part);
     }
 
     private static (double X, double Y, double Radius, double Depth) Project(

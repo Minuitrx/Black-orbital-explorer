@@ -15,9 +15,9 @@ public sealed record SceneRow(string Name, string Description, string Color, str
 /// <param name="engine">Recherche et planètes.</param>
 /// <param name="usage">Compteur d'usage.</param>
 /// <param name="contents">Lignes contenues dans une planète, comme l'historique du presse-papiers. Null si elle n'en contient pas.</param>
-/// <param name="network">Adresses du PC, lues seulement quand on tape « ip ».</param>
+/// <param name="machine">Réponses lues sur le PC quand on les demande, comme « ip » ou « pc ». Null pour toute autre saisie.</param>
 public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Func<LauncherCommand, IReadOnlyList<PlanetItem>?>? contents = null,
-    Func<IReadOnlyList<PlanetItem>>? network = null)
+    Func<string, IReadOnlyList<PlanetItem>?>? machine = null)
 {
     public const int MaxRows = 7;
     private bool _visible, _inside;
@@ -44,6 +44,12 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
 
     /// <summary>Ce que la touche Entrée doit faire de <see cref="Answer"/>.</summary>
     public ItemUse AnswerUse => Answer is not null && Calculation is null ? _answers[_answerIndex].Use : ItemUse.Copy;
+
+    /// <summary>Couleur tapée, comme « #ff8a1f » : l'horizon la prend. Null pour garder celle de la planète.</summary>
+    public Rgb? Tint { get; private set; }
+
+    /// <summary>Couleur des boutons. Une couleur trop sombre rendrait leur texte noir illisible.</summary>
+    private string Tone => Tint is { } tint && ColorAnswers.Contrast(tint, new(0, 0, 0)) > 4.5 ? ColorAnswers.Hex(tint) : SelectedPlanet?.Color ?? "#FFFFFF";
 
     /// <summary>
     /// Texte de la ligne choisie à montrer en entier sous la liste, s'il ne tient pas sur sa ligne : une commande, un chemin, un texte copié. Sinon null.
@@ -98,8 +104,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
         var copied = Calculation is null ? InClipboard(query) : null;
         _fromClipboard = copied is not null;
-        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : copied ?? QuickAnswers.For(query);
+        _answers = Calculation is not null ? [] : machine?.Invoke(query) ?? copied ?? QuickAnswers.For(query);
         _answerIndex = 0;
+        Tint = _answers.Count > 0 && !_fromClipboard ? ColorAnswers.Read(query) : null;
         Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
         else if (Query.Trim().Length == 0) Selected = SelectedPlanet;
@@ -251,6 +258,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Results = [];
         _answers = [];
         _fromClipboard = false;
+        Tint = null;
         _answerIndex = 0;
         Calculation = null;
     }
@@ -283,7 +291,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (_answers.Count > 0)
         {
             var top = Math.Max(0, _answerIndex - MaxRows + 1);
-            Rows = _answers.Skip(top).Take(MaxRows).Select(a => new SceneRow(a.Name, a.Description, SelectedPlanet?.Color ?? "#FFFFFF", a.Action, Aside: a.Description)).ToList();
+            Rows = _answers.Skip(top).Take(MaxRows).Select(a => new SceneRow(a.Name, a.Description, Tone, a.Action, Aside: a.Description)).ToList();
             SelectedRow = _answerIndex - top;
             return;
         }

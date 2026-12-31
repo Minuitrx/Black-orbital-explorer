@@ -14,7 +14,7 @@ public sealed record LauncherCommand(
     IReadOnlyList<string>? Details = null)
 {
     public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:", TerminalPrefix = "run:",
-        PathPrefix = "path:", RemotePrefix = "rdp:", AssignPrefix = "set:", VolumePrefix = "vol:", ClosePrefix = "close:", ScenarioPrefix = "scenario:";
+        PathPrefix = "path:", RemotePrefix = "rdp:", AssignPrefix = "set:", VolumePrefix = "vol:", ClosePrefix = "close:", NotePrefix = "note:", ScenarioPrefix = "scenario:";
 
     /// <summary>Suite de <see cref="VolumePrefix"/> qui coupe ou remet le son.</summary>
     public const string Mute = "muet";
@@ -58,6 +58,9 @@ public sealed record LauncherCommand(
     /// <summary>Vrai pour « ferme spotify » : la ligne demande à des fenêtres de se fermer.</summary>
     public bool IsClosing => Id.StartsWith(ClosePrefix, StringComparison.Ordinal);
 
+    /// <summary>Vrai pour « note rappeler Paul ».</summary>
+    public bool IsNote => Id.StartsWith(NotePrefix, StringComparison.Ordinal);
+
     /// <summary>Vrai si l'usage de la commande peut être compté sur le disque : elle ne contient rien de privé et servira encore.</summary>
     public bool IsCounted => !(IsPrivate || IsAssignment || IsVolume);
 
@@ -65,7 +68,7 @@ public sealed record LauncherCommand(
     public bool IsScenario => Id.StartsWith(ScenarioPrefix, StringComparison.Ordinal);
 
     /// <summary>Vrai si la commande contient la saisie ou un titre de fenêtre : ne jamais l'écrire sur le disque.</summary>
-    public bool IsPrivate => IsWeb || IsWindow || IsClosing || IsTerminal || IsPath || IsRemote;
+    public bool IsPrivate => IsWeb || IsWindow || IsClosing || IsNote || IsTerminal || IsPath || IsRemote;
 
     /// <summary>« > ipconfig /all ». Null si la saisie n'est pas une ligne de commande, ou si elle a pu être coupée.</summary>
     public static LauncherCommand? ForTerminal(string query)

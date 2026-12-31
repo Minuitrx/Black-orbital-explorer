@@ -77,7 +77,7 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (typed.Length == 0) return [];
         // La phrase entière compte aussi : un fichier peut s'appeler « Lancer le serveur ».
         var wanted = target is null ? "" : FuzzyMatcher.Normalize(target);
-        var direct = DirectCommands.Machine(target ?? query) is { } machine ? [machine] : DirectCommands.Volume(query);
+        var direct = DirectCommands.Machine(target ?? query) is { } machine ? [machine] : DirectCommands.Note(query) is { } note ? [note] : DirectCommands.Volume(query);
         if (ToClose(query, limit) is { Count: > 0 } closing) return closing;
         var found = Find(typed, wanted, limit, direct, [(_commands, 1), (_apps, 1), (_windows, WindowWeight), (_files, FileWeight)]);
         // Toujours en dernier, et jamais à la place d'un vrai résultat.

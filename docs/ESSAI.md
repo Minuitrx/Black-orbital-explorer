@@ -36,6 +36,10 @@ La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : c
 - [ ] Dans l'explorateur, clic droit sur un dossier, **Copier en tant que chemin**, puis `Ctrl + V` dans le lanceur : il l'ouvre.
 - [ ] Copie un mot de passe depuis ton gestionnaire, puis tape `clip` : il ne doit pas y être.
 - [ ] `clean` : la mesure se remplit peu à peu, sans ralentir le PC.
+- [ ] `volume 30` puis `muet` : le son suit. `muet` une seconde fois le rétablit.
+- [ ] `pc` : la carte graphique et son pilote sont les bons.
+- [ ] `note essai`, puis `notes` : la ligne est dans le fichier.
+- [ ] `#19c8ff` : l'horizon devient bleu.
 - [ ] `erreur 5` : le message est en français.
 - [ ] Clic droit sur l'icône, **Démarrer avec Windows**, puis redémarre. Rien ne s'affiche, et `Alt + Espace` marche.
 
