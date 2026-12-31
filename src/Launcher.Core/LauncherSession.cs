@@ -387,10 +387,19 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Rows = Results.Skip(above).Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.Verb,
-                Aside: r.Command.IsFile || r.Command.IsWindow || r.Command.IsPath && Results.Count > 1 ? r.Command.Description : r.Command.Aside,
+                Aside: r.Command.IsFile || r.Command.IsWindow || r.Command.IsPath && Results.Count > 1 ? r.Command.Description : r.Command.Aside.Length > 0 ? r.Command.Aside : HiddenName(r.Command),
                 Match: r.Command is { IsPrivate: true, IsWindow: false } ? default : Match(r.Command.Name)))
             .ToList();
         SelectedRow = chosen < 0 ? -1 : chosen - above;
+    }
+
+    /// <summary>L'autre nom qui a fait trouver cette ligne, comme « mode sombre » pour « Couleurs de Windows ». Vide si le nom affiché suffit.</summary>
+    private string HiddenName(LauncherCommand command)
+    {
+        const int shortest = 3; // comme dans le classement : plus court, un autre nom ne compte pas
+        var typed = FuzzyMatcher.Normalize(engine.WantedIn(Meaning) ?? Meaning);
+        return typed.Length < shortest || Match(command.Name).Length > 0 || command.Key.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? ""
+            : command.Aliases.FirstOrDefault(a => FuzzyMatcher.Normalize(a).StartsWith(typed, StringComparison.Ordinal)) ?? "";
     }
 
     /// <summary>Lettres à mettre en valeur dans un nom. Pour « lance spotify », ce sont celles de « spotify ».</summary>
