@@ -16,6 +16,8 @@ public static partial class QuickAnswers
     [
         Example("dev", "Une planète, par son raccourci ou son nom"),
         Example("bloc", "Une appli, un fichier ou une fenêtre. « lance bloc » marche aussi"),
+        Example("ferme bloc", "Ferme une fenêtre ouverte, par son titre ou son appli"),
+        Example("volume 30", "Le volume, avec « volume +10 » et « muet »"),
         Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
         Example("clean", "Ce qui remplit le disque"),
         Example("150+20%", "Un calcul"),

@@ -794,6 +794,12 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case CommandAction.SwitchTo other:
                 _runner.SwitchTo(other.Window);
                 break;
+            case CommandAction.CloseWindows close:
+                _runner.CloseWindows(close.Windows);
+                break;
+            case CommandAction.Volume volume:
+                _runner.Volume(volume.Percent, volume.Relative);
+                break;
             case CommandAction.Browse web:
                 _runner.Browse(web.Address);
                 break;
