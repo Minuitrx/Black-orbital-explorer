@@ -38,6 +38,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private readonly TrayIcon _tray;
     private readonly ActionRunner _runner;
     private readonly QueryEditor _editor = new();
+    private readonly QueryHistory _typed = new();
     private readonly FolderView _folderView = new(FolderView.ReadLocal, TimeProvider.System);
     private readonly GameWatcher _games;
     private readonly TextPainter _text = new();
@@ -281,6 +282,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _engine.SetWindows(SearchList.Empty);
         _windowsKnown = _control = _shift = _alt = false;
         _session.Hide();
+        _typed.Add(_editor.Text);
         _editor.Clear();
         if (_renderer is not { } renderer) return;
         _renderer = null;
@@ -337,6 +339,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     public void PressEscape()
     {
         _session.Escape();
+        _typed.Add(_editor.Text);
         _editor.Clear();
         if (_session.Mode == SceneMode.Hidden) Close();
         else StartMotion();
@@ -771,6 +774,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     /// <param name="shift">Avec Ctrl : lance une appli en administrateur.</param>
     private void Launch(bool control = false, bool shift = false)
     {
+        _typed.Add(_editor.Text);
         if (_session.Answer is { } answer)
         {
             if (_session.AnswerUse == ItemUse.Try)
@@ -1077,6 +1081,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 break;
             case VIRTUAL_KEY.VK_TAB:
                 Explore();
+                break;
+            case VIRTUAL_KEY.VK_UP or VIRTUAL_KEY.VK_DOWN when Numbered:
+                if ((key == VIRTUAL_KEY.VK_UP ? _typed.Previous(_editor.Text) : _typed.Next()) is { } earlier) Type(earlier);
                 break;
             case VIRTUAL_KEY.VK_DOWN:
             case VIRTUAL_KEY.VK_RIGHT when !typing:

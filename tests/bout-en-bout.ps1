@@ -237,6 +237,14 @@ try {
     Valider 'clip'
     Appuyer 0x11, 0x32
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'premier' } 3) 'Ctrl + 2 valide la deuxième ligne'
+    Set-Clipboard 'autre chose'; Start-Sleep -Milliseconds 300
+    Valider '12*3'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '36' } 3) 'Un calcul se copie'
+    Set-Clipboard 'autre chose'; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x26
+    Appuyer $entree
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq '36' } 3) 'Ctrl + flèche haut rappelle la saisie précédente'
     # AltGr est un Ctrl et un Alt : avec un chiffre, il écrit un caractère et ne valide rien.
     OuvrirScene | Out-Null
     Saisir '10.20.30.40/22'

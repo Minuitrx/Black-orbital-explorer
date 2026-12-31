@@ -47,6 +47,10 @@ La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : c
 - [ ] `installe vlc` ouvre un terminal avec winget (jamais lancé pour de vrai en CI).
 - [ ] `mode sombre`, `captures` et `corbeille` ouvrent la bonne page ou le bon dossier.
 - [ ] Copie un lien, puis tape `qr` : ton téléphone le lit à l'écran.
+- [ ] `C:\` puis `Tab` jusqu'à un de tes projets. Écris `build = ` devant : la planète Build le compile. `Entrée` sur une erreur ouvre le fichier.
+- [ ] Lance une longue compilation et ferme la scène : Windows t'avertit à la fin. Clique sur l'avis, il ouvre le résultat.
+- [ ] `Ctrl + ↑` dans la scène vide : ta dernière saisie revient.
+- [ ] `débloquer un compte ad`, `c'est quoi un vlan`, `ecran bleu 0x7e` : relis ces réponses avec ton œil de TSSR, et note ce qui est faux.
 - [ ] `erreur 5` : le message est en français.
 - [ ] Clic droit sur l'icône, **Démarrer avec Windows**, puis redémarre. Rien ne s'affiche, et `Alt + Espace` marche.
 
