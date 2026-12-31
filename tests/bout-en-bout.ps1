@@ -334,6 +334,18 @@ try {
     Verifier (Attendre { (Compter 'Action terminée : zyglonote') -eq 1 }) "Après AltGr, Entrée ouvre le fichier et pas son dossier"
     Verifier (FermerBlocNotes 'zyglonote') 'Le fichier est bien affiché'
 
+    # Un fichier arrivé après la dernière lecture : « recents » relit la liste, puis se complète tout seul.
+    Set-Content (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'zyglotardif.txt') 'essai' -Encoding utf8
+    Start-Sleep -Seconds 16
+    $lectures = Compter 'Fichiers personnels lus'
+    OuvrirScene | Out-Null
+    Saisir 'recents zyglotard'
+    Verifier (Attendre { (Compter 'Fichiers personnels lus') -gt $lectures } 20) '« recents » relit les fichiers'
+    Start-Sleep -Milliseconds 300
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Action terminée : zyglotardif') -eq 1 }) 'Le fichier qui vient d''arriver s''ouvre depuis « recents »'
+    Verifier (FermerBlocNotes 'zyglotardif') 'Le bon fichier est affiché'
+
     Valider 'journal'
     Verifier (FermerBlocNotes 'journal') 'Taper « journal » ouvre le journal du lanceur'
 

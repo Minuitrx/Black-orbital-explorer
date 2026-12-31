@@ -16,7 +16,7 @@ public class CatalogTests
         var catalog = new CommandCatalog([]);
         Assert.Equal(SystemCommands.All.Count, catalog.Extras.Count);
         Assert.Distinct(catalog.Extras.Concat(catalog.Planets).Select(c => c.Key));
-        Assert.All(catalog.Extras, c => Assert.True(c.IsLeaf && catalog.ActionOf(c) is CommandAction.Open or CommandAction.Power or CommandAction.Edit));
+        Assert.All(catalog.Extras, c => Assert.True(c.IsLeaf && catalog.ActionOf(c) is CommandAction.Open or CommandAction.Power or CommandAction.Edit or CommandAction.Terminal));
         var search = new SearchEngine(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras);
         Assert.Equal("Éteindre", search.Search("eteindre")[0].Command.Name);
         Assert.Equal("Redémarrer", search.Search("reboot")[0].Command.Name);
@@ -705,6 +705,33 @@ public sealed class FileIndexTests : IDisposable
         Assert.All(files, f => Assert.True(f.IsFile && f.IsLeaf));
         Assert.Equal(Path.Combine(Path.GetFileName(_root), "Projet"), files.Single(f => f.Name == "plan.docx").Description);
         Assert.Equal(new CommandAction.Open(Path.Combine(_root, "CV 2026.pdf")), new CommandCatalog([]).ActionOf(files.Single(f => f.Name.StartsWith("CV"))));
+    }
+
+    [Fact]
+    public void Retient_les_derniers_fichiers_modifies()
+    {
+        var start = new DateTime(2099, 1, 1, 8, 0, 0, DateTimeKind.Utc);
+        for (var i = 0; i < 230; i++)
+        {
+            Put($"Dossier/fichier {i:000}.{(i % 2 == 0 ? "pdf" : "txt")}");
+            File.SetLastWriteTimeUtc(Path.Combine(_root, $"Dossier/fichier {i:000}.{(i % 2 == 0 ? "pdf" : "txt")}"), start.AddMinutes(i));
+        }
+        var recent = new List<LauncherCommand>();
+        FileIndex.Read([_root], default, recent);
+        Assert.Equal(200, recent.Count);
+        Assert.Equal(["fichier 229.txt", "fichier 228.pdf", "fichier 227.txt"], recent.Take(3).Select(f => f.Name));
+        Assert.Equal("fichier 030.pdf", recent[^1].Name);
+        Assert.DoesNotContain(recent, f => f.Name == "Dossier");
+        Assert.Matches(@"^\d\d/\d\d \d\d:\d\d · .*Dossier$", recent[0].Description);
+
+        var engine = new SearchEngine(new CommandCatalog([]).Planets, new UsageTracker(new FakeClock()));
+        engine.SetRecent(SearchList.From(recent));
+        Assert.Equal(recent.Take(7), engine.Search("récents").Select(r => r.Command));
+        Assert.All(engine.Search("recents pdf"), r => Assert.EndsWith(".pdf", r.Command.Name));
+        Assert.Equal("fichier 100.pdf", engine.Search("recents 100")[0].Command.Name);
+        Assert.Empty(engine.Search("recents zorglub"));
+        Assert.True(SearchEngine.AsksRecent("Récents pdf"));
+        Assert.False(SearchEngine.AsksRecent("recentrer"));
     }
 
     [Fact]

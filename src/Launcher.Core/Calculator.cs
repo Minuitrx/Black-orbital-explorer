@@ -3,14 +3,16 @@ using System.Globalization;
 namespace BlackOrbital.Core;
 
 /// <summary>Calcule + - * / ^ mod, les pourcentages, les parenthèses, racine, log, ln, abs, arrondi et pi. Aucun code n'est évalué : la saisie est lue caractère par caractère.</summary>
-public static class Calculator
+public static partial class Calculator
 {
     private const int MaxLength = 128;
 
     public static bool TryEvaluate(string input, out decimal value)
     {
         value = 0;
-        if (input.Length > MaxLength) return false;
+        if (input.Length > MaxLength || HexText().IsMatch(input)) return false;
+        // Entourés d'espaces, les deux-points divisent. Collés, « 10:30 » est une heure.
+        input = input.Replace(" : ", "/", StringComparison.Ordinal);
         var text = string.Concat(input.Where(c => !char.IsWhiteSpace(c)))
             .Replace(',', '.').Replace('x', '*').Replace('X', '*').Replace('×', '*').Replace('÷', '/').Replace("%de", "%*", StringComparison.OrdinalIgnoreCase)
             .Replace("²", "^2").Replace("³", "^3").Replace("√", "racine").Replace("π", "pi").ToLowerInvariant();
@@ -29,6 +31,10 @@ public static class Calculator
             return false;
         }
     }
+
+    // « 0x80070005 » est un code d'erreur, pas zéro fois quatre-vingts millions. « 0 x 8 » et « 10x8 » restent des produits.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![\d.,])0[xX][0-9]", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex HexText();
 
     public static string Format(decimal value) =>
         Math.Round(value, 6).ToString("#,0.######", CultureInfo.GetCultureInfo("fr-FR"));

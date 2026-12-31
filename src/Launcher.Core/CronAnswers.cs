@@ -37,7 +37,7 @@ public static partial class CronAnswers
 
         var rows = new List<PlanetItem> { new(Describe(minutes, hours, monthDays, months, weekDays), $"cron · {string.Join(' ', parts)}", "Copier", string.Join(' ', parts)) };
         foreach (var next in Next(minutes, hours, monthDays, months, weekDays, now))
-            rows.Add(new(next.ToString("dddd d MMMM yyyy à HH:mm", French), rows.Count == 1 ? "Prochaine exécution" : "Puis", "Copier", next.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
+            rows.Add(new(QuickAnswers.Ordinal(next.ToString("dddd d MMMM yyyy à HH:mm", French)), rows.Count == 1 ? "Prochaine exécution" : "Puis", "Copier", next.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)));
         if (rows.Count == 1) rows[0] = rows[0] with { Description = "Cette date n'arrive jamais" };
         return rows;
     }

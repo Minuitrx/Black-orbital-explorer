@@ -17,7 +17,8 @@ public class RandomInputTests
         "#", "ff8a1f", "rgb(", "hsl ", "255, ", "360 ", "note ", "notes", "volume ", "muet", "ferme ", "lance ", "ouvre l'", "bloc", "meta = ", "meta + ", "sign = ", "sign + ", "heure ",
         "tokyo", "new york", "km", " en miles", "°c", " en f", "min", "pc", "texte", "qr ", "qr wifi ", "hash ", "C:\\a b.iso", "\\\\srv\\x", "yt ", "gh ", "event ", "4625", "verrouillé", "sid ",
         "S-1-5-", "21-1-2-3-", "500", "4294967295", "99999999999", "administrateurs", "cron ", "* ", "*/5 ", "*/0 ", "0 3 * * 1", "1-5", "jan", "mon", "@daily", "::", ":", "fe80", "2001:db8::1", "/64",
-        "/128", "/129", "00:1a:2b:3c:4d:5e", "mac ", "racine(", "sqrt", "log(", "ln", "abs", " mod ", "pi", "²", "rdp srv01", "ssh a@b", ":22", "“", "”", "»"
+        "/128", "/129", "00:1a:2b:3c:4d:5e", "mac ", "racine(", "sqrt", "log(", "ln", "abs", " mod ", "pi", "²", "rdp srv01", "ssh a@b", "8h45", " à ", "h", "ht", "ttc", "€", "semaine ", "jours avant ", "jours depuis ", "noel", "du ", " au ", "feries ", "moyenne ", "somme ", "ascii ", "installe ",
+        "ipconfig ", "get-", "net ", "user ", "dns ", "recents ", " : ", ";", ":22", "“", "”", "»"
     ];
 
     private static string Query(Random random) => string.Concat(Enumerable.Range(0, random.Next(1, 8)).Select(_ => s_pieces[random.Next(s_pieces.Length)]));

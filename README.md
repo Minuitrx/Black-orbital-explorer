@@ -54,6 +54,9 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent. `lance spotify` ou `ouvre la calculatrice` marchent comme le nom seul.
 - **`?`** : la liste de tout ce qui marche, avec un exemple à essayer. `? réseau` ne garde que ce qui en parle.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
+- **`recents`** : tes derniers fichiers modifiés ou téléchargés. `recents pdf` les filtre par nom, dossier ou type.
+- **`eventvwr`**, **`ncpa`**, **`mode sombre`**, **`corbeille`** : un outil, un réglage ou un dossier de Windows se trouve aussi par son nom courant.
+- **`installe vlc`** : lance `winget install vlc` dans un terminal, ou cherche le nom exact.
 - **`ferme spotify`** : demande à ses fenêtres de se fermer, comme un clic sur la croix. Cherche dans les titres et les noms d'applis, jamais dans un jeu.
 - **`volume 30`**, **`volume +10`** ou **`muet`** : le volume général de Windows.
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
@@ -83,6 +86,10 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`texte`** : le dernier texte copié en JSON lisible, majuscules, minuscules, sans accents, sur une ligne, trié ou sans doublon.
 - **`qr https://…`** : un QR code à l'écran, à viser avec ton téléphone. `qr` seul prend le dernier texte copié. `qr wifi NomDuRéseau motdepasse` partage un Wi-Fi. Tout est dessiné ici, rien n'est envoyé.
 - **`hash C:\iso\windows.iso`** : l'empreinte SHA-256 d'un fichier, dans un terminal.
+- **`8h45 à 12h30 et 13h30 à 17h`** ou **`14h30 + 2h15`** : des heures comptées, en minutes et en heures décimales.
+- **`jours avant noel`**, **`du 4/1/2027 au 29/1/2027`**, **`semaine 12`**, **`feries`** : des jours comptés, avec les jours ouvrés de France.
+- **`100 ht`**, **`120 ttc`**, **`moyenne 12 15 18`**, **`ascii é`** : les petits calculs du travail.
+- **`ipconfig /all`**, **`gpresult /r`**, **`Get-Service`** : un outil de Windows reconnu à son nom part dans un terminal, sans taper `>`.
 - **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
 - **Un emplacement**, comme `C:\Windows\Temp`, `\\srv01\partage`, `%appdata%`, `~\Downloads` ou `shell:startup` : comme la fenêtre Exécuter de Windows. Les guillemets de « Copier en tant que chemin » sont acceptés. Rien n'est cherché sur le réseau avant `Entrée`.
 - **Une machine** : `rdp srv01` ouvre le Bureau à distance. `ssh root@10.0.0.5`, `ping srv01`, `tracert`, `nslookup` et `tnc srv01 3389` (test d'un port) s'ouvrent dans un terminal.

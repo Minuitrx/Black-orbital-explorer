@@ -16,6 +16,7 @@ public static partial class QuickAnswers
     [
         Example("dev", "Une planète, par son raccourci ou son nom"),
         Example("bloc", "Une appli, un fichier ou une fenêtre. « lance bloc » marche aussi"),
+        Example("recents", "Tes derniers fichiers modifiés ou téléchargés. « recents pdf » les filtre"),
         Example("ferme bloc", "Ferme une fenêtre ouverte, par son titre ou son appli"),
         Example("volume 30", "Le volume, avec « volume +10 » et « muet »"),
         Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
@@ -31,6 +32,10 @@ public static partial class QuickAnswers
         Example("sid administrateurs", "Un identifiant de sécurité, dans les deux sens"),
         Example("cron 0 3 * * 1", "Une planification Linux en clair, avec les prochaines dates"),
         Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
+        Example("jours avant noel", "Des jours comptés, ouvrés aussi. « du 4/1/2027 au 29/1/2027 », « feries », « semaine 12 »"),
+        Example("8h45 à 12h30", "Des heures comptées : « 14h30 + 2h15 », plusieurs plages avec « et »"),
+        Example("100 ht", "La TVA, dans les deux sens avec « 120 ttc »"),
+        Example("moyenne 12 15 18", "Une moyenne ou une somme"),
         Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
         Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
         Example("base64 bonjour", "Du texte encodé ou décodé, avec « sha256 » et « url »"),
@@ -42,7 +47,9 @@ public static partial class QuickAnswers
         Example("note rappeler Paul", "Une ligne ajoutée à tes notes. « notes » les ouvre"),
         Example("pc", "Ce PC : processeur, mémoire, version de Windows"),
         Example("> ipconfig /all", "Une commande, dans un terminal"),
-        Example("rdp srv01", "Une machine, avec « ssh », « ping », « tnc srv01 3389 »…"),
+        Example("ipconfig /all", "Un outil de Windows se lance sans le signe >, comme « gpresult /r » ou « Get-Service »"),
+        Example("installe vlc", "Une appli à installer, avec winget"),
+        Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),
         Example("%temp%", "Un emplacement, comme « C:\\Windows » ou « \\\\srv01\\partage »"),
         Example("meta = ", "Ce qu'une planète ouvre. « meta + » ajoute une étape"),
         Example("sign = \"Cordialement\"", "Un texte tout prêt. « sign = clip » prend le dernier texte copié"),
@@ -61,7 +68,8 @@ public static partial class QuickAnswers
         if (HelpText().Match(query) is { Success: true } help) return Help(help.Groups["what"].Value);
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
-            : Subnet(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
+            : Subnet(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? Calendar(query, DateOnly.FromDateTime(DateTime.Now)) ?? Hours(query)
+                ?? Tax(query) ?? Series(query) ?? Character(query) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }
 
@@ -196,6 +204,6 @@ public static partial class QuickAnswers
     [GeneratedRegex(@"^(?<n>\d+([.,]\d+)?)\s*(?<from>[a-z]+)(\s+(en|vers|to)\s+(?<to>[a-z]+))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SizeText();
 
-    [GeneratedRegex(@"^(0x(?<hex>[0-9a-f]{1,16})|0b(?<bin>[01]{1,64})|(?<dec>\d{1,20})\s*(en\s+)?(hex|hexa|bin|binaire))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(0x(?<hex>[0-9a-f]{1,16})|0b(?<bin>[01]{1,64})|(?<dec>\d{1,20})\s*(en\s+)?(hex|hexa|bin|binaire)|(hex|hexa|bin|binaire)\s+(?<dec>\d{1,20}))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Base();
 }
