@@ -694,3 +694,134 @@ public class AdminToolsTests
         Assert.Equal("Cette date n'arrive jamais", never.Description);
     }
 }
+
+public class ShortcutsAndTextsTests
+{
+    private static SearchEngine Engine(CommandCatalog catalog, WebSearch? web = null, string? copied = null) =>
+        new(catalog.Planets, new UsageTracker(new FakeClock()), catalog.Extras, web, () => copied);
+
+    [Theory]
+    [InlineData("yt lofi & chill", "https://www.youtube.com/results?search_query=lofi%20%26%20chill", "Chercher « lofi & chill » sur YouTube")]
+    [InlineData("GH black orbital", "https://github.com/search?type=repositories&q=black%20orbital", "Chercher « black orbital » sur GitHub")]
+    [InlineData("wiki trou noir", "https://fr.wikipedia.org/w/index.php?search=trou%20noir", "Chercher « trou noir » sur Wikipédia")]
+    public void Un_site_se_cherche_directement(string query, string address, string name)
+    {
+        var catalog = new CommandCatalog([]);
+        var row = Engine(catalog, new(WebSearch.DefaultTemplate)).Search(query)[0].Command;
+        Assert.Equal((name, new CommandAction.Browse(address)), (row.Name, catalog.ActionOf(row)));
+        Assert.True(row.IsPrivate);
+    }
+
+    [Theory]
+    [InlineData("yt")]
+    [InlineData("yt ")]
+    [InlineData("ytlofi")]
+    [InlineData("zorg lofi")]
+    public void Sans_site_connu_rien_de_special(string query) => Assert.Null(new WebSearch(WebSearch.DefaultTemplate).OnSite(query));
+
+    [Fact]
+    public void Tous_les_sites_d_origine_sont_valides() => Assert.All(WebSearch.DefaultSites, s => Assert.True(WebSearch.IsValid(s.Template)));
+
+    [Fact]
+    public void Les_reglages_completent_les_sites()
+    {
+        var settings = LauncherSettings.Parse("""{ "sites": { "mdn": "https://developer.mozilla.org/fr/search?q={0}", "so": "", "YT": "https://yt.example/?q={0}" } }""");
+        Assert.Null(settings.Warning);
+        var web = new WebSearch(settings.Search, settings.Sites);
+        Assert.Equal("Chercher « flex » sur developer.mozilla.org", web.OnSite("mdn flex")!.Name);
+        Assert.Null(web.OnSite("so flex"));
+        Assert.Equal("web:https://yt.example/?q=flex", web.OnSite("yt flex")!.Id);
+        Assert.NotNull(web.OnSite("gh flex"));
+        Assert.Null(new WebSearch("", settings.Sites).OnSite("gh flex")); // recherche web désactivée
+
+        var wrong = LauncherSettings.Parse("""{ "sites": { "a": "http://a.fr/{0}", "b": "https://b.fr/{0}" } }""");
+        Assert.Contains("« a »", wrong.Warning);
+        Assert.NotNull(new WebSearch(wrong.Search, wrong.Sites).OnSite("b x"));
+        Assert.Equal(settings.Sites, settings.Update("""{ "sites": { "a": "nul" } }""").Sites);
+        Assert.Null(LauncherSettings.Parse(LauncherSettings.DefaultJson).Warning);
+    }
+
+    [Fact]
+    public void Un_texte_tout_pret_s_enregistre_puis_se_copie()
+    {
+        var catalog = new CommandCatalog([]);
+        var row = Engine(catalog).Search("sign = \"Cordialement, l'équipe\"")[0].Command;
+        Assert.Equal(("Cordialement, l'équipe", "Associer", "« sign » copiera ce texte"), (row.Name, row.Verb, row.Description));
+        var change = Assert.IsType<CommandAction.Assign>(catalog.ActionOf(row));
+        Assert.Equal(new("sign", "Cordialement, l'équipe", "Cordialement, l'équipe", false, true), change);
+
+        var json = Assignment.Write("[]", change)!;
+        var loaded = ScenarioFile.Parse(json);
+        Assert.Empty(loaded.Errors);
+        catalog = new(loaded.Scenarios);
+        var command = Engine(catalog).Search("sign")[0].Command;
+        Assert.Equal(("Copier", "Copie Cordialement, l'équipe"), (command.Verb, command.Description));
+        Assert.Equal("Cordialement, l'équipe", catalog.TextOf(command));
+
+        // « + » ajoute une ligne.
+        var more = Assert.IsType<CommandAction.Assign>(catalog.ActionOf(Engine(catalog).Search("sign + « 01 02 »")[0].Command));
+        var scenario = Assert.Single(ScenarioFile.Parse(Assignment.Write(json, more)!).Scenarios);
+        Assert.Equal("Cordialement, l'équipe\r\n01 02", scenario.TextToCopy);
+        Assert.True(scenario.IsText);
+    }
+
+    [Fact]
+    public void Le_dernier_texte_copie_devient_un_texte_tout_pret()
+    {
+        var catalog = new CommandCatalog([]);
+        var text = "Bonjour,\r\n\r\nTon ticket est \"clos\".";
+        var change = Assert.IsType<CommandAction.Assign>(catalog.ActionOf(Engine(catalog, copied: text).Search("clos = clip")[0].Command));
+        Assert.Equal((text, true), (change.Target, change.IsText));
+        Assert.Equal(text, Assert.Single(ScenarioFile.Parse(Assignment.Write("[]", change)!).Scenarios).TextToCopy);
+        Assert.Empty(Engine(catalog).Search("clos = clip"));
+    }
+
+    [Fact]
+    public void Un_scenario_peut_copier_et_ouvrir()
+    {
+        var loaded = ScenarioFile.Parse("""[{ "key": "mail", "name": "Mail", "color": "#19FF8C", "glow": "#19FF8C", "steps": [ { "action": "copy", "text": "a" }, { "action": "open", "target": "https://mail.example" } ] }, { "key": "vide", "name": "Vide", "color": "#19FF8C", "glow": "#19FF8C", "steps": [ { "action": "copy", "text": "" } ] }]""");
+        Assert.Contains("« text » est vide", Assert.Single(loaded.Errors));
+        var scenario = Assert.Single(loaded.Scenarios);
+        Assert.Equal(("a", false), (scenario.TextToCopy, scenario.IsText));
+        Assert.Equal(["Copier a", "Ouvrir https://mail.example"], new CommandCatalog(loaded.Scenarios).Extras.First(c => c.Key == "mail").Details!);
+    }
+
+    [Theory]
+    [InlineData("hash C:\\iso\\win 11.iso", "(Get-FileHash -LiteralPath 'C:\\iso\\win 11.iso').Hash", "win 11.iso")]
+    [InlineData("hash \"C:\\l'été.zip\"", "(Get-FileHash -LiteralPath 'C:\\l''été.zip').Hash", "l'été.zip")]
+    [InlineData("hash C:\\a’;calc’.zip", "(Get-FileHash -LiteralPath 'C:\\a’’;calc’’.zip').Hash", "a’;calc’.zip")]
+    [InlineData("hash %temp%\\a.zip", "(Get-FileHash -LiteralPath ([Environment]::ExpandEnvironmentVariables('%temp%\\a.zip'))).Hash", "a.zip")]
+    public void L_empreinte_d_un_fichier_passe_par_PowerShell(string query, string line, string file)
+    {
+        var command = DirectCommands.Hash(query)!;
+        Assert.Equal((LauncherCommand.TerminalPrefix + line, $"Empreinte SHA-256 de {file}"), (command.Id, command.Name));
+    }
+
+    [Theory]
+    [InlineData("hash")]
+    [InlineData("hash bonjour")]
+    [InlineData("hash shell:startup")]
+    public void Une_empreinte_demande_un_chemin(string query) => Assert.Null(DirectCommands.Hash(query));
+
+    [Fact]
+    public void Le_texte_copie_se_transforme()
+    {
+        var rows = TextTools.For("Zoé\r\nabricot\r\n\r\nÉcran\r\nabricot").ToDictionary(r => r.Description, r => r.Value);
+        Assert.Equal("ZOÉ\r\nABRICOT\r\n\r\nÉCRAN\r\nABRICOT", rows["Majuscules"]);
+        Assert.Equal("Zoe\r\nabricot\r\n\r\nEcran\r\nabricot", rows["Sans accents"]);
+        Assert.Equal("Zoé abricot Écran abricot", rows["Sur une seule ligne"]);
+        Assert.Equal("abricot\r\nabricot\r\nÉcran\r\nZoé", rows["Lignes triées"]);
+        Assert.Equal("Zoé\r\nabricot\r\nÉcran", rows["Sans ligne vide ni doublon"]);
+        Assert.Equal("Zoé, abricot, Écran, abricot", rows["Lignes séparées par des virgules"]);
+        Assert.Equal("26 caractères, 4 mots, 5 lignes", rows["Longueur du texte copié"].Replace('\u202f', ' '));
+        Assert.False(rows.ContainsKey("JSON lisible"));
+    }
+
+    [Fact]
+    public void Un_JSON_copie_devient_lisible()
+    {
+        Assert.Equal("{\r\n  \"é\": [\r\n    1,\r\n    2\r\n  ]\r\n}", TextTools.For("{\"é\":[1,2]}")[0].Value);
+        Assert.All(["{pas du json", "{", "[", "{}"], t => Assert.NotEmpty(TextTools.For(t)));
+        Assert.Equal("1 caractère, 1 mot, 1 ligne", TextTools.For("1").Single().Name);
+    }
+}

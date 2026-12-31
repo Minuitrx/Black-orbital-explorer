@@ -45,8 +45,12 @@ public static partial class QuickAnswers
         Example("rdp srv01", "Une machine, avec « ssh », « ping », « tnc srv01 3389 »…"),
         Example("%temp%", "Un emplacement, comme « C:\\Windows » ou « \\\\srv01\\partage »"),
         Example("meta = ", "Ce qu'une planète ouvre. « meta + » ajoute une étape"),
+        Example("sign = \"Cordialement\"", "Un texte tout prêt. « sign = clip » prend le dernier texte copié"),
         Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »"),
         Example("verrouiller", "Une action ou un réglage de Windows"),
+        Example("texte", "Le dernier texte copié : majuscules, tri, JSON lisible…"),
+        Example("hash C:\\Windows\\notepad.exe", "L'empreinte SHA-256 d'un fichier"),
+        Example("yt lofi", "Un site : yt, gh, wiki, maps, trad, learn, so"),
         Example("github.com", "Une adresse, ou une recherche web")
     ];
 

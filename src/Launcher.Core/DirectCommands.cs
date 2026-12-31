@@ -45,6 +45,21 @@ public static partial class DirectCommands
         static bool IsPort(string text) => int.Parse(text, CultureInfo.InvariantCulture) is > 0 and <= 65535;
     }
 
+    /// <summary>« hash C:\iso\win.iso » : l'empreinte SHA-256 d'un fichier, à comparer à celle du site. Null si la saisie n'en est pas un.</summary>
+    public static LauncherCommand? Hash(string query)
+    {
+        const string word = "hash ";
+        query = query.TrimStart();
+        if (QueryEditor.IsFull(query) || !query.StartsWith(word, StringComparison.OrdinalIgnoreCase) || Path(query[word.Length..]) is not { } file) return null;
+        var path = file.Id[LauncherCommand.PathPrefix.Length..];
+        if (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) return null;
+        // Entre apostrophes, PowerShell ne lit rien d'autre que le chemin. Une variable de Windows, elle, doit être remplacée avant.
+        var literal = $"'{path.Replace("'", "''").Replace("’", "’’")}'";
+        if (path.Contains('%')) literal = $"([Environment]::ExpandEnvironmentVariables({literal}))";
+        var line = $"(Get-FileHash -LiteralPath {literal}).Hash";
+        return new(LauncherCommand.TerminalPrefix + line, "", $"Empreinte SHA-256 de {path[(path.LastIndexOf('\\') + 1)..]}", InTerminal) { Verb = "Calculer" };
+    }
+
     /// <summary>« note rappeler Paul » : une ligne à ajouter aux notes. Null sans texte, ou s'il a pu être coupé.</summary>
     public static LauncherCommand? Note(string query)
     {

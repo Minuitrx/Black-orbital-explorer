@@ -52,7 +52,8 @@ public abstract record CommandAction
     /// <summary>Règle ce qu'une planète ouvre, dans le fichier de scénarios.</summary>
     /// <param name="Name">Nom de ce qu'elle ouvrira.</param>
     /// <param name="Add">Vrai pour ajouter une étape, faux pour remplacer les étapes actuelles.</param>
-    public sealed record Assign(string Key, string Name, string Target, bool Add) : CommandAction;
+    /// <param name="IsText">Vrai si <paramref name="Target"/> est un texte à copier, faux si c'est une chose à ouvrir.</param>
+    public sealed record Assign(string Key, string Name, string Target, bool Add, bool IsText = false) : CommandAction;
 
     /// <summary>La planète attend encore ses étapes dans le fichier de scénarios.</summary>
     public sealed record NotConfigured : CommandAction;
@@ -123,7 +124,9 @@ public sealed class CommandCatalog
         {
             var (sign, rest) = (command.Id[LauncherCommand.AssignPrefix.Length], command.Id[(LauncherCommand.AssignPrefix.Length + 1)..]);
             var colon = rest.IndexOf(':');
-            return new CommandAction.Assign(rest[..colon], command.Name, rest[(colon + 1)..], sign == '+');
+            var target = rest[(colon + 1)..];
+            return target.StartsWith(Assignment.TextMark) ? new CommandAction.Assign(rest[..colon], command.Name, target[1..], sign == '+', true)
+                : new CommandAction.Assign(rest[..colon], command.Name, target, sign == '+');
         }
         if (command.IsNote) return new CommandAction.Note(command.Id[LauncherCommand.NotePrefix.Length..]);
         if (command.IsVolume)
@@ -152,6 +155,7 @@ public sealed class CommandCatalog
         CommandAction.Terminal terminal => terminal.Line,
         CommandAction.Browse web => web.Address,
         CommandAction.RemoteDesktop remote => remote.Host,
+        CommandAction.RunScenario run => run.Scenario.TextToCopy,
         CommandAction.SwitchTo => command.Name,
         _ => null
     };
@@ -167,6 +171,7 @@ public sealed class CommandCatalog
     {
         OpenStep open => $"Ouvrir {ShortName(open.Target)}",
         CloseStep close => $"Fermer {close.Process}",
+        CopyStep copy => $"Copier {ClipboardHistory.Preview(copy.Text)}",
         ScriptStep { Confirm: true } script => $"Lancer {script.Path}, après confirmation",
         ScriptStep script => $"Lancer {script.Path}",
         _ => ""

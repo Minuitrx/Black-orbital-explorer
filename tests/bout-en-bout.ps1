@@ -416,6 +416,14 @@ try {
     Verifier (Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero }) 'Remplacer des étapes demande confirmation'
     Appuyer $entree
     Verifier (Attendre { (Compter 'Essai : gardé tel quel') -eq 1 }) 'Entrée garde les étapes par défaut'
+    Set-Clipboard 'clos = "Ticket clos. Bonne journee"'; Start-Sleep -Milliseconds 300
+    OuvrirScene | Out-Null
+    Appuyer 0x11, 0x56
+    Appuyer $entree
+    Verifier (Attendre { (Compter 'Scénario enregistré : clos') -eq 1 } 5) 'Un texte entre guillemets devient un texte tout prêt'
+    Appuyer $echap; Appuyer $echap
+    Valider 'clos'
+    Verifier (Attendre { (Get-Clipboard -Raw) -eq 'Ticket clos. Bonne journee' } 3) "Son raccourci le copie : $(Get-Clipboard -Raw)"
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
 
     Valider 'val'

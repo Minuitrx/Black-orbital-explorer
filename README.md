@@ -77,6 +77,10 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **Une couleur**, comme `#ff8a1f`, `rgb(255, 138, 31)` ou `hsl 29 100 56` : l'horizon prend cette couleur, et `Entrée` la copie sous l'écriture choisie.
 - **`note rappeler Paul`** : une ligne datée dans `Documents\Notes rapides.txt`. **`notes`** ouvre ce fichier.
 - **`pc`** : version de Windows, processeur, carte graphique et pilote, mémoire, disque, BIOS… La dernière ligne copie tout, pour un ticket.
+- **Un site** : `yt lofi`, `gh black orbital`, `wiki trou noir`, `maps lyon`, `trad good morning`, `learn robocopy` ou `so regex`. `reglages` permet d'en ajouter ou d'en retirer.
+- **Un texte tout prêt** : `sign = "Cordialement, le support"`, puis `sign` le copie. `sign = clip` prend le dernier texte copié, même sur plusieurs lignes. `sign + "…"` ajoute une ligne.
+- **`texte`** : le dernier texte copié en JSON lisible, majuscules, minuscules, sans accents, sur une ligne, trié ou sans doublon.
+- **`hash C:\iso\windows.iso`** : l'empreinte SHA-256 d'un fichier, dans un terminal.
 - **`>` et une commande**, comme `> ipconfig /all` : lancée dans PowerShell, avec tes droits habituels, ou en administrateur avec `Ctrl + Maj + Entrée`. La commande n'est écrite nulle part par le lanceur.
 - **Un emplacement**, comme `C:\Windows\Temp`, `\\srv01\partage`, `%appdata%`, `~\Downloads` ou `shell:startup` : comme la fenêtre Exécuter de Windows. Les guillemets de « Copier en tant que chemin » sont acceptés. Rien n'est cherché sur le réseau avant `Entrée`.
 - **Une machine** : `rdp srv01` ouvre le Bureau à distance. `ssh root@10.0.0.5`, `ping srv01`, `tracert`, `nslookup` et `tnc srv01 3389` (test d'un port) s'ouvrent dans un terminal.
@@ -115,11 +119,12 @@ Fichier `%APPDATA%\Black Orbital Explorer\scenarios.json`, relu à l'ouverture d
 - Les clés `meta`, `dev`, `build`, `clean` et `focus` remplissent les planètes. Une autre clé se trouve par la recherche. `val` et `clip` sont réservées.
 - `open` accepte une appli, un fichier, un dossier ou une adresse. `"args"` lui donne des arguments : `{ "action": "open", "target": "code", "args": "C:\\Projets\\Metacraft" }`. Un argument qui nomme un jeu est refusé.
 - `close` demande à l'appli de se fermer, comme un clic sur la croix. Rien n'est tué. `explorer` ferme les dossiers ouverts, jamais le bureau. Une appli qui se réduit près de l'horloge peut donc rester ouverte.
+- `copy` copie un texte : `{ "action": "copy", "text": "Bonjour,\nTon ticket est clos." }`. Plusieurs `copy` font plusieurs lignes.
 - `script` lance un fichier PowerShell après confirmation. `"confirm": false` retire la question. Un chemin relatif part du dossier de `scenarios.json`.
 
 ## Fichiers
 
-- Réglages (raccourci, autres jeux, moteur de recherche, fichiers) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
+- Réglages (raccourci, autres jeux, moteur de recherche, sites, fichiers) : `%APPDATA%\Black Orbital Explorer\reglages.json`. Un changement est pris en compte sans relancer, dès que tu changes de fenêtre. En cas de faute, les réglages précédents restent actifs.
 - Scénarios : `%APPDATA%\Black Orbital Explorer\scenarios.json`
 - Compteur d'usage : `%LOCALAPPDATA%\Black Orbital Explorer\usage.json`
 - Journal et mesures : `%LOCALAPPDATA%\Black Orbital Explorer\journal.txt`. Ni le texte tapé ni le texte copié n'y sont écrits.
