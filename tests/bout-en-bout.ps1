@@ -252,6 +252,17 @@ try {
     Verifier (Attendre { Test-Path "$traces/essai.txt" }) 'Un scénario lance son script'
     Verifier (Attendre { $cobaye.HasExited }) 'Un scénario ferme une appli proprement'
 
+    $cobaye = OuvrirFenetre $cobayeExe 'Titre du cobaye'
+    Attendre { $cobaye.Refresh(); $cobaye.MainWindowHandle -ne 0 } | Out-Null
+    Start-Sleep -Milliseconds 500
+    Valider 'ferme cobaye'
+    Verifier (Attendre { $cobaye.HasExited }) '« ferme » suivi du nom d''une appli ferme sa fenêtre'
+    Verifier ((Compter 'Titre du cobaye') -eq 0) 'Son titre n''est pas dans le journal'
+
+    Valider 'volume 30'
+    Verifier (Attendre { (Compter 'Volume réglé : 30 %') + (Compter 'aucune sortie audio') -eq 1 } 5) "Le volume répond : $(Get-Content $journal -Encoding utf8 | Where-Object { $_ -like '*Volume*' })"
+    if ((Compter 'aucune sortie audio') -eq 1) { Attendre { [Natif]::FindWindow('#32770', 'Black Orbital Explorer') -ne [IntPtr]::Zero } | Out-Null; Appuyer $entree; Start-Sleep -Milliseconds 300 }
+
     Valider 'clip deuxi'
     Verifier (Attendre { (Get-Clipboard -Raw) -eq 'deuxieme' } 3) 'La recherche dans les copies retrouve un texte'
 

@@ -45,6 +45,25 @@ public static partial class DirectCommands
         static bool IsPort(string text) => int.Parse(text, CultureInfo.InvariantCulture) is > 0 and <= 65535;
     }
 
+    /// <summary>« volume 30 », « volume +10 », « muet », ou « volume » seul pour choisir. Vide si la saisie ne parle pas du son.</summary>
+    public static IReadOnlyList<LauncherCommand> Volume(string query)
+    {
+        var match = VolumeText().Match(query);
+        if (!match.Success) return [];
+        if (match.Groups["mute"].Success) return [Mute()];
+        if (!match.Groups["n"].Success) return match.Groups["word"].Value.Equals("son", StringComparison.OrdinalIgnoreCase) ? [] : [Mute(), Level(25), Level(50), Level(75), Level(100)];
+        var (sign, percent) = (match.Groups["sign"].Value, int.Parse(match.Groups["n"].Value, CultureInfo.InvariantCulture));
+        if (percent > 100) return [];
+        return [sign.Length == 0 ? Level(percent)
+            : new($"{LauncherCommand.VolumePrefix}{sign}{percent}", "", sign == "+" ? $"Monter le son de {percent} %" : $"Baisser le son de {percent} %", "Volume général de Windows") { Verb = "Régler" }];
+
+        static LauncherCommand Level(int percent) => new($"{LauncherCommand.VolumePrefix}{percent}", "", $"Volume à {percent} %", "Volume général de Windows") { Verb = "Régler" };
+        static LauncherCommand Mute() => new(LauncherCommand.VolumePrefix + LauncherCommand.Mute, "", "Couper le son, ou le remettre", "Volume général de Windows") { Verb = "Basculer" };
+    }
+
+    [GeneratedRegex(@"^\s*((?<mute>muet|mute|coupe(r)? le son)|(?<word>volume|vol|son)(\s*(à\s*)?(?<sign>[+-])?\s*(?<n>\d{1,3})\s*%?)?)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VolumeText();
+
     [GeneratedRegex(@"^([a-z]:([\\/][^<>|""?*]*)?|\\\\[^\\/<>|""?*]+([\\/][^<>|""?*]*)?|%[a-z_][a-z0-9_()]*%([\\/][^<>|""?*]*)?|shell:[a-z0-9 :{}-]+)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PathText();

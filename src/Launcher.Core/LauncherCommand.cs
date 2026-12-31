@@ -14,7 +14,10 @@ public sealed record LauncherCommand(
     IReadOnlyList<string>? Details = null)
 {
     public const string AppPrefix = "app:", SystemPrefix = "sys:", WebPrefix = "web:", FilePrefix = "file:", WindowPrefix = "win:", TerminalPrefix = "run:",
-        PathPrefix = "path:", RemotePrefix = "rdp:", AssignPrefix = "set:", ScenarioPrefix = "scenario:";
+        PathPrefix = "path:", RemotePrefix = "rdp:", AssignPrefix = "set:", VolumePrefix = "vol:", ClosePrefix = "close:", ScenarioPrefix = "scenario:";
+
+    /// <summary>Suite de <see cref="VolumePrefix"/> qui coupe ou remet le son.</summary>
+    public const string Mute = "muet";
 
     private readonly string? _verb;
 
@@ -49,11 +52,20 @@ public sealed record LauncherCommand(
     /// <summary>Vrai pour « meta = spotify » : la ligne règle une planète, elle ne lance rien.</summary>
     public bool IsAssignment => Id.StartsWith(AssignPrefix, StringComparison.Ordinal);
 
+    /// <summary>Vrai pour « volume 30 » ou « muet ».</summary>
+    public bool IsVolume => Id.StartsWith(VolumePrefix, StringComparison.Ordinal);
+
+    /// <summary>Vrai pour « ferme spotify » : la ligne demande à des fenêtres de se fermer.</summary>
+    public bool IsClosing => Id.StartsWith(ClosePrefix, StringComparison.Ordinal);
+
+    /// <summary>Vrai si l'usage de la commande peut être compté sur le disque : elle ne contient rien de privé et servira encore.</summary>
+    public bool IsCounted => !(IsPrivate || IsAssignment || IsVolume);
+
     /// <summary>Vrai pour un scénario du fichier de l'utilisateur.</summary>
     public bool IsScenario => Id.StartsWith(ScenarioPrefix, StringComparison.Ordinal);
 
     /// <summary>Vrai si la commande contient la saisie ou un titre de fenêtre : ne jamais l'écrire sur le disque.</summary>
-    public bool IsPrivate => IsWeb || IsWindow || IsTerminal || IsPath || IsRemote;
+    public bool IsPrivate => IsWeb || IsWindow || IsClosing || IsTerminal || IsPath || IsRemote;
 
     /// <summary>« > ipconfig /all ». Null si la saisie n'est pas une ligne de commande, ou si elle a pu être coupée.</summary>
     public static LauncherCommand? ForTerminal(string query)
@@ -66,8 +78,8 @@ public sealed record LauncherCommand(
     }
 
     public static LauncherCommand ForWindow(nint window, string title, string process) =>
-        new($"{WindowPrefix}{window}", "", title, $"Fenêtre ouverte · {process}");
+        new($"{WindowPrefix}{window}", "", title, $"Fenêtre ouverte · {process}", Details: [process]);
 
     /// <summary>Vrai pour une commande sans planète : rien à explorer, et la couleur de la planète choisie.</summary>
-    public bool IsLeaf => IsApp || IsFile || IsPrivate || IsAssignment || Id.StartsWith(SystemPrefix, StringComparison.Ordinal);
+    public bool IsLeaf => IsApp || IsFile || IsPrivate || IsAssignment || IsVolume || Id.StartsWith(SystemPrefix, StringComparison.Ordinal);
 }

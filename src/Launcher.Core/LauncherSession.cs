@@ -200,7 +200,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             }
             if (_items.Count == 0 || _items[_itemIndex].Value.Length == 0) return null;
         }
-        if (!Selected.IsPrivate && !Selected.IsAssignment) usage.Record(Selected.Id);
+        if (Selected.IsCounted) usage.Record(Selected.Id);
         _visible = false;
         return Selected;
     }

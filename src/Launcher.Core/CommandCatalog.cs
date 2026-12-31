@@ -28,6 +28,13 @@ public abstract record CommandAction
     /// <summary>Passe à une fenêtre déjà ouverte.</summary>
     public sealed record SwitchTo(nint Window) : CommandAction;
 
+    /// <summary>Demande à des fenêtres de se fermer, comme un clic sur la croix. Rien n'est tué.</summary>
+    public sealed record CloseWindows(IReadOnlyList<nint> Windows) : CommandAction;
+
+    /// <summary>Règle le volume de Windows.</summary>
+    /// <param name="Percent">Volume voulu, ou écart si <paramref name="Relative"/> est vrai. Null : coupe ou remet le son.</param>
+    public sealed record Volume(int? Percent, bool Relative) : CommandAction;
+
     /// <summary>Montre ce qui remplit le disque. Aucun fichier n'est supprimé par le lanceur.</summary>
     public sealed record Storage : CommandAction;
 
@@ -115,6 +122,14 @@ public sealed class CommandCatalog
             var colon = rest.IndexOf(':');
             return new CommandAction.Assign(rest[..colon], command.Name, rest[(colon + 1)..], sign == '+');
         }
+        if (command.IsVolume)
+        {
+            var level = command.Id[LauncherCommand.VolumePrefix.Length..];
+            return level == LauncherCommand.Mute ? new CommandAction.Volume(null, false)
+                : new CommandAction.Volume(int.Parse(level, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture), level[0] is '+' or '-');
+        }
+        if (command.IsClosing)
+            return new CommandAction.CloseWindows(command.Id[LauncherCommand.ClosePrefix.Length..].Split(',').Select(w => nint.Parse(w, CultureInfo.InvariantCulture)).ToList());
         if (command.IsApp) return new CommandAction.Open(command.Id[LauncherCommand.AppPrefix.Length..]);
         if (command.IsFile) return new CommandAction.Open(command.Id[LauncherCommand.FilePrefix.Length..]);
         if (command.IsWindow) return new CommandAction.SwitchTo(nint.Parse(command.Id.AsSpan(LauncherCommand.WindowPrefix.Length), CultureInfo.InvariantCulture));

@@ -384,3 +384,63 @@ public class RequestTests
         Assert.Equal((0, 4), (session.Rows[0].Match.Start, session.Rows[0].Match.Length));
     }
 }
+
+public class WindowAndVolumeTests
+{
+    private readonly CommandCatalog _catalog = new([]);
+    private readonly SearchEngine _engine;
+
+    public WindowAndVolumeTests()
+    {
+        _engine = new(_catalog.Planets, new UsageTracker(new FakeClock()), _catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        _engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", @"C:\a\Spotify.lnk")])));
+        _engine.SetWindows(SearchList.From([LauncherCommand.ForWindow(11, "Daft Punk - One More Time", "Spotify"),
+            LauncherCommand.ForWindow(12, "Impôts - Google Chrome", "chrome"), LauncherCommand.ForWindow(13, "GitHub - Google Chrome", "chrome")]));
+    }
+
+    private CommandAction Act(string query) => _catalog.ActionOf(_engine.Search(query)[0].Command);
+
+    [Theory]
+    [InlineData("ferme spotify", new[] { 11 })]
+    [InlineData("quitte daft", new[] { 11 })]
+    [InlineData("fermer impots", new[] { 12 })]
+    [InlineData("ferme chrome", new[] { 13, 12 })]
+    public void Fermer_trouve_les_fenetres_par_leur_titre_ou_leur_appli(string query, int[] windows) =>
+        Assert.Equal(windows, Assert.IsType<CommandAction.CloseWindows>(Act(query)).Windows.Select(w => (int)w));
+
+    [Fact]
+    public void Plusieurs_fenetres_se_ferment_ensemble_ou_une_par_une()
+    {
+        var rows = _engine.Search("ferme chrome").Select(r => r.Command).ToList();
+        Assert.Equal(["Les 2 fenêtres de chrome", "GitHub - Google Chrome", "Impôts - Google Chrome"], rows.Select(r => r.Name));
+        Assert.All(rows, r => Assert.True(r is { Verb: "Fermer", IsCounted: false, IsPrivate: true }));
+    }
+
+    [Fact]
+    public void Sans_fenetre_qui_repond_rien_ne_se_ferme()
+    {
+        Assert.DoesNotContain(_engine.Search("ferme zorglub"), r => r.Command.IsClosing);
+        Assert.DoesNotContain(_engine.Search("spotify"), r => r.Command.IsClosing);
+        Assert.True(_engine.Search("spotify")[0].Command.IsApp);
+    }
+
+    [Theory]
+    [InlineData("volume 30", 30, false)]
+    [InlineData("vol 5%", 5, false)]
+    [InlineData("son à 80 %", 80, false)]
+    [InlineData("volume +10", 10, true)]
+    [InlineData("volume -5", -5, true)]
+    [InlineData("volume 0", 0, false)]
+    [InlineData("muet", null, false)]
+    [InlineData("coupe le son", null, false)]
+    [InlineData("volume", null, false)]
+    public void Le_volume_se_regle_en_toutes_lettres(string query, int? percent, bool relative) =>
+        Assert.Equal(new CommandAction.Volume(percent, relative), Act(query));
+
+    [Theory]
+    [InlineData("volume 101")]
+    [InlineData("volume 999")]
+    [InlineData("son")]
+    [InlineData("volumes 30")]
+    public void Un_volume_impossible_n_est_pas_propose(string query) => Assert.DoesNotContain(_engine.Search(query), r => r.Command.IsVolume);
+}

@@ -136,6 +136,28 @@ public sealed unsafe class ActionRunner(GameWatcher games, string scenarioFolder
     /// <summary>Passe à une fenêtre déjà ouverte. Son titre peut être privé : il n'entre pas dans le journal.</summary>
     public void SwitchTo(nint window) => log(WindowList.Show(window) ? "Fenêtre affichée." : "Fenêtre introuvable ou refusée par Windows.");
 
+    /// <summary>Demande à des fenêtres choisies de se fermer. Leur titre peut être privé : il n'entre pas dans le journal.</summary>
+    public void CloseWindows(IReadOnlyList<nint> windows)
+    {
+        var names = GameWatcher.List().ToDictionary(p => p.Id, p => p.Name);
+        // Un numéro de fenêtre peut resservir : le propriétaire est vérifié juste avant.
+        foreach (var window in windows.Where(w => names.TryGetValue(WindowList.OwnerOf(w), out var name) && !games.IsGame(name)))
+            PInvoke.PostMessage((HWND)window, PInvoke.WM_CLOSE, default, default);
+        log($"Fermeture demandée : {windows.Count} fenêtre(s).");
+    }
+
+    /// <summary>Règle le volume général de Windows. Aucune touche n'est simulée.</summary>
+    /// <param name="percent">Volume ou écart. Null : coupe ou remet le son.</param>
+    public void Volume(int? percent, bool relative) => OnShellThread(() =>
+    {
+        if (SoundVolume.Change(percent, relative) is { } now) log($"Volume réglé : {now}.");
+        else
+        {
+            log("Volume : aucune sortie audio.");
+            Tell("Windows ne trouve aucune sortie audio.\n\nTape « son » pour ouvrir les réglages du son.");
+        }
+    }, log);
+
     public void Power(string name, PowerAction action) => Run(name, () =>
     {
         // Verrouiller et mettre en veille ne perdent rien. Le reste ferme des applis : il faut un accord.

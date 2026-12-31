@@ -51,6 +51,8 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent. `lance spotify` ou `ouvre la calculatrice` marchent comme le nom seul.
 - **`?`** : la liste de tout ce qui marche, avec un exemple à essayer.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
+- **`ferme spotify`** : demande à ses fenêtres de se fermer, comme un clic sur la croix. Cherche dans les titres et les noms d'applis, jamais dans un jeu.
+- **`volume 30`**, **`volume +10`** ou **`muet`** : le volume général de Windows.
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%` ou `2^10`.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.

@@ -35,11 +35,11 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
     private const int MinFileQuery = 3;
 
     // Sous un nom exact (100), au-dessus d'un simple début de nom (90) : l'appli « Ping Pong » reste accessible.
-    private const double MachineScore = 95;
+    private const double DirectScore = 95;
 
     private readonly SearchList _commands = SearchList.From(planets.Concat(extras ?? []));
     private readonly List<LauncherCommand> _known = [.. planets, .. extras ?? []];
-    private SearchList _apps = SearchList.Empty, _windows = SearchList.Empty, _files = SearchList.Empty;
+    private SearchList _apps = SearchList.Empty, _windows = SearchList.Empty, _files = SearchList.Empty, _closable = SearchList.Empty;
 
     /// <summary>Commandes posées sur l'orbite.</summary>
     public IReadOnlyList<LauncherCommand> Planets => planets;
@@ -48,7 +48,12 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
     public void SetApps(SearchList apps) => _apps = apps;
 
     /// <summary>Remplace la liste des fenêtres ouvertes.</summary>
-    public void SetWindows(SearchList windows) => _windows = windows;
+    public void SetWindows(SearchList windows)
+    {
+        _windows = windows;
+        // Pour fermer, le nom de l'appli compte autant que le titre : la fenêtre de Spotify porte celui du morceau.
+        _closable = SearchList.From(windows.Entries.Select(e => e.Command with { Key = e.Command.Details?[0] ?? "" }));
+    }
 
     /// <summary>Remplace la liste des fichiers personnels.</summary>
     public void SetFiles(SearchList files) => _files = files;
@@ -72,7 +77,9 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         if (typed.Length == 0) return [];
         // La phrase entière compte aussi : un fichier peut s'appeler « Lancer le serveur ».
         var wanted = target is null ? "" : FuzzyMatcher.Normalize(target);
-        var found = Find(typed, wanted, limit, DirectCommands.Machine(target ?? query), [(_commands, 1), (_apps, 1), (_windows, WindowWeight), (_files, FileWeight)]);
+        var direct = DirectCommands.Machine(target ?? query) is { } machine ? [machine] : DirectCommands.Volume(query);
+        if (ToClose(query, limit) is { Count: > 0 } closing) return closing;
+        var found = Find(typed, wanted, limit, direct, [(_commands, 1), (_apps, 1), (_windows, WindowWeight), (_files, FileWeight)]);
         // Toujours en dernier, et jamais à la place d'un vrai résultat.
         if (found.Count < limit && web?.For(query, target) is { } onWeb) found.Add(new(onWeb, 0));
         return found;
@@ -92,21 +99,42 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
                 .Take(limit).Select(c => Offer(c, 0)).ToList();
         if (DirectCommands.Path(text) is { } place) return [new(assignment.Offer(place.Name, place.Id[LauncherCommand.PathPrefix.Length..]), 200)];
         if (WebSearch.AddressOf(text) is { } address && address.StartsWith("https:", StringComparison.Ordinal)) return [new(assignment.Offer(text, address), 200)];
-        return Find(FuzzyMatcher.Normalize(text), "", limit, null, [(_apps, 1), (_files, FileWeight)]).Select(r => Offer(r.Command, r.Score)).ToList();
+        return Find(FuzzyMatcher.Normalize(text), "", limit, [], [(_apps, 1), (_files, FileWeight)]).Select(r => Offer(r.Command, r.Score)).ToList();
 
         SearchResult Offer(LauncherCommand c, double score) =>
             new(assignment.Offer(c.Name, c.Id[(c.IsApp ? LauncherCommand.AppPrefix : LauncherCommand.FilePrefix).Length..]), score);
     }
 
+    /// <summary>« ferme spotify » : les fenêtres à fermer, et toutes d'un coup si l'appli en a plusieurs. Vide si rien d'ouvert ne répond.</summary>
+    private List<SearchResult> ToClose(string query, int limit)
+    {
+        var match = ClosingRequest().Match(query);
+        if (!match.Success) return [];
+        var found = Find(FuzzyMatcher.Normalize(match.Groups["target"].Value), "", limit, [], [(_closable, 1)]);
+        if (found.Count == 0) return [];
+        var rows = found.Select(r => new SearchResult(Closing(r.Command.Name, r.Command.Description, r.Command.Id[LauncherCommand.WindowPrefix.Length..]), r.Score)).ToList();
+        var same = found.Where(r => r.Command.Key.Equals(found[0].Command.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (same.Count > 1)
+        {
+            rows.Insert(0, new(Closing($"Les {same.Count} fenêtres de {found[0].Command.Key}", "Toutes celles de la liste", string.Join(',', same.Select(r => r.Command.Id[LauncherCommand.WindowPrefix.Length..]))), found[0].Score));
+            if (rows.Count > limit) rows.RemoveAt(limit);
+        }
+        return rows;
+
+        static LauncherCommand Closing(string name, string description, string windows) => new(LauncherCommand.ClosePrefix + windows, "", name, description) { Verb = "Fermer" };
+    }
+
+    [GeneratedRegex(@"^\s*(ferme|fermer|quitte|quitter)\s+((le|la|les|mon|ma|mes)\s+|l['’])?(?<target>\S.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex ClosingRequest();
+
     /// <param name="typed">Saisie entière, simplifiée.</param>
     /// <param name="wanted">Ce qui suit un verbe, simplifié, ou vide.</param>
-    /// <param name="machine">Commande vers une machine, à classer parmi les autres, ou null.</param>
-    private List<SearchResult> Find(string typed, string wanted, int limit, LauncherCommand? machine, ReadOnlySpan<(SearchList List, double Weight)> lists)
+    /// <param name="direct">Commandes déjà comprises, comme « ping srv01 », à classer parmi les autres.</param>
+    private List<SearchResult> Find(string typed, string wanted, int limit, IReadOnlyList<LauncherCommand> direct, ReadOnlySpan<(SearchList List, double Weight)> lists)
     {
         ulong letters = FuzzyMatcher.LettersOf(typed), wantedLetters = FuzzyMatcher.LettersOf(wanted);
         var length = wanted.Length > 0 ? wanted.Length : typed.Length;
-        List<SearchResult> found = [], loose = [];
-        if (machine is not null) found.Add(new(machine, MachineScore));
+        List<SearchResult> found = direct.Take(limit).Select(c => new SearchResult(c, DirectScore)).ToList(), loose = [];
         foreach (var (list, weight) in lists)
         {
             if (list == _files && length < MinFileQuery) continue;
