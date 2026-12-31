@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace BlackOrbital.Core;
@@ -48,6 +49,8 @@ public static partial class QuickAnswers
         var match = SplitText().Match(query);
         if (!match.Success || !TryAddress(match.Groups["ip"].Value, out var address)) return null;
         int from = int.Parse(match.Groups["from"].Value, CultureInfo.InvariantCulture), to = int.Parse(match.Groups["to"].Value, CultureInfo.InvariantCulture);
+        // « en 4 » ou « en 5 réseaux » compte des morceaux : il en faut une puissance de deux, au moins autant que demandé.
+        if (!match.Groups["slash"].Success && to > 0 && (match.Groups["parts"].Success || to <= from)) to = from + BitOperations.Log2(BitOperations.RoundUpToPowerOf2((uint)to));
         if (from > 32 || to > 32 || to <= from || 1L << (to - from) > MostSubnets) return null;
         uint start = address & MaskOf(from), size = 1u << (32 - to);
         var subnets = new List<PlanetItem>();
@@ -123,13 +126,13 @@ public static partial class QuickAnswers
     [GeneratedRegex(@"^ports?\s+(?<what>\S.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PortText();
 
-    [GeneratedRegex(@"^(?<ip>\d{1,3}(\.\d{1,3}){3})\s*/\s*(?<from>\d{1,2})\s+(en|vers)\s+/?\s*(?<to>\d{1,2})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<ip>\d{1,3}(\.\d{1,3}){3})\s*/\s*(?<from>\d{1,2})\s+(en|vers|par)\s+(?<slash>/)?\s*(?<to>\d{1,4})(?<parts>\s+(sous-?\s?)?(r[ée]seaux?|parts?|parties))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SplitText();
 
     [GeneratedRegex(@"^chmod\s+((?<digits>[0-7]{3})|(?<letters>([r-][w-][x-]){3}))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PermissionText();
 
-    [GeneratedRegex(@"^date\s+(?<day>[\d/-]{8,10})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(date\s+(?<day>[\d/-]{8,10})|(?<day>\d{1,2}/\d{1,2}/(19|20)\d{2}|(19|20)\d{2}-\d{2}-\d{2}))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DateText();
 
     [GeneratedRegex(@"^(dans|(?<past>il y a))\s+(?<n>\d{1,4})\s+(?<unit>jours?|semaines?|mois|ans?|années?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

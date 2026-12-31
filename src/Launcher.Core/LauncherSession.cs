@@ -145,6 +145,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         if (Calculator.TryEvaluate(query, out var value)) return new(value, [], false, []);
         var copied = InClipboard(query);
         var answers = machine?.Invoke(query) ?? copied ?? QuickAnswers.For(query);
+        if (answers.Count == 0 && !search) answers = Glossary.For(query) ?? []; // « c'est quoi un vlan »
         return new(null, answers, copied is not null, search && answers.Count == 0 ? engine.Search(query, MaxRows) : []);
     }
 
@@ -172,7 +173,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             if (web && found.FindIndex(r => r.Command.IsWeb) is >= 0 and var first) found.RemoveAll(r => r.Command.IsWeb && r != found[first]);
             return read with { Results = named.Concat(found).Concat(web ? [] : typed.Results).DistinctBy(r => r.Command.Id).Take(Math.Max(MaxRows, read.Results.Count)).ToList() };
         }
-        return typed;
+        // Un mot du métier tapé seul. Une appli, un fichier ou une page de réglages qui porte ce nom passe avant.
+        return !typed.Results.Any(r => !r.Command.IsWeb && r.Score >= FuzzyMatcher.WordStart) && Glossary.For(query) is { } known ? new(null, known, false, []) : typed;
     }
 
     /// <summary>Déplace la sélection, en boucle, dans la planète ouverte, les résultats ou autour de l'orbite.</summary>

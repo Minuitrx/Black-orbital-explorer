@@ -25,6 +25,9 @@ public static class FuzzyMatcher
     /// <summary>En dessous de ce score, les lettres sont dans l'ordre mais éparpillées.</summary>
     public const double Contained = 45;
 
+    /// <summary>À partir de ce score, la saisie est le début d'un mot du nom.</summary>
+    public const double WordStart = 65;
+
     private const int ShortestTypo = 5;
 
     /// <summary>Retourne 0 si rien ne correspond, 100 pour une égalité parfaite.</summary>
@@ -40,7 +43,7 @@ public static class FuzzyMatcher
         var at = t.IndexOf(q, StringComparison.Ordinal);
         if (at == 0) return 80 + 10 * coverage;
         for (var i = at; i > 0; i = t.IndexOf(q, i + 1, StringComparison.Ordinal))
-            if (IsWordStart(t, i)) return 65 + 10 * coverage;
+            if (IsWordStart(t, i)) return WordStart + 10 * coverage;
         if (q.Length > 1 && AreInitials(q, t)) return 60;
         if (at > 0) return Contained + 10 * coverage;
         return q.Length < 3 ? 0 : Math.Max(Subsequence(q, t), Typo(q, t));
