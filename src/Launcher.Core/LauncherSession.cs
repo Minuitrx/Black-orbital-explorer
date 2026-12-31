@@ -35,6 +35,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
     /// <summary>Réponses à copier, comme un sous-réseau. Elles prennent la place des résultats.</summary>
     private IReadOnlyList<PlanetItem> _answers = [];
     private int _answerIndex;
+    private bool _fromClipboard;
 
     /// <summary>Texte que la touche Entrée doit copier : un calcul ou la réponse choisie. Null s'il n'y en a pas.</summary>
     public string? Answer => !_visible || _inside ? null
@@ -43,6 +44,21 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
 
     /// <summary>Ce que la touche Entrée doit faire de <see cref="Answer"/>.</summary>
     public ItemUse AnswerUse => Answer is not null && Calculation is null ? _answers[_answerIndex].Use : ItemUse.Copy;
+
+    /// <summary>
+    /// Texte de la ligne choisie à montrer en entier sous la liste, s'il ne tient pas sur sa ligne : une commande, un chemin, un texte copié. Sinon null.
+    /// </summary>
+    public string? Whole
+    {
+        get
+        {
+            const int longest = 1500; // plus que l'écran ne peut montrer
+            var text = IsInside ? Selected?.Key == CommandCatalog.ClipboardKey ? SelectedItem?.Value : null
+                : _fromClipboard ? _answers[_answerIndex].Value
+                : Answer is null && Selected is { IsTerminal: true } or { IsPath: true } ? Selected.Name : null;
+            return text?.Length > longest ? text[..longest] : text;
+        }
+    }
 
     /// <summary>« 9 sur 14 » quand toutes les lignes ne tiennent pas à l'écran, sinon null.</summary>
     public string? Position
@@ -80,7 +96,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Query = query;
         Leave();
         Calculation = Calculator.TryEvaluate(query, out var value) ? value : null;
-        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : InClipboard(query) ?? QuickAnswers.For(query);
+        var copied = Calculation is null ? InClipboard(query) : null;
+        _fromClipboard = copied is not null;
+        _answers = Calculation is not null ? [] : network is not null && NetworkAnswers.Asks(query) ? network() : copied ?? QuickAnswers.For(query);
         _answerIndex = 0;
         Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
@@ -232,6 +250,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Query = "";
         Results = [];
         _answers = [];
+        _fromClipboard = false;
         _answerIndex = 0;
         Calculation = null;
     }

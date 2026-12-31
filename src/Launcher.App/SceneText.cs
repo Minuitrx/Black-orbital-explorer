@@ -12,12 +12,13 @@ internal static class SceneText
     private const float RowRise = 14;
 
     /// <param name="caret">Place du curseur dans la saisie.</param>
-    public static void Draw(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, int caret, string? notice)
+    /// <param name="numbered">Vrai pour montrer le numéro de chaque ligne, tant que Ctrl est enfoncé.</param>
+    public static void Draw(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, int caret, bool numbered, string? notice)
     {
         DrawLabels(painter, session, scene);
         DrawSearch(painter, session, scene, width, height, caret);
         DrawOrbit(painter, session, scene, width, height);
-        DrawHorizon(painter, session, scene, width, height);
+        DrawHorizon(painter, session, scene, width, height, numbered);
         if (notice is not null)
             painter.Write(notice, TextStyle.Regular, 13, new(16, height - 28, width - 32, 18), TextAlign.Left, Soft, 1);
     }
@@ -78,7 +79,7 @@ internal static class SceneText
         painter.Write("Explorer", TextStyle.Medium, 17, explore, TextAlign.Center, White, opacity);
     }
 
-    private static void DrawHorizon(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height)
+    private static void DrawHorizon(TextPainter painter, LauncherSession session, SceneAnimator scene, float width, float height, bool numbered)
     {
         var opacity = scene.HorizonTextOpacity;
         if (opacity <= 0) return;
@@ -99,10 +100,14 @@ internal static class SceneText
             // Les lignes montent de quelques pixels en apparaissant, puis ne bougent plus.
             var rise = RowRise * (1 - opacity) * (1 - opacity);
             for (var i = 0; i < session.Rows.Count; i++)
-                DrawRow(painter, session.Rows[i], SceneLayout.Row(width, height, scene, i).Down(rise), scene.RowHeat(i), scene.HoverHeat(HitKind.Row, i), opacity);
+            {
+                var row = SceneLayout.Row(width, height, scene, i).Down(rise);
+                DrawRow(painter, session.Rows[i], row, scene.RowHeat(i), scene.HoverHeat(HitKind.Row, i), opacity);
+                if (numbered) painter.Write($"{i + 1}", TextStyle.Bold, 15, new(row.X - 44, row.Y, 28, row.Height), TextAlign.Right, White, opacity);
+            }
             var last = SceneLayout.Row(width, height, scene, session.Rows.Count - 1);
-            if (session.Selected is { IsTerminal: true } or { IsPath: true } && session.Answer is null && !session.IsInside)
-                DrawWhole(painter, session.Selected.Name, last.Down(rise), SceneLayout.Back(width, height).Y, opacity);
+            if (session.Whole is { } whole)
+                DrawWhole(painter, whole, last.Down(session.Position is null ? rise : rise + 20), SceneLayout.Back(width, height).Y, opacity);
             if (session.Position is { } position && last.Bottom + 28 <= height)
                 painter.Write(position, TextStyle.Regular, 14, new(pane.X, last.Bottom + 8, pane.Width, 20), TextAlign.Right, Soft, opacity);
         }
@@ -126,11 +131,11 @@ internal static class SceneText
         }
     }
 
-    /// <summary>Une commande ou un chemin trop long pour sa ligne s'affiche en entier dessous : on doit pouvoir tout lire avant de valider.</summary>
+    /// <summary>Un texte trop long pour sa ligne s'affiche en entier dessous : on doit pouvoir tout lire avant de valider.</summary>
     private static void DrawWhole(TextPainter painter, string text, RectF row, float bottom, float opacity)
     {
         const float size = 16.5f; // une taille à part : ce texte est le seul à revenir à la ligne
-        if (painter.Measure(text, TextStyle.Medium, SceneLayout.RowLarge) <= row.Width - 140) return;
+        if (!text.Contains('\n') && painter.Measure(text, TextStyle.Medium, SceneLayout.RowLarge) <= row.Width - 140) return;
         painter.WriteBlock(text, TextStyle.Regular, size, new(row.X, row.Bottom + 14, row.Width, bottom - row.Bottom - 28), White, opacity);
     }
 

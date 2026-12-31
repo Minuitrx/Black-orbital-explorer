@@ -56,7 +56,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private DateTime _scenariosDate;
     private bool _commandsStale, _environmentStale;
     private long _appsRead;
-    private bool _readingApps, _windowsKnown, _control, _shift;
+    private bool _readingApps, _windowsKnown, _control, _shift, _alt;
     private string? _notice, _settingsNotice;
     private CancellationTokenSource? _storageScan;
     private volatile IReadOnlyList<PlanetItem>? _storage;
@@ -251,7 +251,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
             SceneConstants.Write(_constants, _scene, _pixelWidth, _pixelHeight, _scale);
             renderer.Begin(_constants);
             _text.Attach(renderer.Drawing, renderer.Brush);
-            SceneText.Draw(_text, _session, _scene, width, height, 0, null);
+            SceneText.Draw(_text, _session, _scene, width, height, 0, false, null);
             renderer.End(show: false);
             FinishFrame(renderer);
         }
@@ -271,7 +271,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _moving = false;
         ForgetStorage();
         _engine.SetWindows(SearchList.Empty);
-        _windowsKnown = _control = _shift = false;
+        _windowsKnown = _control = _shift = _alt = false;
         _session.Hide();
         _editor.Clear();
         if (_renderer is not { } renderer) return;
@@ -313,6 +313,9 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         if (_editor.Move(right: false, word: true)) StartMotion();
     }
+
+    /// <summary>Contrôle automatique : comme Ctrl gardé enfoncé, ou relâché.</summary>
+    public void HoldControl(bool down) => Handle(down ? PInvoke.WM_KEYDOWN : PInvoke.WM_KEYUP, (nuint)VIRTUAL_KEY.VK_CONTROL, 0);
 
     /// <summary>Contrôle automatique : comme la touche Entrée.</summary>
     public void Validate() => Launch();
@@ -386,7 +389,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
         renderer.Begin(_constants);
         _text.Attach(renderer.Drawing, renderer.Brush);
-        SceneText.Draw(_text, _session, _scene, width, height, _editor.Caret, _showMeasures ? _measures : _settingsNotice ?? _notice ?? Welcome());
+        SceneText.Draw(_text, _session, _scene, width, height, _editor.Caret, Numbered, _showMeasures ? _measures : _settingsNotice ?? _notice ?? Welcome());
         renderer.End(capture);
         FramesDrawn++;
         _motionFrames++;
@@ -931,7 +934,18 @@ internal sealed unsafe class LauncherWindow : IDisposable
                 Launch(_control, _shift);
                 break;
             case VIRTUAL_KEY.VK_CONTROL:
+                if (!_control) StartMotion(); // les numéros des lignes apparaissent
                 _control = true;
+                break;
+            case VIRTUAL_KEY.VK_MENU:
+                _alt = true;
+                StartMotion();
+                break;
+            case >= VIRTUAL_KEY.VK_1 and <= VIRTUAL_KEY.VK_7 when Numbered:
+                LaunchRow(key - VIRTUAL_KEY.VK_1);
+                break;
+            case >= VIRTUAL_KEY.VK_NUMPAD1 and <= VIRTUAL_KEY.VK_NUMPAD7 when Numbered:
+                LaunchRow(key - VIRTUAL_KEY.VK_NUMPAD1);
                 break;
             case VIRTUAL_KEY.VK_SHIFT:
                 _shift = true;
@@ -969,8 +983,35 @@ internal sealed unsafe class LauncherWindow : IDisposable
         }
     }
 
+    /// <summary>Vrai tant que Ctrl est enfoncé seul. AltGr, sur un clavier français, est un Ctrl et un Alt : il doit continuer à écrire @ ou #.</summary>
+    private bool Numbered => _control && !_alt;
+
+    /// <summary>Ctrl + un chiffre : valide cette ligne sans la choisir d'abord.</summary>
+    private void LaunchRow(int row)
+    {
+        if (_session.Mode != SceneMode.Horizon || row >= _session.Rows.Count) return;
+        _session.SelectRow(row);
+        Launch();
+    }
+
+    /// <summary>Ctrl + C : copie le chemin, l'adresse ou le texte de la ligne choisie, puis ferme.</summary>
+    private void CopyRow()
+    {
+        if (_session.Mode != SceneMode.Horizon || _session.AnswerUse == ItemUse.Try) return;
+        var text = _session.Answer ?? (_session.IsInside ? _session.SelectedItem?.Value : _session.Rows.Count > 0 && _session.Selected is { } selected ? _catalog.TextOf(selected) : null);
+        if (string.IsNullOrEmpty(text)) return;
+        Copy(text, _session.AnswerUse == ItemUse.CopySecret);
+        Close();
+    }
+
     private void Character(char c)
     {
+        const char controlC = '\x03';
+        if (c == controlC)
+        {
+            CopyRow();
+            return;
+        }
         const char backspace = '\b', controlBackspace = '\x7F', controlV = '\x16';
         var changed = c switch
         {
@@ -1100,10 +1141,18 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case PInvoke.WM_KEYDOWN:
                 KeyDown((VIRTUAL_KEY)wParam);
                 return true;
+            case PInvoke.WM_SYSKEYDOWN when (VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_MENU:
+                _alt = true;
+                return false;
             case PInvoke.WM_KEYUP:
             case PInvoke.WM_SYSKEYUP: // AltGr, sur un clavier français, est un Ctrl et un Alt : le Ctrl peut être relâché sous cette forme
                 // Suivies par les messages de notre fenêtre : l'état du clavier n'est jamais demandé à Windows.
-                if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_CONTROL) _control = false;
+                if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_CONTROL)
+                {
+                    _control = false;
+                    StartMotion();
+                }
+                if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_MENU) _alt = false;
                 if ((VIRTUAL_KEY)wParam == VIRTUAL_KEY.VK_SHIFT) _shift = false;
                 return true;
             case PInvoke.WM_CHAR:
