@@ -383,12 +383,13 @@ try {
     Attendre { -not (& $dossierOuvert) } | Out-Null
 
     # Un emplacement collé avec ses guillemets, comme le donne « Copier en tant que chemin ».
+    $ouverts = Compter 'Emplacement ouvert'
     Set-Clipboard "`"$env:RUNNER_TEMP`""; Start-Sleep -Milliseconds 300
     OuvrirScene | Out-Null
     Appuyer 0x11, 0x56
     Appuyer $entree
     Verifier (Attendre $dossierOuvert) 'Un chemin collé ouvre son dossier'
-    Verifier ((Compter 'Emplacement ouvert') -eq 1) 'Son nom n''est pas dans le journal'
+    Verifier ((Attendre { (Compter 'Emplacement ouvert') -eq $ouverts + 1 } 5) -and (Compter $env:RUNNER_TEMP) -eq 0) 'Son nom n''est pas dans le journal'
     # Le dernier texte copié avant le jeu : le contrôle « rien n'a été écouté pendant le jeu » le cherche plus bas.
     Set-Clipboard 'deuxieme'; Start-Sleep -Milliseconds 300
     Start-Sleep -Seconds 1
