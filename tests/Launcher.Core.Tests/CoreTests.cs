@@ -1390,3 +1390,110 @@ public class WorkshopTests
     [InlineData("192.168.1.10/26", null)] // un sous-réseau, pas une page
     public void Ouvre_la_page_d_une_machine(string typed, string? address) => Assert.Equal(address, WebSearch.AddressOf(typed));
 }
+
+/// <summary>Le contenu d'un dossier pendant qu'on tape son chemin.</summary>
+public class FolderViewTests
+{
+    private readonly FakeClock _clock = new();
+    private readonly List<string> _read = [];
+    private readonly LauncherSession _session;
+
+    public FolderViewTests()
+    {
+        var day = new DateTime(2026, 12, 28);
+        var disk = new Dictionary<string, IReadOnlyList<FolderEntry>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [@"C:\"] = [new("pagefile.sys", false, true, 1, day), new("Windows", true, false, 0, day), new("Users", true, false, 0, day), new("Program Files", true, false, 0, day), new("notes.txt", false, false, 2048, day)],
+            [@"C:\Users\"] = [new("Adam", true, false, 0, day), new("Public", true, false, 0, day), new("Default", true, true, 0, day)],
+            [@"C:\Users\Adam\"] = [new("AppData", true, true, 0, day), new("Été.pdf", false, false, 1_500_000, day), new("Documents", true, false, 0, day)],
+            [@"C:\vide\"] = []
+        };
+        var catalog = new CommandCatalog([]);
+        var usage = new UsageTracker(_clock);
+        var folders = new FolderView(folder => { _read.Add(folder); return disk.GetValueOrDefault(folder); }, _clock);
+        _session = new(new(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate), null, folders), usage);
+        _session.Show();
+    }
+
+    private string[] Names(string typed)
+    {
+        _session.Type(typed);
+        return [.. _session.Rows.Select(r => r.Name)];
+    }
+
+    [Fact]
+    public void Montre_ce_que_contient_un_dossier()
+    {
+        Assert.Equal([@"C:\", "Program Files", "Users", "Windows", "notes.txt"], Names(@"C:\"));
+        Assert.Equal("Dossier · 4 éléments", _session.Rows[0].Description);
+        Assert.Equal("TXT · 2 Ko · 28/12/2026", _session.Rows[4].Description);
+        Assert.Equal([@"C:\vide\"], Names(@"C:\vide\"));
+        Assert.Equal("Dossier vide", _session.Rows[0].Description);
+    }
+
+    [Fact]
+    public void Filtre_au_fil_des_lettres()
+    {
+        // Ce qui commence par ces lettres d'abord, puis ce qui les contient, puis l'emplacement tapé.
+        Assert.Equal(["Users", @"C:\us"], Names(@"C:\us"));
+        Assert.Equal(["Windows", @"c:\win"], Names("c:/win"));
+        Assert.Equal(["Program Files", "Users", "Windows", "notes.txt", @"C:\s"], Names(@"C:\s"));
+        Assert.Equal(["Program Files", @"C:\files"], Names(@"C:\files"));
+        // Un dossier caché ne se montre que si on tape son début.
+        Assert.DoesNotContain("AppData", Names(@"C:\Users\Adam\"));
+        Assert.Equal("AppData", Names(@"C:\Users\Adam\app")[0]);
+    }
+
+    [Fact]
+    public void Tab_entre_dans_le_dossier_choisi()
+    {
+        Names(@"C:\us");
+        Assert.Equal(@"C:\Users\", _session.Completion);
+        Names(@"C:\Users"); // écrit en entier, sans la barre finale
+        Assert.Equal((@"C:\Users\", "Users"), (_session.Completion, _session.Rows[0].Name));
+        Names(@"C:\notes");
+        Assert.Null(_session.Completion); // un fichier n'a rien dedans
+        Names("dev");
+        Assert.Null(_session.Completion); // Tab plonge toujours dans une planète
+    }
+
+    [Fact]
+    public void Tab_entre_aussi_dans_une_variable_de_windows()
+    {
+        Names("%temp%");
+        Assert.Equal(@"%temp%\", _session.Completion);
+    }
+
+    [Fact]
+    public void Entree_ouvre_l_element_choisi()
+    {
+        Names(@"C:\Users\adam\été");
+        var command = _session.Launch()!;
+        Assert.Equal(new CommandAction.OpenPath(@"C:\Users\adam\Été.pdf"), new CommandCatalog([]).ActionOf(command));
+        Assert.True(command.IsPrivate); // jamais compté ni écrit sur le disque
+    }
+
+    [Theory]
+    [InlineData(@"\\srv01\partage\")]
+    [InlineData(@"C:\Riot Games\")]
+    [InlineData("%temp%")]
+    [InlineData("shell:startup")]
+    public void Ne_lit_ni_le_reseau_ni_un_jeu(string typed)
+    {
+        Assert.Single(Names(typed));
+        Assert.Empty(_read);
+    }
+
+    [Fact]
+    public void Un_dossier_absent_ou_refuse_laisse_l_emplacement_tape() => Assert.Equal([@"D:\rien\x"], Names(@"D:\rien\x"));
+
+    [Fact]
+    public void Un_dossier_n_est_pas_relu_a_chaque_lettre()
+    {
+        foreach (var typed in new[] { @"C:\", @"C:\u", @"C:\us" }) Names(typed);
+        Assert.Equal([@"C:\"], _read);
+        _clock.Now += TimeSpan.FromSeconds(6); // un fichier a pu arriver entre-temps
+        Names(@"C:\use");
+        Assert.Equal(2, _read.Count);
+    }
+}

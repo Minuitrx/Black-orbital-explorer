@@ -38,6 +38,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     private readonly TrayIcon _tray;
     private readonly ActionRunner _runner;
     private readonly QueryEditor _editor = new();
+    private readonly FolderView _folderView = new(FolderView.ReadLocal, TimeProvider.System);
     private readonly GameWatcher _games;
     private readonly TextPainter _text = new();
     private readonly float[] _constants = new float[SceneConstants.FloatCount];
@@ -270,6 +271,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     {
         _moving = false;
         ForgetStorage();
+        _folderView.Forget();
         _engine.SetWindows(SearchList.Empty);
         _windowsKnown = _control = _shift = _alt = false;
         _session.Hide();
@@ -564,7 +566,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _commandsStale = false;
         var catalog = new CommandCatalog(loaded.Scenarios);
         _catalog = catalog;
-        _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search, _settings.Sites), Copied);
+        _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search, _settings.Sites), Copied, _folderView);
         _engine.SetApps(_apps);
         _engine.SetFiles(_files);
         _engine.SetRecent(_recent);
@@ -882,6 +884,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
 
     private void Explore()
     {
+        if (_session.Completion is { } folder)
+        {
+            Type(folder);
+            return;
+        }
         _session.Enter();
         FollowSession();
     }

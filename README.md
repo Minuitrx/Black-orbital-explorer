@@ -38,7 +38,7 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | `←` `→` pendant la saisie | Déplace le curseur, d'un mot ou d'un dossier avec `Ctrl`. `Début`, `Fin` et `Suppr` marchent aussi |
 | `Page ↑` `Page ↓` | Avance d'un écran dans une longue liste |
 | `Ctrl + V` | Colle dans la saisie, première ligne seulement |
-| `Tab` | Plonge dans la planète choisie |
+| `Tab` | Plonge dans la planète choisie, ou entre dans le dossier choisi |
 | `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |
 | `Ctrl + Entrée` | Sur un fichier : le montre dans son dossier |
 | `Ctrl + Maj + Entrée` | Sur une appli : la lance en administrateur, avec la demande de Windows |
@@ -63,6 +63,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`ferme spotify`** : demande à ses fenêtres de se fermer, comme un clic sur la croix. Cherche dans les titres et les noms d'applis, jamais dans un jeu.
 - **`volume 30`**, **`volume +10`** ou **`muet`** : le volume général de Windows.
 - **Un fichier ou un dossier** de Bureau, Documents, Téléchargements, Images, Vidéos ou Musique, dès trois lettres. Seuls les noms sont lus, et gardés en mémoire. Un fichier que tu ouvres d'ici est noté dans le compteur d'usage, sur ton PC seulement, pour remonter la fois suivante. `"fichiers": false` dans les réglages le coupe.
+- **Un chemin**, comme `C:\Users\` ou `~\Documents\` : ce que contient le dossier, filtré au fil des lettres. `Tab` entre dans le dossier choisi, `Ctrl + Retour arrière` remonte. Un partage réseau s'ouvre mais ne se liste pas : chaque lettre interrogerait le serveur.
 - **Un calcul**, comme `45*1,2`, `20% de 150`, `150+20%`, `2^10`, `racine(144)`, `17 mod 5` ou `2*pi`. Connaît aussi `log`, `ln`, `abs` et `arrondi`. Rouvre la scène et tape `*2` ou `+20%` : le calcul repart du dernier résultat.
 - **Une adresse IP avec son masque**, comme `192.168.1.10/26` : réseau, masque, plage, diffusion et masque inversé, chacun copiable.
 - **`/26`**, **`255.255.255.192`** ou **`50 machines`** : le masque, sa taille et son inverse. `192.168.1.1` ouvre la page de la box ou du switch.

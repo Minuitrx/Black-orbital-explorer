@@ -78,6 +78,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         }
     }
 
+    /// <summary>Saisie que la touche Tab met à la place : le dossier choisi, pour voir ce qu'il contient. Null pour plonger dans la planète.</summary>
+    public string? Completion => _visible && !_inside && Answer is null && Results.Count > 0 ? Selected?.Completion : null;
+
     /// <summary>QR code de la réponse choisie, ou null.</summary>
     public QrCode? Qr => _visible && !_inside && _answers.Count > 0 ? _answers[_answerIndex].Qr : null;
 
@@ -369,7 +372,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Rows = Results.Take(MaxRows)
             .Select(r => new SceneRow(r.Command.Name, r.Command.Description, r.Command.IsLeaf ? SelectedPlanet?.Color ?? r.Command.Color : r.Command.Color,
                 r.Command.Verb,
-                Aside: r.Command.IsFile || r.Command.IsWindow ? r.Command.Description : "",
+                Aside: r.Command.IsFile || r.Command.IsWindow || r.Command.IsPath && Results.Count > 1 ? r.Command.Description : "",
                 Match: r.Command is { IsPrivate: true, IsWindow: false } ? default : Match(r.Command.Name)))
             .ToList();
         SelectedRow = -1;

@@ -58,7 +58,7 @@ public static partial class QuickAnswers
         Example("ipconfig /all", "Un outil de Windows se lance sans le signe >, comme « gpresult /r » ou « Get-Service »"),
         Example("installe vlc", "Une appli à installer, avec winget"),
         Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),
-        Example("%temp%", "Un emplacement, comme « C:\\Windows » ou « \\\\srv01\\partage »"),
+        Example("~\\", "Un dossier, parcouru au clavier : Tab entre dedans. Aussi « C:\\Windows » ou « \\\\srv01\\partage »"),
         Example("meta = ", "Ce qu'une planète ouvre. « meta + » ajoute une étape"),
         Example("sign = \"Cordialement\"", "Un texte tout prêt. « sign = clip » prend le dernier texte copié"),
         Example("scenarios", "Les fichiers du lanceur, avec « reglages » et « journal »"),
