@@ -151,3 +151,21 @@ public class BuildNoiseTests
         Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds < 20, "La lecture d'une compilation est trop lente.");
     }
 }
+
+public class HiddenNameTests
+{
+    [Theory]
+    [InlineData("mode", "Couleurs de Windows", "mode sombre")]
+    [InlineData("eventvwr", "Observateur d’événements", "eventvwr")]
+    [InlineData("son", "Son", "")] // le nom affiché suffit
+    [InlineData("couleurs", "Couleurs de Windows", "")]
+    public void Une_ligne_dit_par_quel_autre_nom_elle_a_ete_trouvee(string typed, string name, string aside)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var session = new LauncherSession(new SearchEngine(catalog.Planets, usage, catalog.Extras), usage);
+        session.Show();
+        session.Type(typed);
+        Assert.Equal(aside, session.Rows.Single(r => r.Name == name).Aside);
+    }
+}
