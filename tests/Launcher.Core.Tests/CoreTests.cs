@@ -1123,6 +1123,20 @@ public class WorkdayTests
     }
 }
 
+public class SpareHotkeyTests
+{
+    [Fact]
+    public void Les_raccourcis_de_secours_s_ecrivent_aussi_dans_les_reglages()
+    {
+        foreach (var spare in Hotkey.Spares)
+        {
+            Assert.True(Hotkey.TryParse(spare.Label, out var read));
+            Assert.Equal(spare, read);
+            Assert.NotEqual(Hotkey.Default, spare);
+        }
+    }
+}
+
 /// <summary>Des phrases simples, traduites ici sans rien envoyer.</summary>
 public class PhraseTests
 {

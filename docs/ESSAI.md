@@ -29,6 +29,7 @@ La scène s'anime toute seule pendant une à deux minutes. Ne touche à rien : c
 ## 3. L'usage
 
 - [ ] `Alt + Espace` ouvre et ferme (déjà vu en CI).
+- [ ] Si `Alt + Espace` ouvre autre chose, comme PowerToys : le lanceur l'écrit en bas de l'écran et répond à `Ctrl + Alt + Espace`.
 - [ ] Tape le nom d'une appli à toi, puis d'une appli du Microsoft Store. Les deux se lancent.
 - [ ] `Ctrl + Maj + Entrée` sur une appli : Windows demande l'autorisation d'administrateur.
 - [ ] `lock`, `wifi` et `gpedit` font ce qu'ils disent. `gpedit` n'apparaît pas sur Windows Famille.

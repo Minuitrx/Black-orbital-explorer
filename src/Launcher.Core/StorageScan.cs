@@ -20,7 +20,16 @@ public sealed record StorageScan(IReadOnlyList<SizedEntry> Folders, IReadOnlyLis
         var folders = new List<SizedEntry>();
         Measure(root, recurse: false, files, biggest, stop);
         foreach (var folder in Subfolders(root))
-            folders.Add(new(folder, Measure(folder, recurse: true, files, biggest, stop)));
+        {
+            try
+            {
+                folders.Add(new(folder, Measure(folder, recurse: true, files, biggest, stop)));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Dossier supprimé pendant la mesure : les autres comptent toujours.
+            }
+        }
         return new(
             folders.OrderByDescending(f => f.Bytes).ToList(),
             files.UnorderedItems.Select(f => f.Element).OrderByDescending(f => f.Bytes).ToList());

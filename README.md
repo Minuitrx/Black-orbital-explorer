@@ -47,6 +47,8 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | `Échap` | Revient en orbite, puis ferme |
 | `F3` | Affiche les mesures |
 
+Si une autre application tient déjà `Alt + Espace`, comme PowerToys Run, le lanceur prend `Ctrl + Alt + Espace` en attendant et l'écrit en bas de l'écran.
+
 L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.exe` l'ouvre aussi. Un clic droit donne les fichiers à modifier, le démarrage avec Windows (désactivé d'origine) et `Quitter`.
 
 ## Ce qu'on peut taper
