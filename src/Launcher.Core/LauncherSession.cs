@@ -109,7 +109,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         _fromClipboard = copied is not null;
         _answers = Calculation is not null ? [] : machine?.Invoke(query) ?? copied ?? QuickAnswers.For(query);
         _answerIndex = 0;
-        Tint = _answers.Count > 0 && !_fromClipboard ? ColorAnswers.Read(query) : null;
+        // De « #ff8 » à « #ff8a1f », deux lettres ne forment pas une couleur : la teinte reste, sinon l'horizon clignoterait.
+        Tint = _fromClipboard ? null : ColorAnswers.Read(query) ?? (Tint is { } tint && ColorAnswers.IsUnfinished(query) ? tint : null);
         Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
         else if (Query.Trim().Length == 0) Selected = SelectedPlanet;
@@ -139,6 +140,17 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         for (var i = 0; i < list.Count; i++) if (list[i] == Selected) index = i;
         Choose(list[Loop(index + step, list.Count)]);
         if (_inside) Enter();
+        UpdateRows();
+    }
+
+    /// <summary>Avance ou recule d'un écran dans une longue liste, et s'arrête au bout. Ailleurs, ne fait rien.</summary>
+    public void Page(int direction)
+    {
+        var (index, count) = _inside ? (_itemIndex, _items.Count) : (_answerIndex, _answers.Count);
+        if (count == 0) return;
+        index = Math.Clamp(index + direction * MaxRows, 0, count - 1);
+        if (_inside) _itemIndex = index;
+        else _answerIndex = index;
         UpdateRows();
     }
 

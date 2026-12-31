@@ -87,8 +87,8 @@ internal static class AppFiles
         }
     }
 
-    /// <summary>Lit les scénarios, et crée le fichier d'exemple s'il n'existe pas.</summary>
-    public static ScenarioLoadResult LoadScenarios()
+    /// <summary>Lit les scénarios, et crée le fichier d'exemple s'il n'existe pas. Null si le fichier est verrouillé par une autre application.</summary>
+    public static ScenarioLoadResult? LoadScenarios()
     {
         try
         {
@@ -99,6 +99,7 @@ internal static class AppFiles
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log($"Scénarios inaccessibles : {e.Message}");
+            return null;
         }
         return ScenarioFile.Parse(DefaultScenarios);
     }

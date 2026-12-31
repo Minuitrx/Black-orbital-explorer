@@ -13,7 +13,11 @@ public class RandomInputTests
         "erreur ", "http ", "0x", "80070005", "ffffffff", "-", "port ", "chmod ", "777", "rwx", "date ", "31/12/9999", "1/1/0001", "dans ", "il y a ", "9999", " jours",
         " ans", " mois", "192.168.1.10", "/26", "/0", "/32", " en ", "255.255.255.0", "mdp ", "go", " en to", "1e308", "99999999999999999999999999999", "0,1", "%", "^", "*", "/",
         "(", ")", "+", ">", "> ", "?", "clip ", "clean", "dev", "val", "base64 ", "sha256 ", "url ", "%zz", "%20", "epoch ", "uuid", "https://", "github.com", ".", " ", "  ", "é", "ß",
-        "İ", "ﬁ", "🚀", "👨‍👩‍👧", "\u200B", "\u202E", "\uD83D", "\uDE80", "a", "=", "«", "'", "\"", "\\", "{0}", "\t", "\0", "ip", "hex", "bin", "0b101", "infinity", "NaN"
+        "İ", "ﬁ", "🚀", "👨‍👩‍👧", "\u200B", "\u202E", "\uD83D", "\uDE80", "a", "=", "«", "'", "\"", "\\", "{0}", "\t", "\0", "ip", "hex", "bin", "0b101", "infinity", "NaN",
+        "#", "ff8a1f", "rgb(", "hsl ", "255, ", "360 ", "note ", "notes", "volume ", "muet", "ferme ", "lance ", "ouvre l'", "bloc", "meta = ", "meta + ", "sign = ", "sign + ", "heure ",
+        "tokyo", "new york", "km", " en miles", "°c", " en f", "min", "pc", "texte", "qr ", "qr wifi ", "hash ", "C:\\a b.iso", "\\\\srv\\x", "yt ", "gh ", "event ", "4625", "verrouillé", "sid ",
+        "S-1-5-", "21-1-2-3-", "500", "4294967295", "99999999999", "administrateurs", "cron ", "* ", "*/5 ", "*/0 ", "0 3 * * 1", "1-5", "jan", "mon", "@daily", "::", ":", "fe80", "2001:db8::1", "/64",
+        "/128", "/129", "00:1a:2b:3c:4d:5e", "mac ", "racine(", "sqrt", "log(", "ln", "abs", " mod ", "pi", "²", "rdp srv01", "ssh a@b", ":22", "“", "”", "»"
     ];
 
     private static string Query(Random random) => string.Concat(Enumerable.Range(0, random.Next(1, 8)).Select(_ => s_pieces[random.Next(s_pieces.Length)]));
@@ -22,9 +26,10 @@ public class RandomInputTests
     {
         var catalog = new CommandCatalog([]);
         usage = new UsageTracker(TimeProvider.System);
-        var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate));
+        var engine = new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate), () => "copié");
         engine.SetApps(SearchList.From(AppCatalog.Build([new("Spotify", @"C:\a\Spotify.lnk"), new("Éditeur 🚀", @"C:\a\e.lnk"), new("a", @"C:\a\a.lnk")])));
-        return new(engine, usage, _ => null, q => NetworkAnswers.Asks(q) ? [new("10.0.0.1", "Adresse", "Copier", "10.0.0.1")] : null);
+        engine.SetWindows(SearchList.From([LauncherCommand.ForWindow(12, "Sans titre - Bloc-notes", "notepad.exe"), LauncherCommand.ForWindow(34, "🚀", "a.exe"), LauncherCommand.ForWindow(35, "a", "a.exe")]));
+        return new(engine, usage, _ => null, q => QrAnswers.For(q, "copié 🚀\r\n") ?? (TextTools.Asks(q) ? TextTools.For("{\"a\":1}") : NetworkAnswers.Asks(q) ? [new("10.0.0.1", "Adresse", "Copier", "10.0.0.1")] : null));
     }
 
     [Fact]
@@ -32,8 +37,10 @@ public class RandomInputTests
     {
         var random = new Random(Seed);
         var session = Session(out _);
+        var catalog = new CommandCatalog([]);
+        var actions = new HashSet<Type>();
         session.Show();
-        for (var i = 0; i < 40_000; i++)
+        for (var i = 0; i < 60_000; i++)
         {
             var query = Query(random);
             var start = Stopwatch.GetTimestamp();
@@ -44,7 +51,14 @@ public class RandomInputTests
                 Assert.InRange(session.SelectedRow, -1, Math.Max(0, session.Rows.Count - 1));
                 Assert.True(session.Rows.Count <= LauncherSession.MaxRows);
                 Assert.All(session.Rows, r => Assert.InRange(r.Match.Start + r.Match.Length, 0, r.Name.Length));
-                _ = session.Answer;
+                _ = (session.Answer, session.Whole, session.Qr, session.Tint, session.Position);
+                session.Page(random.Next(-1, 2));
+                // Chaque ligne proposée doit savoir ce qu'elle fait, et ce que Ctrl + C en copie.
+                foreach (var result in session.Results)
+                {
+                    actions.Add(catalog.ActionOf(result.Command).GetType());
+                    _ = catalog.TextOf(result.Command);
+                }
                 if (random.Next(4) == 0) session.Enter();
                 if (random.Next(4) == 0) session.Escape();
                 if (session.Mode == SceneMode.Hidden) session.Show();
@@ -55,6 +69,9 @@ public class RandomInputTests
             }
             Assert.True(Stopwatch.GetElapsedTime(start).TotalMilliseconds < 1500, $"« {query} » bloque la saisie.");
         }
+        // Le hasard doit vraiment atteindre ces commandes, sinon ce test ne prouve rien.
+        Assert.Superset(new HashSet<Type> { typeof(CommandAction.Note), typeof(CommandAction.Volume), typeof(CommandAction.CloseWindows), typeof(CommandAction.Assign), typeof(CommandAction.Terminal),
+            typeof(CommandAction.OpenPath), typeof(CommandAction.RemoteDesktop), typeof(CommandAction.Browse), typeof(CommandAction.Open), typeof(CommandAction.SwitchTo) }, actions);
     }
 
     [Fact]
@@ -118,7 +135,7 @@ public class RandomInputTests
     [Fact]
     public void Un_fichier_de_reglages_ou_de_scenarios_abime_ne_plante_pas()
     {
-        string[] pieces = ["{", "}", "[", "]", "\"raccourci\"", "\"jeux\"", "\"key\"", "\"steps\"", "\"action\"", "\"open\"", ":", ",", "null", "1e999", "\"Alt+Espace\"", "true", "\"\"", "\"dev\"", " ", "\\", "é"];
+        string[] pieces = ["{", "}", "[", "]", "\"raccourci\"", "\"jeux\"", "\"key\"", "\"steps\"", "\"action\"", "\"open\"", "\"copy\"", "\"text\"", "\"sites\"", "\"yt\"", ":", ",", "null", "1e999", "\"Alt+Espace\"", "true", "\"\"", "\"dev\"", " ", "\\", "é"];
         var random = new Random(Seed);
         for (var i = 0; i < 20_000; i++)
         {

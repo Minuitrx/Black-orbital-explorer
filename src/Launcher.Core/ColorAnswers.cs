@@ -23,6 +23,9 @@ public static partial class ColorAnswers
         int Number(string group) => int.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Vrai pour « #ff8a » : entre une couleur courte et une couleur complète.</summary>
+    public static bool IsUnfinished(string query) => query.Trim() is ['#', .. { Length: 4 or 5 } digits] && digits.All(char.IsAsciiHexDigit);
+
     public static IReadOnlyList<PlanetItem>? For(string query)
     {
         if (Read(query) is not { } color) return null;

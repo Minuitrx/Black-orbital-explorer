@@ -59,6 +59,9 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     public (float X, float Y) Center { get; private set; }
     public float Scale { get; private set; }
 
+    /// <summary>Largeur de l'anneau par rapport à un cercle : un écran large a de la place sur les côtés.</summary>
+    public float Stretch { get; private set; } = 1;
+
     /// <summary>Ce qui se trouve sous la souris. L'éclairage suit en douceur au prochain <see cref="Advance"/>.</summary>
     public SceneHit Hovered { get; set; }
 
@@ -166,6 +169,8 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
         double centerX = w / 2, centerY = h * (w < 600 ? .43 : .385);
         Center = ((float)centerX, (float)centerY);
         Scale = (float)scale;
+        var stretch = Math.Clamp(w / (h * 1.3), 1, 1.35);
+        Stretch = (float)stretch;
         var moon = Math.Max(9, Math.Min(w * .013, 16));
 
         for (var i = 0; i < _planets.Length; i++)
@@ -178,8 +183,8 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
             Ease(ref state.Slot, SlotOf(i, selected), f);
             Ease(ref state.Hover, Hovered == new SceneHit(HitKind.Planet, i) ? 1 : 0, f);
 
-            var angle = i * Math.Tau / _planets.Length + _rotation;
-            var orbit = Project(3 * Math.Sin(angle), 0, 3 * Math.Cos(angle), state.Size * (1 + .07 * state.Hover * (1 - state.Hot)), scale, centerX, centerY);
+            var angle = Spread(i * Math.Tau / _planets.Length + _rotation);
+            var orbit = Project(3 * stretch * Math.Sin(angle), 0, 3 * Math.Cos(angle), state.Size * (1 + .07 * state.Hover * (1 - state.Hot)), scale, centerX, centerY);
             var slotX = state.Slot * w;
             var moonY = horizonY + bigRadius - Math.Sqrt(Math.Max(0, bigRadius * bigRadius - slotX * slotX)) - moon * .45;
             var landedRadius = moon * Math.Pow(bigRadius / moon, state.Hot);
@@ -264,6 +269,12 @@ public sealed class SceneAnimator(LauncherSession session, UsageTracker usage)
     }
 
     private static double Mix(double a, double b, double t) => a + (b - a) * t;
+
+    /// <summary>
+    /// Écarte les planètes sur les côtés, où la perspective les tasse : à intervalles égaux, les voisines se touchent. La planète choisie ne
+    /// bouge pas, et la rotation reste continue.
+    /// </summary>
+    private static double Spread(double angle) => angle - .2 * Math.Sin(3 * angle) - .05 * Math.Sin(2 * angle);
 
     /// <summary>Ramène un angle entre -π et π, pour tourner par le chemin le plus court.</summary>
     private static double Wrap(double angle) => ((angle + Math.PI) % Math.Tau + Math.Tau) % Math.Tau - Math.PI;
