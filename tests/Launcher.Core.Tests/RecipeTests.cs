@@ -220,3 +220,27 @@ public class NoteOrFileTests
         Assert.Equal(expected, engine.Search(typed).Select(r => r.Command.Name));
     }
 }
+
+public class FalseFriendTests
+{
+    /// <summary>Des saisies ordinaires qui ressemblent à une commande : elles restent des recherches, telles quelles.</summary>
+    [Theory]
+    [InlineData("film en français")]
+    [InlineData("connexion banque")]
+    [InlineData("comment changer un pneu")]
+    [InlineData("compte bancaire")]
+    [InlineData("service client")]
+    [InlineData("port usb")]
+    [InlineData("route 66")]
+    [InlineData("fromage ou dessert")]
+    [InlineData("kill bill")]
+    public void Une_recherche_ordinaire_le_reste(string typed)
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var catalog = new CommandCatalog([]);
+        var session = new LauncherSession(new SearchEngine(catalog.Planets, usage, catalog.Extras, new WebSearch(WebSearch.DefaultTemplate)), usage);
+        session.Show();
+        session.Type(typed);
+        Assert.Equal([$"Chercher « {typed} »"], session.Rows.Select(r => r.Name.Replace(' ', ' ')));
+    }
+}
