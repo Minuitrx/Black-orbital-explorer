@@ -84,7 +84,7 @@ float2 Terrain(float3 q, float seed, float3 salt, float closeness)
         float3 fine = float3(dot(q, float3(0.36, 0.48, -0.80)), dot(q, float3(-0.80, 0.60, 0.00)), dot(q, float3(0.48, 0.64, 0.60)));
         grain = (ValueNoise(fine * 27.0) - 0.5) + (ValueNoise(fine.zxy * 61.0) - 0.5) * 0.55;
         // Sur des courants, trop de grain ferait de la roche.
-        grain *= closeness * (kind == 0 || kind == 4 ? 0.35 : 1.0);
+        grain *= closeness * (kind == 0 || kind == 4 ? 0.35 : kind == 2 ? 0.6 : 1.0);
         warp += grain * 0.055;
     }
 
@@ -112,7 +112,7 @@ float2 Terrain(float3 q, float seed, float3 salt, float closeness)
 
     float height = smoothstep(0.28, 0.70, detail);
     if (kind == 1) height = cracks;
-    if (kind == 2) height = smoothstep(0.44, 0.60, warp);
+    if (kind == 2) height = smoothstep(0.46, 0.56, warp) * (0.55 + 0.45 * smoothstep(0.52, 0.80, warp + grain * 0.12));
     if (kind == 3) height = smoothstep(0.22, 0.95, cracks);
     if (kind == 4) height = 0.5 + 0.5 * sin(warp * 15.4 + q.y * 3.0 + detail * 4.0);
     if (kind == 5)
@@ -222,7 +222,7 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
                     {
                         float2 terrain = Terrain(OnPlanet(k == 0 ? normal : normalize(normal + sun * 0.035), turn), seed, salt, closeness);
                         if (k == 0) { band = terrain.x; detail = terrain.y; }
-                        else relief = clamp(1.0 + (band - terrain.x) * 1.5 * closeness, 0.45, 1.6);
+                        else relief = clamp(1.0 + (band - terrain.x) * 1.5 * closeness, seed == 2.0 ? 0.68 : 0.45, 1.6);
                     }
 
                     // Fond, sommets, lueur propre et brillance de chaque genre.
@@ -235,8 +235,9 @@ float4 PixelMain(float4 position : SV_Position) : SV_Target
                     [branch] if (kind == 2 && radius > 64.0)
                     {
                         float3 street = OnPlanet(normal, turn);
-                        ember = smoothstep(0.55, 1.0, ValueNoise(street * 40.0)) * smoothstep(0.50, 0.78, ValueNoise(street * 6.0 + 2.6)) * band * 1.7
-                            * (1.0 - smoothstep(0.0, 0.35, lit)) * closeness;
+                        float town = smoothstep(0.42, 0.80, ValueNoise(street * 7.0 + 2.6));
+                        ember = (smoothstep(0.62, 0.95, ValueNoise(street * 74.0)) * 2.6 * town + 0.10 * town * town) * smoothstep(0.15, 0.55, band)
+                            * (1.0 - smoothstep(0.0, 0.30, lit)) * closeness;
                     }
                     if (kind == 3) { low = second * 0.55; high = lerp(main, float3(1.0, 0.86, 0.55), band * band * 0.55); white = 0.0; ember = band * 0.22; gloss = 0.08; }
                     if (kind == 4) { low = lerp(second, main, 0.25) * 0.6; white = smoothstep(0.86, 1.0, band) * 0.3; }
