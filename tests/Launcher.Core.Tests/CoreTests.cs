@@ -1283,14 +1283,104 @@ public class PhraseTests
     [InlineData("pourquoi le ciel est bleu")]
     [InlineData("s'il te plaît")]
     [InlineData("mets le son à 300")]
-    [InlineData("c'est quoi un vlan")] // ne lance pas Valorant
-    [InlineData("explique-moi le dns")] // ne vide pas le cache DNS
+    [InlineData("c'est quoi un trombone")]
     [InlineData("comment installer docker")]
     [InlineData("combien vaut 100 dollars en euros")]
     public void Une_phrase_inconnue_reste_une_recherche(string typed)
     {
         _session.Type(typed);
         Assert.Contains(typed, Assert.Single(_session.Results).Command.Name);
+    }
+
+    [Theory]
+    [InlineData("c'est quoi un vlan", "VLAN")] // ne lance pas Valorant
+    [InlineData("vlan", "VLAN")]
+    [InlineData("explique-moi le dns", "DNS")] // ne vide pas le cache DNS
+    [InlineData("à quoi sert le DHCP ?", "DHCP")]
+    [InlineData("les gpo", "GPO")]
+    [InlineData("rdp", "RDP")]
+    [InlineData("def forêt", "Forêt")]
+    public void Un_mot_du_metier_a_sa_definition(string typed, string name)
+    {
+        _session.Type(typed);
+        Assert.StartsWith(name + " · ", Assert.Single(_session.Rows).Name);
+        Assert.StartsWith(name + " : ", _session.Whole); // le texte entier s'affiche sous la ligne
+        Assert.Equal(_session.Whole, _session.Answer);
+    }
+
+    [Theory]
+    [InlineData("dns", "Vider le cache DNS")]
+    [InlineData("vpn", "VPN")]
+    [InlineData("val", "Valorant")]
+    public void Une_commande_passe_avant_une_definition(string typed, string expected)
+    {
+        _session.Type(typed);
+        Assert.Equal(expected, _session.Rows[0].Name);
+        Assert.NotEmpty(_session.Results);
+    }
+
+    [Fact]
+    public void Chaque_definition_se_trouve_et_tient_a_l_ecran()
+    {
+        Assert.InRange(Glossary.Count, 80, 200);
+        foreach (var name in Glossary.Names)
+        {
+            var item = Assert.Single(Glossary.For(name)!);
+            Assert.InRange(item.Name.Length, 5, 70);
+            Assert.InRange(item.Value.Length, 40, 420);
+        }
+        Assert.Null(Glossary.For("zorglub"));
+        Assert.Null(Glossary.For("x"));
+    }
+
+    [Theory]
+    [InlineData("5!", "120")]
+    [InlineData("27!", "10888869450418352160768000000")]
+    [InlineData("sin 30", "0,5")]
+    [InlineData("cos(180)", "-1")]
+    [InlineData("tan 45 + 1", "2")]
+    [InlineData("la moitié de 75", "37,5")]
+    [InlineData("racine carrée de 144", "12")]
+    [InlineData("3/4 en %", "75")]
+    public void Calcule_aussi_en_toutes_lettres(string typed, string expected)
+    {
+        _session.Type(typed);
+        Assert.Equal(expected, _session.Answer);
+    }
+
+    [Theory]
+    [InlineData("28!")]
+    [InlineData("2,5!")]
+    [InlineData("tan 90")]
+    [InlineData("3/1/2027")] // une date
+    [InlineData("2027-01-03")]
+    public void N_invente_pas_un_calcul(string typed) => Assert.False(Calculator.TryEvaluate(typed, out _));
+
+    [Theory]
+    [InlineData("3/1/2027", "Dimanche 3 janvier 2027")]
+    [InlineData("3 janvier", "Dimanche 3 janvier 2027")]
+    [InlineData("1er mai 2027", "Samedi 1er mai 2027")]
+    [InlineData("29 février", "Mardi 29 février 2028")]
+    [InlineData("jeudi", "Jeudi 7 janvier 2027")]
+    [InlineData("vendredi prochain", "Vendredi 1er janvier 2027")]
+    [InlineData("jeudi dernier", "Jeudi 24 décembre 2026")]
+    [InlineData("après-demain", "Samedi 2 janvier 2027")]
+    [InlineData("jours avant 3 janvier", "3 jours")]
+    [InlineData("âge 12/05/2004", "22 ans et 7 mois")]
+    [InlineData("né le 29/2/2004", "22 ans et 10 mois")]
+    [InlineData("né le 1er janvier 2026", "11 mois")]
+    public void Lit_un_jour_comme_on_l_ecrit(string typed, string expected) =>
+        Assert.Equal(expected, (QuickAnswers.Calendar(typed, new(2026, 12, 31)) ?? QuickAnswers.Date(typed, new(2026, 12, 31)))![0].Name, ignoreCase: true);
+
+    [Theory]
+    [InlineData("192.168.0.0/16 en 4", "192.168.0.0/18", 4)]
+    [InlineData("192.168.1.0/24 en 5 réseaux", "192.168.1.0/27", 8)]
+    [InlineData("192.168.1.0/24 en 26", "192.168.1.0/26", 4)]
+    [InlineData("192.168.1.0/24 en 26 sous-réseaux", "192.168.1.0/29", 32)]
+    public void Decoupe_en_un_nombre_de_reseaux(string typed, string first, int count)
+    {
+        var rows = QuickAnswers.For(typed);
+        Assert.Equal((first, count), (rows[0].Name, rows.Count));
     }
 
     [Fact]

@@ -94,7 +94,9 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **`texte`** : le dernier texte copié en JSON lisible, majuscules, minuscules, sans accents, sur une ligne, trié ou sans doublon.
 - **`qr https://…`** : un QR code à l'écran, à viser avec ton téléphone. `qr` seul prend le dernier texte copié. `qr wifi NomDuRéseau motdepasse` partage un Wi-Fi. Tout est dessiné ici, rien n'est envoyé.
 - **`hash C:\iso\windows.iso`** : l'empreinte SHA-256 d'un fichier, dans un terminal.
+- **`vlan`** ou **`c'est quoi le dhcp`** : une centaine de mots du métier (réseau, Active Directory, stockage, sécurité, support) avec une définition courte, écrite dans le lanceur. Rien n'est cherché en ligne, et `Entrée` la copie. Une appli ou un réglage du même nom passe avant.
 - **`8h45 à 12h30 et 13h30 à 17h`** ou **`14h30 + 2h15`** : des heures comptées, en minutes et en heures décimales.
+- **`3/1/2027`**, **`3 janvier`**, **`lundi prochain`** ou **`âge 12/05/2004`** : une date en clair, le nombre de jours, la semaine.
 - **`jours avant noel`**, **`du 4/1/2027 au 29/1/2027`**, **`semaine 12`**, **`feries`** : des jours comptés, avec les jours ouvrés de France.
 - **`100 ht`**, **`120 ttc`**, **`moyenne 12 15 18`**, **`ascii é`** : les petits calculs du travail.
 - **`ipconfig /all`**, **`gpresult /r`**, **`Get-Service`** : un outil de Windows reconnu à son nom part dans un terminal, sans taper `>`.

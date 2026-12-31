@@ -67,6 +67,16 @@ public static partial class QuickAnswers
             if (text == "hier") rows = Date("il y a 1 jour", today)!;
             return text == "semaine" ? [rows[3], .. rows.Take(3)] : rows;
         }
+        if (text is "apres-demain" or "apres demain") return Date("dans 2 jours", today);
+        if (text is "avant-hier" or "avant hier") return Date("il y a 2 jours", today);
+        if (WeekdayText().Match(text) is { Success: true } named)
+        {
+            var wantedDay = (DayOfWeek)((Array.IndexOf(s_weekdays, named.Groups["day"].Value) + 1) % 7);
+            var ahead = ((int)wantedDay - (int)today.DayOfWeek + 7) % 7;
+            return named.Groups["last"].Success ? Date($"il y a {7 - ahead} jours", today) : Date($"dans {(ahead == 0 ? 7 : ahead)} jours", today);
+        }
+        if (NamedDayText().IsMatch(text)) return TryDay(text, today, false, out var written) ? Date(written.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), today) : null;
+        if (AgeText().Match(text) is { Success: true } born) return TryDay(born.Groups["day"].Value, today, true, out var birth) ? Age(birth, today) : null;
         if (WeekText().Match(text) is { Success: true } week)
         {
             var number = int.Parse(week.Groups["n"].Value, CultureInfo.InvariantCulture);
@@ -97,6 +107,30 @@ public static partial class QuickAnswers
 
         static string Day(DateOnly day) => Ordinal(day.ToString("d MMMM", French));
         static string Short(DateOnly day) => day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    }
+
+    private static readonly string[] s_months = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+
+    private static readonly string[] s_weekdays = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+
+    /// <summary>Âge d'une personne, d'un contrat ou d'un PC. Null si le jour n'est pas encore passé.</summary>
+    private static List<PlanetItem>? Age(DateOnly birth, DateOnly today)
+    {
+        if (birth > today) return null;
+        var years = today.Year - birth.Year;
+        if (birth.AddYears(years) > today) years--;
+        // Né un 29 février : AddYears donne le 28 les autres années.
+        var next = birth.AddYears(years + 1);
+        var months = 0;
+        while (birth.AddYears(years).AddMonths(months + 1) <= today) months++;
+        var days = today.DayNumber - birth.DayNumber;
+        var wait = next.DayNumber - today.DayNumber;
+        return
+        [
+            Row(years == 0 ? months > 0 ? $"{months} mois" : "Moins d’un mois" : $"{years} {(years > 1 ? "ans" : "an")}{(months > 0 ? $" et {months} mois" : "")}", $"Depuis le {Ordinal(birth.ToString("dddd d MMMM yyyy", French)).Replace("Le ", "le ")}"),
+            Row($"{days.ToString("#,0", French)} {(days > 1 ? "jours" : "jour")}", "En jours"),
+            Row(Ordinal(next.ToString("dddd d MMMM yyyy", French)), $"{years + 1} {(years > 0 ? "ans" : "an")}, dans {wait} {(wait > 1 ? "jours" : "jour")}")
+        ];
     }
 
     /// <param name="first">Premier jour.</param>
@@ -131,6 +165,19 @@ public static partial class QuickAnswers
     private static bool TryDay(string text, DateOnly today, bool past, out DateOnly day)
     {
         if (DateOnly.TryParseExact(text, ["d/M/yyyy", "yyyy-M-d"], CultureInfo.InvariantCulture, DateTimeStyles.None, out day)) return day.Year is > 1 and < 9999;
+        if (NamedDayText().Match(text) is { Success: true } named)
+        {
+            int number = int.Parse(named.Groups["n"].Value, CultureInfo.InvariantCulture), month = Array.IndexOf(s_months, named.Groups["month"].Value) + 1;
+            // Sans année : le prochain, ou le dernier passé. Huit ans suffisent pour retrouver un 29 février.
+            int[] years = named.Groups["year"].Success ? [int.Parse(named.Groups["year"].Value, CultureInfo.InvariantCulture)] : [.. Enumerable.Range(0, 9).Select(n => today.Year + (past ? -n : n))];
+            foreach (var year in years)
+                if (number >= 1 && number <= DateTime.DaysInMonth(year, month) && new DateOnly(year, month, number) is var found && (named.Groups["year"].Success || (past ? found <= today : found >= today)))
+                {
+                    day = found;
+                    return true;
+                }
+            return false;
+        }
         // Une fête par son début, « noel » ou « nouvel an » : la prochaine, ou la dernière passée.
         var all = Holidays(today.Year - 1).Concat(Holidays(today.Year)).Concat(Holidays(today.Year + 1)).Where(h => text.Length > 3 && Named(h.Name, text));
         // Le dimanche de Pâques n'est pas férié, mais c'est lui qu'on cherche.
@@ -242,6 +289,15 @@ public static partial class QuickAnswers
 
     [GeneratedRegex(@"\d+", RegexOptions.CultureInvariant)]
     private static partial Regex NumberText();
+
+    [GeneratedRegex(@"^(le\s+)?(?<n>\d{1,2})(er)?\s+(?<month>janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(\s+(?<year>(19|20)\d{2}))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex NamedDayText();
+
+    [GeneratedRegex(@"^(ce\s+)?(?<day>lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(\s+(prochain|(?<last>dernier)))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex WeekdayText();
+
+    [GeneratedRegex(@"^(age|ne\s+le|nee\s+le|age\s+de|ne\(e\)\s+le)\s+(?<day>\d\S{7,9}|\d{1,2}(er)?\s\S+\s\d{4})$", RegexOptions.CultureInvariant)]
+    private static partial Regex AgeText();
 
     [GeneratedRegex(@"^semaine\s+(?<n>\d{1,2})(\s+(de\s+)?(?<year>\d{4}))?$", RegexOptions.CultureInvariant)]
     private static partial Regex WeekText();

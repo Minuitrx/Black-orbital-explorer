@@ -45,7 +45,7 @@ public static partial class QuickAnswers
             Example("500 go en to", "Une taille, ou une base avec 0xff"),
             Example("10 go à 100 mbps", "La durée d'une copie"),
             Example("#ff8a1f", "Une couleur, montrée en grand et réécrite"),
-            Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
+            Example("dans 45 jours", "Une date, comme « 3/1/2027 », « lundi prochain » ou « il y a 2 mois »"),
             Example("jours avant noel", "Des jours comptés, ouvrés aussi. « du 4/1/2027 au 29/1/2027 », « feries », « semaine 12 »"),
             Example("8h45 à 12h30", "Des heures comptées : « 14h30 + 2h15 », plusieurs plages avec « et »"),
             Example("heure tokyo", "L'heure dans une grande ville")
@@ -57,6 +57,7 @@ public static partial class QuickAnswers
             Example("50 machines", "Le plus petit masque qui suffit. « /26 » donne le masque et sa taille"),
             Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),
             Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
+            Example("c'est quoi un vlan", "La définition d'un mot du métier, écrite dans le lanceur. « vlan » seul suffit"),
             Example("port 3389", "Un port connu, par son numéro ou son service"),
             Example("rdp srv01", "Une machine, avec « ssh », « ping », « dns », « tnc srv01 3389 »…"),
             Example("osi", "Un aide-mémoire : les couches réseau, « rj45 » ou « fsmo »")

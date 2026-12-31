@@ -114,6 +114,17 @@ public static partial class Phrases
         (Go, "ouvre {x}", false, false),
         (OpenThe, "ouvre {x}", false, false),
         (Show, "ouvre {x}", false, false),
+        (Half, "({x})/2", false, false),
+        (Third, "({x})/3", false, false),
+        (Quarter, "({x})/4", false, false),
+        (Double, "({x})*2", false, false),
+        (Triple, "({x})*3", false, false),
+        (Root, "racine({x})", false, false),
+        (Percent, "({x})*100", false, false),
+        (CopyTime, "{x} à {n}", false, false),
+        (Stamp, "epoch {x}", false, false),
+        (HttpCode, "http {x}", false, false),
+        (Mine, "{x}", false, false),
         (What, "{x}", false, true)
     ];
 
@@ -166,7 +177,7 @@ public static partial class Phrases
     [GeneratedRegex(@"^((on est )?(en )?quelle semaine( on est| est[ -]on| sommes[ -]nous)?|(quel est le )?numero de( la)? semaine|semaine actuelle)$", RegexOptions.CultureInvariant)]
     private static partial Regex Week { get; }
 
-    [GeneratedRegex(@"^(combien de jours (avant|jusqu'a|d'ici)|dans combien de (jours|temps)( c'est| est| tombe)?|c'est quand|quand (est|tombe)) (le |la |l')?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(combien de jours (avant|jusqu'au?|d'ici( au?)?)|dans combien de (jours|temps)( c'est| est| tombe)?|c'est quand|quand (est|tombe)) (le |la |l')?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Until { get; }
 
     [GeneratedRegex(@"^((les |prochains? |quels sont les )*jours? feries?( de| en)?( (?<x>\d{4}))?|prochain ferie)$", RegexOptions.CultureInvariant)]
@@ -280,6 +291,39 @@ public static partial class Phrases
     [GeneratedRegex(@"^(affiche|montre|trouve|cherche|donne|demarre|execute)[rz]?([ -]moi)? (le |la |les |l'|mon |ma |mes )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Show { get; }
 
-    [GeneratedRegex(@"^(c'est quoi|que veut dire|que signifie|ca veut dire quoi|qu'est[ -]ce que( c'est( que)?)?|explique([ -]moi)?|definition( de)?) (l'|le |la |les |un |une |des )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(la |le )?moitie d(e |')(?<x>\d[\d ,.]*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Half { get; }
+
+    [GeneratedRegex(@"^(le |un )?tiers d(e |')(?<x>\d[\d ,.]*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Third { get; }
+
+    [GeneratedRegex(@"^(le |un )?quart d(e |')(?<x>\d[\d ,.]*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Quarter { get; }
+
+    [GeneratedRegex(@"^(le )?double d(e |')(?<x>\d[\d ,.]*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Double { get; }
+
+    [GeneratedRegex(@"^(le )?triple d(e |')(?<x>\d[\d ,.]*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Triple { get; }
+
+    [GeneratedRegex(@"^(la )?racine( carree)? d(e |')(?<x>\d[\d ,.]*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Root { get; }
+
+    [GeneratedRegex(@"^(?<x>\d[\d ,.()+*/-]*) en (%|pour ?cent(age)?)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Percent { get; }
+
+    [GeneratedRegex(@"^(temps|duree) (de |d')?(copie|transfert|telechargement)?( de| pour)? ?(?<x>\d[\d,.]* ?[kmgt]i?o) (a |en |sur )?(?<n>\d[\d,.]* ?[kmg](bps|bit/s|bits?|o/s|b/s))$", RegexOptions.CultureInvariant)]
+    private static partial Regex CopyTime { get; }
+
+    [GeneratedRegex(@"^timestamp (?<x>\d+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Stamp { get; }
+
+    [GeneratedRegex(@"^(code|erreur|statut) http (?<x>\d{3})$", RegexOptions.CultureInvariant)]
+    private static partial Regex HttpCode { get; }
+
+    [GeneratedRegex(@"^(mes|mon|ma) (?<x>\S.*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Mine { get; }
+
+    [GeneratedRegex(@"^(c'est quoi|c quoi|cest quoi|kesako|kezako|def|a quoi (sert|servent|ca sert)|que veut dire|que signifie|ca veut dire quoi|qu'est[ -]ce que( c'est( que)?)?|explique([ -]moi)?|definition( de)?) (l'|le |la |les |un |une |des )?(?<x>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex What { get; }
 }
