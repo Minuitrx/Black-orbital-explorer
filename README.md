@@ -37,6 +37,7 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | Flèches ou molette | Change de planète ou de résultat |
 | `←` `→` pendant la saisie | Déplace le curseur, d'un mot ou d'un dossier avec `Ctrl`. `Début`, `Fin` et `Suppr` marchent aussi |
 | `Page ↑` `Page ↓` | Avance d'un écran dans une longue liste |
+| `Ctrl + ↑` `Ctrl + ↓` | Rappelle les saisies précédentes. Elles restent en mémoire vive et disparaissent quand le lanceur quitte |
 | `Ctrl + V` | Colle dans la saisie, première ligne seulement |
 | `Tab` | Plonge dans la planète choisie, ou entre dans le dossier choisi |
 | `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |

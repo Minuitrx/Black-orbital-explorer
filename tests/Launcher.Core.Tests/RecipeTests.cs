@@ -113,3 +113,38 @@ public class RecipeTests
         Assert.DoesNotContain(output.Split('\n'), l => l.StartsWith("ABSENTE", StringComparison.Ordinal) && !l.Contains("-AD", StringComparison.Ordinal) && !l.Contains("repadmin", StringComparison.Ordinal));
     }
 }
+
+public class QueryHistoryTests
+{
+    [Fact]
+    public void Rappelle_les_saisies_puis_rend_le_brouillon()
+    {
+        var typed = new QueryHistory();
+        typed.Add("12*3");
+        typed.Add("  ");
+        typed.Add("port ad");
+        Assert.Equal("port ad", typed.Previous("bro"));
+        Assert.Equal("12*3", typed.Previous("port ad"));
+        Assert.Null(typed.Previous("12*3")); // rien de plus ancien : la saisie reste
+        Assert.Equal("port ad", typed.Next());
+        Assert.Equal("bro", typed.Next());
+        Assert.Null(typed.Next());
+    }
+
+    [Fact]
+    public void Ne_garde_ni_doublon_ni_trop_de_saisies()
+    {
+        var typed = new QueryHistory(2);
+        foreach (var query in new[] { "a", "b", "a", "c" }) typed.Add(query);
+        Assert.Equal<string?>(["c", "a", null], [ typed.Previous(""), typed.Previous("c"), typed.Previous("a") ]);
+    }
+
+    [Fact]
+    public void La_saisie_deja_a_l_ecran_est_sautee()
+    {
+        var typed = new QueryHistory();
+        typed.Add("a");
+        typed.Add("b");
+        Assert.Equal("a", typed.Previous("b"));
+    }
+}
