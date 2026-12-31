@@ -87,6 +87,8 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 - **Une taille ou une base** : `500 go en to`, `1 to`, `100 mbit en mo`, `0xff`, `255 hex`.
 - **Une mesure** : `27 pouces en cm`, `350 f en c`, `100 km/h en mph`, ou `10 km` seul pour les unités courantes.
 - **`ecran 2560x1440 27 pouces 480 hz`** : finesse, format, taille réelle, durée d'une image. **`pile ou face`**, **`dé`** ou **`nombre entre 1 et 100`** : un tirage au sort.
+- **`différence entre tcp et udp`** ou **`gpo vs intune`** : les deux définitions l'une sous l'autre.
+- **`gpu`**, **`ram`** ou **`cpu`** : la fiche du PC, cette ligne en tête.
 - **`débloquer un compte ad`**, **`commande partage`**, **`qui utilise le port 443`** : une cinquantaine de commandes PowerShell du métier. `Entrée` copie la commande, sans la lancer. Les mots en capitales sont à remplacer.
 - **`ecran bleu 0x7e`** : ce que dit le code, et où chercher d'abord. **`ecran bleu`** les liste tous.
 - **`192.168.1.10/26 en binaire`** : bit par bit. **`ports ad`** : ce qu'un poste ouvre vers son contrôleur de domaine.

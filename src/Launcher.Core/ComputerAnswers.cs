@@ -9,7 +9,18 @@ public sealed record ComputerFacts(string Name, string User, string Windows, str
 /// <summary>« pc » : les informations qu'on demande toujours avant de dépanner une machine, prêtes à copier.</summary>
 public static class ComputerAnswers
 {
-    public static bool Asks(string query) => query.Trim().ToLowerInvariant() is "pc" or "systeminfo" or "winver";
+    /// <summary>Un mot, et le début de la description de sa ligne.</summary>
+    private static readonly Dictionary<string, string> s_parts = new(StringComparer.Ordinal)
+    {
+        ["pc"] = "", ["systeminfo"] = "", ["winver"] = "", ["cpu"] = "Processeur", ["processeur"] = "Processeur", ["gpu"] = "Carte graphique", ["carte graphique"] = "Carte graphique",
+        ["pilote graphique"] = "Carte graphique", ["ram"] = "Mémoire", ["memoire vive"] = "Mémoire", ["carte mere"] = "Carte mère", ["uptime"] = "Allumé"
+    };
+
+    public static bool Asks(string query) => s_parts.ContainsKey(FuzzyMatcher.Normalize(query.Trim()));
+
+    /// <summary>« gpu » : la carte graphique d'abord, puis le reste de la fiche.</summary>
+    public static IReadOnlyList<PlanetItem> Focus(IReadOnlyList<PlanetItem> rows, string query) =>
+        s_parts.GetValueOrDefault(FuzzyMatcher.Normalize(query.Trim())) is { Length: > 0 } part ? [.. rows.OrderByDescending(r => r.Description.StartsWith(part, StringComparison.Ordinal))] : rows;
 
     public static IReadOnlyList<PlanetItem> Describe(ComputerFacts pc)
     {
