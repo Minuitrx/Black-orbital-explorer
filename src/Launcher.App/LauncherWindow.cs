@@ -547,7 +547,7 @@ internal sealed unsafe class LauncherWindow : IDisposable
     }
 
     private IReadOnlyList<PlanetItem>? FromMachine(string query) =>
-        TextTools.Asks(query) && _history.Items.Count > 0 ? TextTools.For(_history.Items[0]) : _isolated ? null : NetworkAnswers.Asks(query) ? NetworkAnswers.Read() : ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
+        QrAnswers.For(query, _history.Items.Count > 0 ? _history.Items[0] : null) is { } qr ? qr : TextTools.Asks(query) && _history.Items.Count > 0 ? TextTools.For(_history.Items[0]) : _isolated ? null : NetworkAnswers.Asks(query) ? NetworkAnswers.Read() : ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
 
     private IReadOnlyList<PlanetItem>? ContentsOf(LauncherCommand command) => _catalog.ActionOf(command) switch
     {

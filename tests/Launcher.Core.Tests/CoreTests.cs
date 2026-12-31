@@ -825,3 +825,61 @@ public class ShortcutsAndTextsTests
         Assert.Equal("1 caractère, 1 mot, 1 ligne", TextTools.For("1").Single().Name);
     }
 }
+
+public class QrTests
+{
+    // Empreintes de codes relus un par un par un lecteur indépendant (zxing-cpp), de la version 1 à la version 20.
+    [Theory]
+    [InlineData("https://github.com/Minuitrx/Black-orbital-explorer", 0, 33, "F03CC66A902E8088")]
+    [InlineData("é€🚀 accents", 0, 25, "41A676F9628939C3")]
+    [InlineData(null, 101, 41, "E89A4013F192CA9E")]
+    [InlineData(null, 451, 85, "8F05891812344787")]
+    [InlineData("a", 666, 97, "CB102562A2852DF3")]
+    public void Un_code_verifie_ne_change_pas(string? text, int length, int size, string expected)
+    {
+        text = text is null ? string.Concat(Enumerable.Range(0, length).Select(i => (char)('!' + i * 7 % 90))) : length > 0 ? new string(text[0], length) : text;
+        var code = QrCode.Encode(text)!;
+        var modules = string.Concat(Enumerable.Range(0, code.Size * code.Size).Select(i => code[i % code.Size, i / code.Size] ? '1' : '0'));
+        Assert.Equal((size, expected), (code.Size, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(modules)))[..16]));
+    }
+
+    [Fact]
+    public void Un_texte_vide_ou_trop_long_n_a_pas_de_code()
+    {
+        Assert.Null(QrCode.Encode(""));
+        Assert.Null(QrCode.Encode(new string('a', 667)));
+        Assert.StartsWith("Trop long", Assert.Single(QrAnswers.For("qr", new string('a', 667))!).Name);
+    }
+
+    [Fact]
+    public void Qr_prend_la_saisie_ou_le_dernier_texte_copie()
+    {
+        Assert.Equal("https://a.fr", Assert.Single(QrAnswers.For("qr https://a.fr", "autre")!).Value);
+        Assert.Equal("autre", Assert.Single(QrAnswers.For("QR ", "autre")!).Value);
+        Assert.All(["qr", "qrcode", "bonjour"], q => Assert.Null(QrAnswers.For(q, null)));
+    }
+
+    [Fact]
+    public void Un_Wifi_se_partage_sans_ecrire_son_mot_de_passe()
+    {
+        var row = Assert.Single(QrAnswers.For("qr wifi Ma Livebox;2 abc:12345", null)!);
+        Assert.Equal(("Wi-Fi Ma Livebox;2", "abc:12345", ItemUse.CopySecret), (row.Name, row.Value, row.Use));
+        Assert.Equal(QrCode.Encode(@"WIFI:T:WPA;S:Ma Livebox\;2;P:abc\:12345;;")!.Size, row.Qr!.Size);
+        Assert.DoesNotContain("12345", row.Name + row.Description);
+    }
+
+    [Fact]
+    public void La_session_montre_le_code_de_la_ligne_choisie()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        var session = new LauncherSession(new SearchEngine(BuiltInCommands.All, usage), usage, null, q => QrAnswers.For(q, null));
+        session.Show();
+        session.Type("qr bonjour");
+        Assert.NotNull(session.Qr);
+        session.Type("bonjour");
+        Assert.Null(session.Qr);
+        session.Type("qr bonjour");
+        session.Escape();
+        Assert.Null(session.Qr);
+    }
+}

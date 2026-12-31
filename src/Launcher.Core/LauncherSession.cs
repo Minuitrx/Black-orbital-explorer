@@ -66,6 +66,9 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         }
     }
 
+    /// <summary>QR code de la réponse choisie, ou null.</summary>
+    public QrCode? Qr => _visible && !_inside && _answers.Count > 0 ? _answers[_answerIndex].Qr : null;
+
     /// <summary>« 9 sur 14 » quand toutes les lignes ne tiennent pas à l'écran, sinon null.</summary>
     public string? Position
     {

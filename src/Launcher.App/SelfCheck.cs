@@ -134,6 +134,9 @@ internal sealed class SelfCheck(string folder, bool software)
         Settle(window, "texte copié en entier, lignes numérotées");
         Capture(window, "5-copie-entiere");
         window.HoldControl(false);
+        window.Type("qr https://github.com/Minuitrx/Black-orbital-explorer");
+        Settle(window, "QR code");
+        Capture(window, "5-qr");
         window.History.Add("{\"serveur\":\"srv01\",\"ports\":[80,443],\"actif\":true}");
         window.Type("texte");
         Settle(window, "texte copié, transformé");

@@ -106,7 +106,8 @@ internal static class SceneText
                 if (numbered) painter.Write($"{i + 1}", TextStyle.Bold, 15, new(row.X - 44, row.Y, 28, row.Height), TextAlign.Right, White, opacity);
             }
             var last = SceneLayout.Row(width, height, scene, session.Rows.Count - 1);
-            if (session.Whole is { } whole)
+            if (session.Qr is { } qr) DrawQr(painter, qr, last.Down(rise), SceneLayout.Back(width, height).Y, opacity);
+            else if (session.Whole is { } whole)
                 DrawWhole(painter, whole, last.Down(session.Position is null ? rise : rise + 20), SceneLayout.Back(width, height).Y, opacity);
             if (session.Position is { } position && last.Bottom + 28 <= height)
                 painter.Write(position, TextStyle.Regular, 14, new(pane.X, last.Bottom + 8, pane.Width, 20), TextAlign.Right, Soft, opacity);
@@ -137,6 +138,14 @@ internal static class SceneText
         const float size = 16.5f; // une taille à part : ce texte est le seul à revenir à la ligne
         if (!text.Contains('\n') && painter.Measure(text, TextStyle.Medium, SceneLayout.RowLarge) <= row.Width - 140) return;
         painter.WriteBlock(text, TextStyle.Regular, size, new(row.X, row.Bottom + 14, row.Width, bottom - row.Bottom - 28), White, opacity);
+    }
+
+    /// <summary>Un QR code sous la liste, sur fond blanc : beaucoup de téléphones ne lisent pas l'inverse.</summary>
+    private static void DrawQr(TextPainter painter, QrCode code, RectF row, float bottom, float opacity)
+    {
+        const float most = 420;
+        var side = Math.Min(Math.Min(most, row.Width), bottom - row.Bottom - 40);
+        if (side > 80) painter.WriteCode(code, new(row.X + (row.Width - side) / 2, row.Bottom + 20, side, side), White, Black, opacity);
     }
 
     private static void DrawRow(TextPainter painter, SceneRow content, RectF row, float heat, float hover, float opacity)
