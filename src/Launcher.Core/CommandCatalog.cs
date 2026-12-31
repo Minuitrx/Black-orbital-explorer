@@ -39,6 +39,11 @@ public abstract record CommandAction
     /// <summary>Ouvre une adresse dans le navigateur. Elle peut contenir la saisie : elle n'est jamais journalisée.</summary>
     public sealed record Browse(string Address) : CommandAction;
 
+    /// <summary>Règle ce qu'une planète ouvre, dans le fichier de scénarios.</summary>
+    /// <param name="Name">Nom de ce qu'elle ouvrira.</param>
+    /// <param name="Add">Vrai pour ajouter une étape, faux pour remplacer les étapes actuelles.</param>
+    public sealed record Assign(string Key, string Name, string Target, bool Add) : CommandAction;
+
     /// <summary>La planète attend encore ses étapes dans le fichier de scénarios.</summary>
     public sealed record NotConfigured : CommandAction;
 }
@@ -52,7 +57,6 @@ public sealed class CommandCatalog
     /// <summary>Raccourci réservé au presse-papiers.</summary>
     public const string ClipboardKey = "clip";
 
-    private const string Missing = "À configurer : ajoute ses étapes dans scenarios.json";
     private readonly Dictionary<string, CommandAction> _actions = new(StringComparer.Ordinal);
 
     public CommandCatalog(IReadOnlyList<Scenario> scenarios)
@@ -79,7 +83,11 @@ public sealed class CommandCatalog
                 "val" => planet with { Description = "Lance le jeu par son raccourci Riot", Details = ["Le lanceur s’endort dès que le jeu s’ouvre"] },
                 ClipboardKey => planet with { Verb = "Ouvrir", Details = ["Rien de copié pour l’instant"] },
                 "clean" => planet with { Verb = "Ouvrir", Description = "Montre ce qui remplit ton disque" },
-                _ => planet with { Verb = "Configurer", Description = Missing, Details = ["Entrée ouvre le fichier où ajouter ses étapes"] }
+                _ => planet with
+                {
+                    Verb = "Configurer", Description = "Choisis ce qu’elle doit ouvrir",
+                    Details = [$"Tape « {planet.Key} = » suivi d’une appli, d’un fichier ou d’un site", $"« {planet.Key} + » en ajoute un autre", "« scenarios » ouvre le fichier, pour les scripts et le reste"]
+                }
             };
             _actions[command.Id] = fixedAction ?? (planet.Key == "clean" ? new CommandAction.Storage() : new CommandAction.NotConfigured());
             planets.Add(command);
@@ -101,6 +109,12 @@ public sealed class CommandCatalog
 
     public CommandAction ActionOf(LauncherCommand command)
     {
+        if (command.IsAssignment)
+        {
+            var (sign, rest) = (command.Id[LauncherCommand.AssignPrefix.Length], command.Id[(LauncherCommand.AssignPrefix.Length + 1)..]);
+            var colon = rest.IndexOf(':');
+            return new CommandAction.Assign(rest[..colon], command.Name, rest[(colon + 1)..], sign == '+');
+        }
         if (command.IsApp) return new CommandAction.Open(command.Id[LauncherCommand.AppPrefix.Length..]);
         if (command.IsFile) return new CommandAction.Open(command.Id[LauncherCommand.FilePrefix.Length..]);
         if (command.IsWindow) return new CommandAction.SwitchTo(nint.Parse(command.Id.AsSpan(LauncherCommand.WindowPrefix.Length), CultureInfo.InvariantCulture));
@@ -120,10 +134,17 @@ public sealed class CommandCatalog
 
     private static string Describe(ScenarioStep step) => step switch
     {
-        OpenStep open => $"Ouvrir {open.Target}",
+        OpenStep open => $"Ouvrir {ShortName(open.Target)}",
         CloseStep close => $"Fermer {close.Process}",
         ScriptStep { Confirm: true } script => $"Lancer {script.Path}, après confirmation",
         ScriptStep script => $"Lancer {script.Path}",
         _ => ""
     };
+
+    /// <summary>« Spotify » pour un raccourci ou une appli du Store : leur chemin n'apprend rien.</summary>
+    private static string ShortName(string target)
+    {
+        if (target.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase)) return target[(target.LastIndexOfAny(['!', '\\']) + 1)..];
+        return target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? target[(target.LastIndexOf('\\') + 1)..^4] : target;
+    }
 }

@@ -22,7 +22,7 @@ public sealed record ScriptStep(string Path, bool Confirm = true) : ScenarioStep
 
 public sealed record Scenario(string Key, string Name, string? Description, string Color, string Glow, List<ScenarioStep> Steps)
 {
-    public LauncherCommand ToCommand() => new($"scenario:{Key}", Key, Name, Description ?? "", Color, Glow);
+    public LauncherCommand ToCommand() => new($"{LauncherCommand.ScenarioPrefix}{Key}", Key, Name, Description ?? "", Color, Glow);
 }
 
 public sealed record ScenarioLoadResult(IReadOnlyList<Scenario> Scenarios, IReadOnlyList<string> Errors);

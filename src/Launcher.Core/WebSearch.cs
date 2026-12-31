@@ -30,7 +30,7 @@ public sealed partial class WebSearch(string template)
     }
 
     /// <summary>« github.com/Minuitrx » ou « https://… », mais pas « rapport.txt » ni « 1.5 ».</summary>
-    private static string? AddressOf(string query)
+    internal static string? AddressOf(string query)
     {
         if (query.Contains(' ')) return null;
         if (query.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || query.StartsWith("http://", StringComparison.OrdinalIgnoreCase))

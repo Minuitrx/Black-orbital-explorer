@@ -38,6 +38,7 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
     private const double MachineScore = 95;
 
     private readonly SearchList _commands = SearchList.From(planets.Concat(extras ?? []));
+    private readonly List<LauncherCommand> _known = [.. planets, .. extras ?? []];
     private SearchList _apps = SearchList.Empty, _windows = SearchList.Empty, _files = SearchList.Empty;
 
     /// <summary>Commandes posées sur l'orbite.</summary>
@@ -59,42 +60,69 @@ public sealed partial class SearchEngine(IReadOnlyList<LauncherCommand> planets,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex Request();
 
+    /// <summary>Ce qui est cherché dans une saisie : « spotify » pour « lance spotify » comme pour « meta = spotify ». Null si c'est la saisie entière.</summary>
+    public string? WantedIn(string query) => AssignmentIn(query)?.Wanted ?? TargetOf(query);
+
     public IReadOnlyList<SearchResult> Search(string query, int limit = 7)
     {
+        if (AssignmentIn(query) is { } assignment) return Offers(assignment, limit);
         var target = TargetOf(query);
         if ((LauncherCommand.ForTerminal(query) ?? DirectCommands.Path(target ?? query)) is { } line) return [new(line, 200)];
         var typed = FuzzyMatcher.Normalize(query);
         if (typed.Length == 0) return [];
-        var letters = FuzzyMatcher.LettersOf(typed);
         // La phrase entière compte aussi : un fichier peut s'appeler « Lancer le serveur ».
         var wanted = target is null ? "" : FuzzyMatcher.Normalize(target);
-        var wantedLetters = FuzzyMatcher.LettersOf(wanted);
-        List<SearchResult> found = [], loose = [];
-        if (DirectCommands.Machine(target ?? query) is { } machine) found.Add(new(machine, MachineScore));
-        Add(_commands, 1);
-        Add(_apps, 1);
-        Add(_windows, WindowWeight);
-        if ((target is null ? typed : wanted).Length >= MinFileQuery) Add(_files, FileWeight);
-
-        // Des lettres éparpillées ne comptent que s'il n'y a rien de mieux : « mode » ne doit pas ramener tous les « module ».
-        if (found.Count == 0) found = loose;
+        var found = Find(typed, wanted, limit, DirectCommands.Machine(target ?? query), [(_commands, 1), (_apps, 1), (_windows, WindowWeight), (_files, FileWeight)]);
         // Toujours en dernier, et jamais à la place d'un vrai résultat.
         if (found.Count < limit && web?.For(query, target) is { } onWeb) found.Add(new(onWeb, 0));
         return found;
+    }
 
-        void Add(SearchList list, double weight)
+    /// <summary>La planète que règle « meta = … », ou null.</summary>
+    public LauncherCommand? PlanetSetBy(string query) => AssignmentIn(query) is { } change ? planets.FirstOrDefault(p => p.Key.Equals(change.Key, StringComparison.OrdinalIgnoreCase)) : null;
+
+    private Assignment? AssignmentIn(string query) => Assignment.Parse(query, _known);
+
+    /// <summary>Ce qu'une planète peut ouvrir. Sans rien de tapé après le signe : les applis les plus utilisées.</summary>
+    private List<SearchResult> Offers(Assignment assignment, int limit)
+    {
+        var text = assignment.Wanted;
+        if (text.Length == 0)
+            return _apps.Entries.Select(e => e.Command).OrderByDescending(c => usage.WeightOf(c.Id)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                .Take(limit).Select(c => Offer(c, 0)).ToList();
+        if (DirectCommands.Path(text) is { } place) return [new(assignment.Offer(place.Name, place.Id[LauncherCommand.PathPrefix.Length..]), 200)];
+        if (WebSearch.AddressOf(text) is { } address && address.StartsWith("https:", StringComparison.Ordinal)) return [new(assignment.Offer(text, address), 200)];
+        return Find(FuzzyMatcher.Normalize(text), "", limit, null, [(_apps, 1), (_files, FileWeight)]).Select(r => Offer(r.Command, r.Score)).ToList();
+
+        SearchResult Offer(LauncherCommand c, double score) =>
+            new(assignment.Offer(c.Name, c.Id[(c.IsApp ? LauncherCommand.AppPrefix : LauncherCommand.FilePrefix).Length..]), score);
+    }
+
+    /// <param name="typed">Saisie entière, simplifiée.</param>
+    /// <param name="wanted">Ce qui suit un verbe, simplifié, ou vide.</param>
+    /// <param name="machine">Commande vers une machine, à classer parmi les autres, ou null.</param>
+    private List<SearchResult> Find(string typed, string wanted, int limit, LauncherCommand? machine, ReadOnlySpan<(SearchList List, double Weight)> lists)
+    {
+        ulong letters = FuzzyMatcher.LettersOf(typed), wantedLetters = FuzzyMatcher.LettersOf(wanted);
+        var length = wanted.Length > 0 ? wanted.Length : typed.Length;
+        List<SearchResult> found = [], loose = [];
+        if (machine is not null) found.Add(new(machine, MachineScore));
+        foreach (var (list, weight) in lists)
         {
+            if (list == _files && length < MinFileQuery) continue;
             foreach (ref readonly var entry in list.Entries.AsSpan())
             {
                 var (text, score) = FuzzyMatcher.MayMatch(typed, letters, entry.Letters) ? Rank(typed, entry) : default;
                 if (wanted.Length > 0 && FuzzyMatcher.MayMatch(wanted, wantedLetters, entry.Letters) && Rank(wanted, entry) is var other && other.Score > score)
                     (text, score) = other;
-                if (text > 0) Keep(text < FuzzyMatcher.Contained ? loose : found, entry.Command, score * weight);
+                if (text > 0) Keep(text < FuzzyMatcher.Contained ? loose : found, entry.Command, score * weight, limit);
             }
         }
+        // Des lettres éparpillées ne comptent que s'il n'y a rien de mieux : « mode » ne doit pas ramener tous les « module ».
+        return found.Count == 0 ? loose : found;
 
         // Seules les meilleures lignes sont gardées, déjà dans l'ordre : trier des milliers de fichiers pour en montrer sept se verrait à 480 Hz.
-        void Keep(List<SearchResult> best, LauncherCommand command, double score)
+        static void Keep(List<SearchResult> best, LauncherCommand command, double score, int limit)
         {
             var place = best.Count;
             while (place > 0 && Before(command, score, best[place - 1])) place--;

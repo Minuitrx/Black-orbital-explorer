@@ -85,6 +85,8 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         Results = Calculation is null && _answers.Count == 0 ? engine.Search(query, MaxRows) : [];
         if (Results.Count > 0) Choose(Results[0].Command);
         else if (Query.Trim().Length == 0) Selected = SelectedPlanet;
+        // L'horizon est celui de la planète qu'on règle.
+        if (engine.PlanetSetBy(query) is { } planet) SelectedPlanet = planet;
         UpdateRows();
     }
 
@@ -198,7 +200,7 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
             }
             if (_items.Count == 0 || _items[_itemIndex].Value.Length == 0) return null;
         }
-        if (!Selected.IsPrivate) usage.Record(Selected.Id);
+        if (!Selected.IsPrivate && !Selected.IsAssignment) usage.Record(Selected.Id);
         _visible = false;
         return Selected;
     }
@@ -276,11 +278,11 @@ public sealed class LauncherSession(SearchEngine engine, UsageTracker usage, Fun
         for (var i = 0; i < Rows.Count; i++) if (Results[i].Command == Selected) SelectedRow = i;
     }
 
-    /// <summary>Au démarrage, la planète la plus utilisée est devant. À égalité, la première.</summary>
     /// <summary>Lettres à mettre en valeur dans un nom. Pour « lance spotify », ce sont celles de « spotify ».</summary>
     private (int Start, int Length) Match(string name) =>
-        FuzzyMatcher.Find(Query, name) is { Length: > 0 } whole ? whole : SearchEngine.TargetOf(Query) is { } target ? FuzzyMatcher.Find(target, name) : default;
+        FuzzyMatcher.Find(Query, name) is { Length: > 0 } whole ? whole : engine.WantedIn(Query) is { } target ? FuzzyMatcher.Find(target, name) : default;
 
+    /// <summary>Au démarrage, la planète la plus utilisée est devant. À égalité, la première.</summary>
     private static LauncherCommand? Favorite(SearchEngine engine, UsageTracker usage) => engine.Planets.MaxBy(p => usage.WeightOf(p.Id));
 
     private static int Loop(int index, int count) => (index % count + count) % count;
