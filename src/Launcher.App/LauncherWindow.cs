@@ -539,15 +539,25 @@ internal sealed unsafe class LauncherWindow : IDisposable
         _commandsStale = false;
         var catalog = new CommandCatalog(loaded.Scenarios);
         _catalog = catalog;
-        _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search, _settings.Sites), () => _history.Items.Count > 0 ? _history.Items[0] : null);
+        _engine = new(catalog.Planets, _usage, catalog.Extras, new WebSearch(_settings.Search, _settings.Sites), Copied);
         _engine.SetApps(_apps);
         _engine.SetFiles(_files);
         _session = new(_engine, _usage, ContentsOf, FromMachine);
         _scene = new(_session, _usage);
     }
 
-    private IReadOnlyList<PlanetItem>? FromMachine(string query) =>
-        QrAnswers.For(query, _history.Items.Count > 0 ? _history.Items[0] : null) is { } qr ? qr : TextTools.Asks(query) && _history.Items.Count > 0 ? TextTools.For(_history.Items[0]) : _isolated ? null : NetworkAnswers.Asks(query) ? NetworkAnswers.Read() : ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
+    /// <summary>Dernier texte copié, ou null.</summary>
+    private string? Copied() => _history.Items.Count > 0 ? _history.Items[0] : null;
+
+    /// <summary>Réponses qui viennent du PC : le dernier texte copié, le réseau, le matériel. Lues seulement quand on les demande.</summary>
+    private IReadOnlyList<PlanetItem>? FromMachine(string query)
+    {
+        if (QrAnswers.For(query, Copied()) is { } code) return code;
+        if (TextTools.Asks(query)) return Copied() is { } text ? TextTools.For(text) : null;
+        if (_isolated) return null;
+        if (NetworkAnswers.Asks(query)) return NetworkAnswers.Read();
+        return ComputerAnswers.Asks(query) ? ComputerProbe.Read() : null;
+    }
 
     private IReadOnlyList<PlanetItem>? ContentsOf(LauncherCommand command) => _catalog.ActionOf(command) switch
     {
@@ -972,6 +982,11 @@ internal sealed unsafe class LauncherWindow : IDisposable
             case VIRTUAL_KEY.VK_UP:
             case VIRTUAL_KEY.VK_LEFT when !typing:
                 _session.Move(-1);
+                StartMotion();
+                break;
+            case VIRTUAL_KEY.VK_NEXT:
+            case VIRTUAL_KEY.VK_PRIOR:
+                _session.Page(key == VIRTUAL_KEY.VK_NEXT ? 1 : -1);
                 StartMotion();
                 break;
             case VIRTUAL_KEY.VK_LEFT:

@@ -58,12 +58,23 @@ public static partial class QuickAnswers
     public static IReadOnlyList<PlanetItem> For(string query)
     {
         query = query.Trim();
-        if (query == "?" || query.Equals("aide", StringComparison.OrdinalIgnoreCase)) return s_help;
+        if (HelpText().Match(query) is { Success: true } help) return Help(help.Groups["what"].Value);
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
             : Subnet(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }
+
+    /// <summary>« ? » : tout ce qui marche. « ? réseau » : seulement ce qui en parle, ou tout si rien n'en parle.</summary>
+    private static IReadOnlyList<PlanetItem> Help(string wanted)
+    {
+        var words = FuzzyMatcher.Normalize(wanted).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var found = s_help.Where(h => words.All(w => FuzzyMatcher.Normalize($"{h.Name} {h.Description}").Contains(w, StringComparison.Ordinal))).ToList();
+        return found.Count > 0 ? found : s_help;
+    }
+
+    [GeneratedRegex(@"^(\?|aide$|aide\s)\s*(?<what>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex HelpText();
 
     /// <summary>« 192.168.1.10/26 » ou « 192.168.1.10 255.255.255.192 ».</summary>
     private static List<PlanetItem>? Subnet(string query)

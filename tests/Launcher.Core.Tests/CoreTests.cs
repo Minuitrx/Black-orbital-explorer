@@ -883,3 +883,58 @@ public class QrTests
         Assert.Null(session.Qr);
     }
 }
+
+public class CareTests
+{
+    private readonly LauncherSession _session;
+
+    public CareTests()
+    {
+        var usage = new UsageTracker(new FakeClock());
+        _session = new(new SearchEngine(BuiltInCommands.All, usage), usage);
+        _session.Show();
+    }
+
+    [Fact]
+    public void L_aide_se_filtre()
+    {
+        var all = QuickAnswers.For("?").Count;
+        var network = QuickAnswers.For("? reseau");
+        Assert.InRange(network.Count, 1, 5);
+        Assert.All(network, r => Assert.Contains("réseau", (r.Name + r.Description).ToLowerInvariant()));
+        Assert.Equal(network, QuickAnswers.For("aide réseau"));
+        Assert.Equal(all, QuickAnswers.For("? zorglub").Count);
+        Assert.Empty(QuickAnswers.For("aider"));
+    }
+
+    [Fact]
+    public void Une_page_avance_d_un_ecran_et_s_arrete_au_bout()
+    {
+        _session.Type("?");
+        var count = QuickAnswers.For("?").Count;
+        _session.Page(-1);
+        Assert.Equal($"1 sur {count}", _session.Position);
+        _session.Page(1);
+        Assert.Equal($"8 sur {count}", _session.Position);
+        for (var i = 0; i < 20; i++) _session.Page(1);
+        Assert.Equal($"{count} sur {count}", _session.Position);
+        Assert.Equal(LauncherSession.MaxRows - 1, _session.SelectedRow);
+        _session.Type("");
+        _session.Page(1); // en orbite : rien
+        Assert.Equal(SceneMode.Orbit, _session.Mode);
+    }
+
+    [Fact]
+    public void La_teinte_ne_clignote_pas_pendant_la_frappe()
+    {
+        var seen = new List<string?>();
+        foreach (var typed in new[] { "#f", "#ff", "#ff8", "#ff8a", "#ff8a1", "#ff8a1f", "#ff8a1f0" })
+        {
+            _session.Type(typed);
+            seen.Add(_session.Tint is { } tint ? ColorAnswers.Hex(tint) : null);
+        }
+        Assert.Equal([null, null, "#FFFF88", "#FFFF88", "#FFFF88", "#FF8A1F", null], seen);
+        _session.Type("#ff8a");
+        Assert.Null(_session.Tint);
+    }
+}

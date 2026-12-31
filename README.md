@@ -36,6 +36,7 @@ L'exécutable n'est pas signé : Windows peut afficher un avertissement au premi
 | Lettres | Cherche ou calcule |
 | Flèches ou molette | Change de planète ou de résultat |
 | `←` `→` pendant la saisie | Déplace le curseur, d'un mot ou d'un dossier avec `Ctrl`. `Début`, `Fin` et `Suppr` marchent aussi |
+| `Page ↑` `Page ↓` | Avance d'un écran dans une longue liste |
 | `Ctrl + V` | Colle dans la saisie, première ligne seulement |
 | `Tab` | Plonge dans la planète choisie |
 | `Entrée` | Lance, ou copie le résultat d'un calcul ou un texte de l'historique |
@@ -51,7 +52,7 @@ L'icône près de l'horloge ouvre la scène d'un clic. Relancer `BlackOrbital.ex
 ## Ce qu'on peut taper
 
 - **Une appli** du menu Démarrer ou du Microsoft Store. Les plus utilisées remontent. `lance spotify` ou `ouvre la calculatrice` marchent comme le nom seul.
-- **`?`** : la liste de tout ce qui marche, avec un exemple à essayer.
+- **`?`** : la liste de tout ce qui marche, avec un exemple à essayer. `? réseau` ne garde que ce qui en parle.
 - **Une fenêtre déjà ouverte**, par son titre : `Entrée` y passe, même si elle est réduite. Les titres ne sont ni gardés ni écrits.
 - **`ferme spotify`** : demande à ses fenêtres de se fermer, comme un clic sur la croix. Cherche dans les titres et les noms d'applis, jamais dans un jeu.
 - **`volume 30`**, **`volume +10`** ou **`muet`** : le volume général de Windows.
