@@ -567,3 +567,130 @@ public class DailyAnswersTests
         Assert.Equal(Rgb.Parse(session.SelectedPlanet!.Color).G, scene.Bodies.First(b => b.Hot > .9f).Color.G, .01f);
     }
 }
+
+public class AdminToolsTests
+{
+    [Theory]
+    [InlineData("racine(144)", "12")]
+    [InlineData("√2*√2", "2")]
+    [InlineData("sqrt 16 + 1", "5")]
+    [InlineData("2*pi", "6,283185")]
+    [InlineData("3²+4²", "25")]
+    [InlineData("17 mod 5", "2")]
+    [InlineData("-7 mod 3", "2")]
+    [InlineData("log(1000)", "3")]
+    [InlineData("ln(1)", "0")]
+    [InlineData("abs(3-10)", "7")]
+    [InlineData("arrondi(2,5)*3", "9")]
+    public void Les_fonctions_se_calculent(string query, string expected)
+    {
+        Assert.True(Calculator.TryEvaluate(query, out var value));
+        Assert.Equal(expected, Calculator.FormatForCopy(value));
+    }
+
+    [Theory]
+    [InlineData("pi")]
+    [InlineData("log")]
+    [InlineData("log(0)")]
+    [InlineData("ln(-1)")]
+    [InlineData("racine(-1)")]
+    [InlineData("5 mod 0")]
+    [InlineData("mod 5")]
+    [InlineData("spotify")]
+    [InlineData("racineracine")]
+    [InlineData("zorg(4)")]
+    public void Un_mot_n_est_pas_un_calcul(string query) => Assert.False(Calculator.TryEvaluate(query, out _));
+
+    [Fact]
+    public void Un_evenement_donne_son_sens_et_la_commande()
+    {
+        var rows = QuickAnswers.For("event 4625");
+        Assert.Equal("Échec d'ouverture de session", rows[0].Name);
+        Assert.Contains("Sécurité", rows[0].Description);
+        Assert.Equal("Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625} -MaxEvents 20 | Format-List TimeCreated, Message", rows[1].Value);
+        Assert.Equal(["event 4740", "event 4800"], QuickAnswers.For("événement verrouille").Where(r => !r.Name.Contains("déver")).Select(r => r.Value));
+        Assert.Empty(QuickAnswers.For("event 99999"));
+        Assert.Empty(QuickAnswers.For("event zorglub"));
+    }
+
+    [Theory]
+    [InlineData("S-1-5-18", "Système")]
+    [InlineData("sid s-1-5-32-544", "Administrateurs")]
+    [InlineData("S-1-5-21-1-2-3-512", "Admins du domaine")]
+    [InlineData("S-1-5-21-1111111111-2222222222-3333333333-1105", "Compte ou groupe créé ensuite, n° 1105")]
+    [InlineData("sid tout le monde", "S-1-1-0")]
+    [InlineData("sid krbtgt", "S-1-5-21-…-502")]
+    public void Un_SID_se_lit_dans_les_deux_sens(string query, string expected) => Assert.Equal(expected, QuickAnswers.For(query)[0].Name);
+
+    [Fact]
+    public void Un_SID_inconnu_ne_repond_pas() => Assert.All(["S-1-5-99", "S-1-5-21-1-2-3-600", "S-1-5-21-1-2-3-9999999999", "sid zorglub"], q => Assert.Empty(QuickAnswers.For(q)));
+
+    [Fact]
+    public void Un_reseau_IPv6_se_decoupe()
+    {
+        var rows = QuickAnswers.For("2001:DB8:0:0:8:800:200C:417A/48").ToDictionary(r => r.Description, r => r.Name);
+        Assert.Equal("2001:db8::/48", rows["Réseau"]);
+        Assert.Equal("2001:db8:0:ffff:ffff:ffff:ffff:ffff", rows["Dernière adresse"]);
+        Assert.Equal("2001:db8::8:800:200c:417a", rows["Écriture courte"]);
+        Assert.Equal("2001:0db8:0000:0000:0008:0800:200c:417a", rows["Écriture complète"]);
+        Assert.Equal("a.7.1.4.c.0.0.2.0.0.8.0.8.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa", rows["Nom pour la résolution inversée (PTR)"]);
+        Assert.Contains("65\u202f536 réseaux en /64", rows.Values);
+    }
+
+    [Theory]
+    [InlineData("::1", "Boucle locale")]
+    [InlineData("::", "Non définie")]
+    [InlineData("fe80::1/64", "Lien local")]
+    [InlineData("fd12:3456::1", "Locale unique")]
+    [InlineData("ff02::1", "Multidiffusion")]
+    [InlineData("2a00:1450:4007::8a", "Publique")]
+    [InlineData("::ffff:10.0.0.1", "Adresse IPv4")]
+    [InlineData("::/0", "Non définie")]
+    [InlineData("::1/128", "Boucle locale")]
+    public void Une_adresse_IPv6_a_un_type(string query, string expected) => Assert.StartsWith(expected, QuickAnswers.For(query)[^1].Name);
+
+    [Theory]
+    [InlineData("2001:db8::1/129")]
+    [InlineData("1:2:3")]
+    [InlineData("12:30")]
+    [InlineData("1::2::3")]
+    [InlineData("00:1a:2b:3c:4d")]
+    [InlineData("001a2b3c4d5e")]
+    public void Une_adresse_fausse_ne_repond_pas(string query) => Assert.Empty(QuickAnswers.For(query));
+
+    [Theory]
+    [InlineData("00:1a:2b:3c:4d:5e")]
+    [InlineData("00-1A-2B-3C-4D-5E")]
+    [InlineData("mac 001a2b3c4d5e")]
+    [InlineData("001a.2b3c.4d5e")]
+    public void Une_adresse_MAC_se_reecrit(string query) => Assert.Equal(
+        ["00-1A-2B-3C-4D-5E", "00:1a:2b:3c:4d:5e", "001a.2b3c.4d5e", "001A2B3C4D5E", "fe80::21a:2bff:fe3c:4d5e", "Attribuée par le fabricant"], QuickAnswers.For(query).Select(r => r.Name));
+
+    // Jeudi 31 décembre 2026, 12 h 30.
+    [Theory]
+    [InlineData("cron 0 3 * * 1", "À 3 h 00, le lundi", "2027-01-04 03:00", "2027-01-11 03:00")]
+    [InlineData("cron */15 8-18 * * 1-5", "Toutes les 15 minutes, de 8 h 00 à 18 h 59, du lundi au vendredi", "2026-12-31 12:45", "2026-12-31 13:00")]
+    [InlineData("cron 30 12 * * *", "À 12 h 30, tous les jours", "2027-01-01 12:30", "2027-01-02 12:30")]
+    [InlineData("cron 0 */6 * * *", "Toutes les 6 heures", "2026-12-31 18:00", "2027-01-01 00:00")]
+    [InlineData("cron 0 0 1,15 * *", "À 0 h 00, le 1er et 15 du mois", "2027-01-01 00:00", "2027-01-15 00:00")]
+    [InlineData("cron 0 9 13 * fri", "À 9 h 00, le 13 du mois ou le vendredi", "2027-01-01 09:00", "2027-01-08 09:00")]
+    [InlineData("cron 5 4 * jan,jul sun", "À 4 h 05, le dimanche, en janvier et juillet", "2027-01-03 04:05", "2027-01-10 04:05")]
+    [InlineData("cron 0 5 * * 5-7", "À 5 h 00, du vendredi au dimanche", "2027-01-01 05:00", "2027-01-02 05:00")]
+    [InlineData("cron 0 0 29 2 *", "À 0 h 00, le 29 du mois, en février", "2028-02-29 00:00", "2032-02-29 00:00")]
+    [InlineData("cron @hourly", "Chaque heure pile", "2026-12-31 13:00", "2026-12-31 14:00")]
+    [InlineData("cron * * * * *", "Chaque minute", "2026-12-31 12:31", "2026-12-31 12:32")]
+    public void Une_planification_se_lit_et_se_projette(string query, string text, string first, string second)
+    {
+        var rows = CronAnswers.For(query, new(2026, 12, 31, 12, 30, 0))!;
+        Assert.Equal([text, first, second], [rows[0].Name, rows[1].Value, rows[2].Value]);
+    }
+
+    [Fact]
+    public void Une_planification_fausse_ne_repond_pas()
+    {
+        Assert.All(["cron", "cron 0 3 * *", "cron 60 * * * *", "cron 0 24 * * *", "cron */0 * * * *", "cron 5-2 * * * *", "cron 0 0 0 * *", "cron a b c d e", "cron @zorg", "cron 0 0 * foo *"],
+            q => Assert.Null(CronAnswers.For(q, new(2026, 12, 31))));
+        var never = Assert.Single(CronAnswers.For("cron 0 0 31 2 *", new(2026, 12, 31))!);
+        Assert.Equal("Cette date n'arrive jamais", never.Description);
+    }
+}

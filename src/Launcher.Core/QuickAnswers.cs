@@ -20,12 +20,16 @@ public static partial class QuickAnswers
         Example("volume 30", "Le volume, avec « volume +10 » et « muet »"),
         Example("clip", "Les derniers textes copiés. « clip mot » y cherche"),
         Example("clean", "Ce qui remplit le disque"),
-        Example("150+20%", "Un calcul"),
+        Example("150+20%", "Un calcul, avec racine(2), 17 mod 5 ou 2^10"),
         Example("192.168.1.10/26", "Un sous-réseau : masque, plage, diffusion"),
         Example("192.168.1.0/24 en /26", "Un réseau découpé en sous-réseaux"),
+        Example("2001:db8::1/64", "Une adresse IPv6, ou une adresse MAC"),
         Example("port 3389", "Un port connu, par son numéro ou son service"),
         Example("chmod 754", "Des droits Linux, en chiffres ou en lettres"),
         Example("erreur 0x80070005", "Un code d'erreur Windows en clair, ou « http 503 »"),
+        Example("event 4625", "Un événement Windows. « event verrouillé » trouve le numéro"),
+        Example("sid administrateurs", "Un identifiant de sécurité, dans les deux sens"),
+        Example("cron 0 3 * * 1", "Une planification Linux en clair, avec les prochaines dates"),
         Example("dans 45 jours", "Une date, comme « date 3/1/2027 » ou « il y a 2 mois »"),
         Example("ip", "Les adresses de ce PC : IP, passerelle, DNS, MAC"),
         Example("mdp 20", "Un mot de passe aléatoire, hors des historiques"),
@@ -52,7 +56,7 @@ public static partial class QuickAnswers
         if (query == "?" || query.Equals("aide", StringComparison.OrdinalIgnoreCase)) return s_help;
         if (Tool(query, DateTimeOffset.Now, TimeZoneInfo.Local) is { } tool) return tool;
         return query.Length is 0 or > 64 ? []
-            : Subnet(query) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
+            : Subnet(query) ?? SubnetV6(query) ?? HardwareAddress(query) ?? Event(query) ?? SecurityId(query) ?? CronAnswers.For(query, DateTime.Now) ?? Split(query) ?? Port(query) ?? Permissions(query) ?? Error(query, SystemMessage) ?? Date(query, DateOnly.FromDateTime(DateTime.Now)) ?? PasswordMaker.For(query) ?? Size(query) ?? Conversion(query)
                 ?? TimeIn(query, DateTimeOffset.Now, TimeZoneInfo.Local) ?? ColorAnswers.For(query) ?? Number(query) ?? [];
     }
 
