@@ -102,6 +102,7 @@ public class RecipeTests
             """;
         var info = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true };
         foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script)) }) info.ArgumentList.Add(argument);
+        info.Environment.Remove("PSModulePath"); // hérité de PowerShell 7, il cacherait des modules de Windows PowerShell
         using var shell = Process.Start(info)!;
         shell.StandardInput.Write(string.Join('\n', Recipes.Commands));
         shell.StandardInput.Close();
